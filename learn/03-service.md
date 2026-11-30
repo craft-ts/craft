@@ -17,8 +17,9 @@ export const { TaskList, provideTaskList } = craftService(
   { name: 'TaskList', providedIn: 'toProvide' },
   function* () {
     yield* state('tasks', [] as Task[], ({ state, update }) => ({
-      add: (title: string) => update((current) => [...current, newTask(title)]),
-      toggle: (id: string) =>
+      add: (title: string) =>
+        update((current) => [...current, newTask(current, title)]),
+      toggle: (id: number) =>
         update((current) =>
           current.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
         ),

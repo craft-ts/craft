@@ -14,9 +14,11 @@ the primitive's internals and returns whatever you want exposed on it.
 ```ts
 import { craftComputed, craftService, state, craftUse } from '@craft-ts/core';
 
-type Task = { id: string; title: string; done: boolean };
+type Task = { id: number; title: string; done: boolean };
 
-let nextTaskId = 0;
+// One past the highest id, so removing a task never hands its id out again.
+const nextTaskId = (tasks: readonly Task[]) =>
+  tasks.reduce((highest, task) => Math.max(highest, task.id), 0) + 1;
 
 export const { TaskList } = craftService(
   { name: 'TaskList', providedIn: 'function' },
@@ -25,17 +27,17 @@ export const { TaskList } = craftService(
       add: (title: string) =>
         update((current) => [
           ...current,
-          { id: `task-${nextTaskId++}`, title, done: false },
+          { id: nextTaskId(current), title, done: false },
         ]),
 
-      toggle: (id: string) =>
+      toggle: (id: number) =>
         update((current) =>
           current.map((task) =>
             task.id === id ? { ...task, done: !task.done } : task,
           ),
         ),
 
-      remove: function* (id: string) {
+      remove: function* (id: number) {
         const current = yield* state();
         return yield* set(current.filter((task) => task.id !== id));
       },
@@ -260,7 +262,7 @@ export const { TaskList } = craftService(
       [] as Task[],
       insertStatePipe(
         ({ update }) => ({
-          add: (title: string) => update((c) => [...c, newTask(title)]),
+          add: (title: string) => update((c) => [...c, newTask(c, title)]),
         }),
         ({ state }) => ({
           remaining: craftUse(craftComputed('remaining', function* () {

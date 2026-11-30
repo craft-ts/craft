@@ -8,17 +8,17 @@ depends on how far the change should travel:
 
 | Layer                 | Changes                               |
 | --------------------- | ------------------------------------- |
-| Root-element `host`   | The component's own root defaults     |
+| Root element          | The component's own root defaults     |
 | A `*.style.ts` sheet  | Its appearance                        |
 | Composable directives | Behaviour, reusable across components |
 
-**Start with `host`** for one component's defaults, and move to a directive only
+**Start with the root element** for one component's defaults, and move to a directive only
 when the same customization needs to apply somewhere else too.
 
 ## Customizing the root element
 
-The component meta `host` properties define defaults for the component’s root
-element. The caller can extend or override them:
+Define defaults directly on the component’s root element. The caller can extend
+or override them:
 
 ```ts
 import {
@@ -67,19 +67,11 @@ export const cardSheet = craftStyles('docsCustomCard', {
 import { craftComponent, div, h2 } from '@craft-ts/component';
 import { cardSheet } from './card.style';
 
-const Card = craftComponent(
-  'Card',
-  {
-    host: {
-      class: cardSheet.root,
-      attrs: { role: 'article' },
-    },
-  },
-  () => div([h2('A card')]),
+const Card = craftComponent('Card', {}, () =>
+  div({ class: cardSheet.root, role: 'article' }, [h2('A card')]),
 );
 
-// `class` merges with the host's; `attrs` would replace the host's `attrs` as a
-// whole, so a single attribute is passed as a property.
+// The caller's class merges with the root element's class.
 const FeaturedCard = craftComponent('FeaturedCard', {}, () =>
   Card({ class: cardSheet.featured, 'data-testid': 'featured-card' }),
 );
@@ -87,9 +79,9 @@ const FeaturedCard = craftComponent('FeaturedCard', {}, () =>
 
 Classes, attributes, styles, and events recognized as host properties are
 applied to the component root. Other properties remain factory props. A caller's
-`class` is **added** to the host's, so the two classes must not write the same
+`class` is **added** to the root element’s class, so the two classes must not write the same
 property — `featured` writes the border, which `root` leaves alone. Everything
-else, `attrs` included, replaces the host's value.
+else, `attrs` included, replaces the root element’s value.
 
 Because those names belong to the root element, a component cannot use them as
 input names: an input called `title`, `id`, `slot`, `data-*`, `aria-*`, `error`
@@ -119,14 +111,11 @@ binds the sheet's classes:
 ```typescript
 import { panel } from './panel.style';
 
-const Panel = craftComponent(
-  'Panel',
-  {},
-  () =>
-    div({ class: panel.root }, [
-      h2({ class: panel.title }, 'Panel'),
-      button('save', { class: panel.action, type: 'button' }, 'Save'),
-    ]),
+const Panel = craftComponent('Panel', {}, () =>
+  div({ class: panel.root }, [
+    h2({ class: panel.title }, 'Panel'),
+    button('save', { class: panel.action, type: 'button' }, 'Save'),
+  ]),
 );
 ```
 
@@ -419,7 +408,7 @@ the host component or directive:
 
 ## Choosing the right level
 
-- `host`: identity, attributes, classes, or behavior of the root element;
+- the root element: its identity, attributes, classes, and behavior;
 - a `*.style.ts` sheet: the component's appearance, its variants as axes, its
   runtime values as typed variables;
 - `craftDirective`: behavior or customization reusable across components;

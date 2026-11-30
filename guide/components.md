@@ -29,7 +29,7 @@ craftComponent(name, meta, template);
 | Argument   | What it is                                                        |
 | ---------- | ----------------------------------------------------------------- |
 | `name`     | the component's name — used for host tags, snapshots, diagnostics |
-| `meta`     | `providers`, `host`                                               |
+| `meta`     | `providers`, `projection`, `seals`                                |
 | `template` | the component: it declares what it takes, then returns nodes      |
 
 ```ts
@@ -65,7 +65,6 @@ export const Tasks = craftComponent(
   ],
 );
 ```
-
 
 One function, read top to bottom. What the component takes — its service, its
 primitives, its inputs — is declared with `yield*`; what it renders is what it
@@ -140,7 +139,6 @@ const UserCard = craftComponent(
 );
 ```
 
-
 An `Input<T>` **is a yieldable reader** — `yield* user()` reads the current
 value. An `Output<H>` is a plain callback: call it.
 
@@ -150,12 +148,12 @@ Rendering a child is a function call, so there is no binding layer to get wrong:
 UserCard({ user: currentUser, onRemove: removeUser });
 ```
 
-| Contract | Craft |
-| --- | --- |
-| Input | an `Input<T>` member of the inputs object |
-| Output | an `Output<H>` member, called directly |
-| Component call | `UserCard({ user: u, onRemove: fn })` |
-| Missing required input | **compile error** |
+| Contract               | Craft                                     |
+| ---------------------- | ----------------------------------------- |
+| Input                  | an `Input<T>` member of the inputs object |
+| Output                 | an `Output<H>` member, called directly    |
+| Component call         | `UserCard({ user: u, onRemove: fn })`     |
+| Missing required input | **compile error**                         |
 
 ## What it returns
 
@@ -223,21 +221,16 @@ deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(
 ## The meta
 
 ```typescript
-import { card } from './card.style';
-
 craftComponent(
   'Card',
   {
     providers: [provideCardStore()],
-    host: { class: card.root },
   },
   /* … */
 );
 ```
 
 - **`providers`** — the component's own DI scope, mounted before the function runs.
-- **`host`** — default properties for the root element. Its `class` comes from
-  a sheet, like every class.
 
 The meta carries no CSS. A component's look lives in a `*.style.ts` sheet beside
 it — see [Styling a component: the only way](/guide/components/styles).
@@ -305,7 +298,6 @@ with `.pipe(catchNode.exhaustive(...))` — see
 - [Accessibility](/guide/components/accessibility)
 - [Composition boundaries: `sealComponent`](/guide/components/composition-boundaries)
 - [Testing components](/guide/testing/components)
-
 
 ### Reactive list positions
 

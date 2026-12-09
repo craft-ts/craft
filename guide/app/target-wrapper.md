@@ -55,7 +55,7 @@ type CraftTargetContext = {
   name: string;
   ref: unknown;
   hostName: string;
-  injector: Injector;
+  injector: CraftInjector;
 };
 ```
 
@@ -86,11 +86,8 @@ Install it in the component's scope:
 ```ts
 const RegisterForDemo = craftComponent(
   'RegisterForDemo',
-  {
-    providers: [provideTagBasedTargetRegistration],
-  },
   // ...
-);
+).pipe(withProviders([provideTagBasedTargetRegistration]));
 ```
 
 Order matters — a wrapper that modifies the `hostName` a registry consumes must

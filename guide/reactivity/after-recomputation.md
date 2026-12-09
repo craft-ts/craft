@@ -74,7 +74,7 @@ This pattern makes queries/mutations execute automatically when the source emits
 ```typescript
 import { afterRecomputation, query, source$ } from '@craft-ts/core';
 
-const userIdChange = source$<string>('userIdChange');
+const userIdChange = source$<string, 'userIdChange'>('userIdChange');
 const { user } = query('user', {
   method: afterRecomputation(userIdChange, (userId) => userId),
   loader: async ({ params }) => {
@@ -96,7 +96,7 @@ userIdChange.emit('user-456');
 ```typescript
 import { afterRecomputation, mutation, source$ } from '@craft-ts/core';
 
-const submitForm = source$<{ name: string; email: string }>();
+const submitForm = source$<{ name: string; email: string }, 'submitForm'>('submitForm');
 const { submit } = mutation('submit', {
   method: afterRecomputation(submitForm, (formData) => formData),
   loader: async ({ params }) => {
@@ -119,7 +119,7 @@ submitForm.emit({ name: 'John', email: 'john@example.com' });
 ```typescript
 import { afterRecomputation, asyncProcess, source$ } from '@craft-ts/core';
 
-const searchInput = source$<string>('searchInput');
+const searchInput = source$<string, 'searchInput'>('searchInput');
 const { search } = asyncProcess('search', {
   method: afterRecomputation(searchInput, (term) => term),
   loader: async ({ params }) => {
@@ -144,7 +144,7 @@ type FormData = {
 
 import { afterRecomputation, mutation, source$ } from '@craft-ts/core';
 
-const formSubmit = source$<FormData>('formSubmit');
+const formSubmit = source$<FormData, 'formSubmit'>('formSubmit');
 const { updateUser } = mutation('updateUser', {
   // Extract only user data
   method: afterRecomputation(formSubmit, (data) => data.user),
@@ -170,7 +170,7 @@ formSubmit.emit({
 ```typescript
 import { afterRecomputation, query, source$ } from '@craft-ts/core';
 
-const searchParams = source$<{ query: string; filters: string[] }>();
+const searchParams = source$<{ query: string; filters: string[] }, 'searchParams'>('searchParams');
 const { results } = query('results', {
   method: afterRecomputation(searchParams, (params) => ({
     q: params.query.trim().toLowerCase(),
@@ -196,7 +196,7 @@ searchParams.emit({
 ```typescript
 import { afterRecomputation, asyncProcess, source$ } from '@craft-ts/core';
 
-const inputChange = source$<string>('inputChange');
+const inputChange = source$<string, 'inputChange'>('inputChange');
 const { validate } = asyncProcess('validate', {
   method: afterRecomputation(inputChange, (input) => {
     // Only proceed if input is valid
@@ -227,8 +227,8 @@ inputChange.emit('valid input'); // Validation executes
 ```typescript
 import { afterRecomputation, query, source$ } from '@craft-ts/core';
 
-const quickSearch = source$<string>('quickSearch');
-const advancedSearch = source$<{ query: string; options: unknown }>();
+const quickSearch = source$<string, 'quickSearch'>('quickSearch');
+const advancedSearch = source$<{ query: string; options: unknown }, 'advancedSearch'>('advancedSearch');
 
 const { quickResults } = query('quickResults', {
   method: afterRecomputation(quickSearch, (term) => ({
@@ -275,7 +275,7 @@ advancedSearch.emit({
 ```typescript
 import { afterRecomputation, mutation, source$ } from '@craft-ts/core';
 
-const dataUpdate = source$<{ id: string; payload: unknown }>();
+const dataUpdate = source$<{ id: string; payload: unknown }, 'dataUpdate'>('dataUpdate');
 const { update } = mutation('update', {
   // Pass data through unchanged
   method: afterRecomputation(dataUpdate, (data) => data),

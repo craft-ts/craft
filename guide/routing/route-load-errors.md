@@ -118,7 +118,14 @@ being statically discovered.
 The component can inject both the active technical exception and the recovery API:
 
 ```ts
-import { button, craftComponent, div, h2, p } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  h2,
+  p,
+} from '@craft-ts/component';
 import {
   CraftRouteLoadError,
   CraftRouteLoadRecovery,
@@ -129,9 +136,6 @@ import { loadError } from './route-load-error.style';
 
 export const MyRouteLoadErrorScreen = craftComponent(
   'MyRouteLoadErrorScreen',
-  {
-    providers: [provideHostName('component:MyRouteLoadErrorScreen')],
-  },
   ({ error, recovery }) => {
     const current = error();
 
@@ -148,7 +152,7 @@ export const MyRouteLoadErrorScreen = craftComponent(
       ]),
     ]);
   },
-);
+).pipe(withProviders([provideHostName('component:MyRouteLoadErrorScreen')]));
 ```
 
 `CraftRouteLoadError()` yields a signal of the reserved `craftException`. Its payload includes:

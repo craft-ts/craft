@@ -33,7 +33,7 @@ function, a `craftService` factory, a `craftComputed`, a `craftMethod`,
 records the dependency on **its** graph:
 
 ```typescript
-const tasks = yield * state('tasks', []);
+const tasks = yield* state('tasks', []);
 ```
 
 `yield*` also folds whatever the primitive depends on into the enclosing
@@ -44,7 +44,7 @@ dependency tree, which is what the route DI check and the test registers read.
 Every named primitive returns its reference directly:
 
 ```typescript
-const tasks = yield * state('tasks', []);
+const tasks = yield* state('tasks', []);
 ```
 
 Inside a `craftService`, the name is also the key the primitive is exposed
@@ -72,17 +72,15 @@ See [craftService](/guide/app/craft-service#what-a-service-exposes).
 
 ## Insertions add to the result
 
-The last argument receives the primitive's internals and returns what to expose:
+The last argument receives the primitive's internals and yields what to expose:
 
 ```typescript
-state('counter', 0, ({ state, update }) => ({
-  increment: () => update((value) => value + 1),
-  isEven: craftUse(
-    craftComputed('isEven', function* () {
-      return (yield* state()) % 2 === 0;
-    }),
-  ),
-}));
+state('counter', 0, function* ({ state, update }) {
+  yield* craftMethod('increment', () => update((value) => value + 1));
+  yield* craftComputed('isEven', function* () {
+    return (yield* state()) % 2 === 0;
+  });
+});
 ```
 
 Compose several with the primitive-specific helpers described in
@@ -187,8 +185,7 @@ import {
 let usersRuntime: PrimitiveResourceRuntimeContext | undefined;
 
 const users =
-  yield *
-  query('users', {
+  yield* query('users', {
     providers: [
       providePrimitiveResourceRuntimeObserver((context) => {
         if (context.kind === 'query') {

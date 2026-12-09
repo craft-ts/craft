@@ -66,7 +66,7 @@ publishes the **output** type — the rest of your code sees the transformed sha
 not the raw one.
 
 ::: warning `response<User>()` is a claim, not a check
-With `CraftHttpClient`, the type parameter only *asserts* what the endpoint
+With `CraftHttpClient`, the type parameter only _asserts_ what the endpoint
 returns. Nothing verifies it at runtime:
 
 ```typescript
@@ -123,7 +123,9 @@ keeping the dependency reactive:
 
 ```typescript
 const price = yield* state('price', 10);
-const quantity = yield* state('quantity', 2, ({ set }) => ({ set }));
+const quantity = yield* state('quantity', 2, function* ({ set }) {
+  yield* craftExpose('set', set);
+});
 
 const total = yield* state('total', {
   $self: craftUse(craftComputed('totalSelf', function* () {
@@ -148,7 +150,7 @@ production. It can be replaced globally or locally:
 ```typescript
 provideCraftSchemaValidationPolicy(({ exception }) => {
   monitoring.captureException(exception);
-  return { action: isDevMode() ? 'reject' : 'accept' };
+  return { action: isCraftDevMode() ? 'reject' : 'accept' };
 });
 ```
 

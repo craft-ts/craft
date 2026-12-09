@@ -388,8 +388,7 @@ reactive; prefer the HTTP form for one-shots):
 
 ```ts
 const user =
-  yield *
-  craftUntilSettled(
+  yield* craftUntilSettled(
     query('user', {
       params: () => userId,
       loader: ({ params }) => fetchUser(params),
@@ -414,7 +413,7 @@ const user =
 non-nullable value. There is no exception channel — use it to wait on a plain readiness signal.
 
 ```ts
-const session = yield * craftUntilDefined(sessionService.current);
+const session = yield* craftUntilDefined(sessionService.current);
 ```
 
 ### Notes

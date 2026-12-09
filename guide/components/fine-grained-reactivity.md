@@ -269,13 +269,12 @@ small part of the row uses the position.
 ```ts
 const Position = craftComponent(
   'Position',
-  {},
   (inputs: { position: Input<number> }) =>
     p(function* () {
       return `Position ${(yield* inputs.position()) + 1}`;
     }),
 );
-const Positions = craftComponent('Positions', {}, () =>
+const Positions = craftComponent('Positions', () =>
   forNode(users, { track: (user) => user.id }, (_user, index) =>
     Position({ position: index }),
   ),

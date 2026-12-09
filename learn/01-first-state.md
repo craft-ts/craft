@@ -19,11 +19,18 @@ primitives a component declares.
 
 ## A component with state
 
-A Craft component is a **function**, not a class. It takes a name, meta, and
+A Craft component is a **function**, not a class. It takes a name and
 the function that declares what it owns and returns what it renders:
 
 ```ts
-import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
+import {
+  craftComponent,
+  withProviders,
+  forNode,
+  h1,
+  li,
+  ul,
+} from '@craft-ts/component';
 import { craftService, state } from '@craft-ts/core';
 
 type Task = { id: string; title: string; done: boolean };
@@ -39,8 +46,7 @@ const { TasksView, provideTasksView } = craftService(
 );
 
 export const Tasks = craftComponent(
-  'Tasks', // name: stable component name used by tooling and host tags
-  { providers: [provideTasksView()] }, // meta: component configuration
+  'Tasks', // name: component identifier
   function* () {
     // one function: it returns nodes that read the component's view service
     return [
@@ -60,20 +66,21 @@ export const Tasks = craftComponent(
       ),
     ];
   },
-);
+).pipe(withProviders([provideTasksView()]));
 ```
 
-Three arguments, and each has one job:
+Two arguments, and each has one job:
 
 | Argument    | What it is                                                  |
 | ----------- | ----------------------------------------------------------- |
 | `'Tasks'`   | the component's name — used by the tooling and by host tags |
-| `{}`        | meta: component configuration (empty for now)               |
 | `function*` | the component itself — it declares, then returns nodes      |
 
 One function, read top to bottom: what the component takes (`yield*`), then
 what it renders (`return`). There is no class, no decorator, no separate HTML
-file, and no host element wrapped around your markup.
+file, and no host element wrapped around your markup. `craftComponent` takes no
+options: everything else, such as the providers above, is added with
+`.pipe(...)`.
 
 ## Inputs and outputs
 
@@ -95,7 +102,6 @@ type User = { name: string };
 
 const UserCard = craftComponent(
   'UserCard',
-  {},
   function* (inputs: {
     readonly user: Input<User>;
     readonly onRemove: Output<(user: User) => void>;
@@ -205,7 +211,7 @@ and is what identifies this piece of state in logs, snapshots and observability.
 **2. It resolves to the state reference itself**:
 
 ```typescript
-const tasks = yield * state('tasks', []);
+const tasks = yield* state('tasks', []);
 ```
 
 `tasks` is a yieldable reader: `yield* tasks()` in a generator, `craftUse(tasks())`
@@ -243,9 +249,11 @@ change detection to think about.
 Right now the state is read-only from the outside. Give it a writer:
 
 ```typescript
-const tasks = yield * state('tasks', [] as Task[], ({ set }) => ({ set }));
+const tasks = yield* state('tasks', [] as Task[], function* ({ set }) {
+  yield* craftExpose('set', set);
+});
 
-yield * tasks.set([{ id: '1', title: 'Write step 2', done: false }]);
+yield* tasks.set([{ id: '1', title: 'Write step 2', done: false }]);
 ```
 
 That third argument is an **insertion** — the mechanism you'll use in every step

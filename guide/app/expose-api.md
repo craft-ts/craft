@@ -41,7 +41,7 @@ For method properties on services without public inputs, the shortcut can call
 the method directly:
 
 ```typescript
-return yield * UsersApi.updateUser({ id: '1', name: 'Romain' });
+return yield* UsersApi.updateUser({ id: '1', name: 'Romain' });
 ```
 
 The shortcut accepts the same bindings as `X(...)`:
@@ -70,7 +70,8 @@ const { UsersApi } = craftService(
       name: 'Ada',
     });
     yield* craftExpose('updateUser', (user: { id: string; name: string }) =>
-      Promise.resolve(user));
+      Promise.resolve(user),
+    );
   },
 );
 
@@ -91,7 +92,7 @@ For method properties on services without public inputs, the shortcut calls the
 method directly:
 
 ```typescript
-const update = yield * UsersApi.updateUser({ id: '1', name: 'New' });
+const update = yield* UsersApi.updateUser({ id: '1', name: 'New' });
 ```
 
 ## Nested Property Shortcuts
@@ -162,9 +163,7 @@ import { craftService, type CraftServiceInput } from '@craft-ts/core';
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'function' },
   function* (inputs: { initialValue?: CraftServiceInput<number> }) {
-    const initialValue = inputs.initialValue
-      ? yield* inputs.initialValue()
-      : 0;
+    const initialValue = inputs.initialValue ? yield* inputs.initialValue() : 0;
     yield* craftExpose('count', initialValue);
   },
 );
@@ -199,15 +198,15 @@ const isLoading = yield* Counter.OmitInputs.userQuery.isLoading();
 `yield* X()` can expose only the part of a dependency that should remain public.
 
 ```ts
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import { craftComputed, craftService, state, craftMethod } from '@craft-ts/core';
 
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-      decrement: () => update((value) => value - 1),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+      yield* craftMethod('decrement', () => update((value) => value - 1));
+    });
   },
 );
 

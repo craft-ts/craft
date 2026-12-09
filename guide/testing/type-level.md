@@ -18,13 +18,13 @@ what the user ends up seeing. Pair them with
 
 Most of what you'll write falls into one of these. Each is expanded below.
 
-| You want to prove…                                           | Use                                                |
-| ------------------------------------------------------------ | -------------------------------------------------- |
-| an element renders **only under a condition**                | `TemplateRendersNamedElementWhen` with `{ when }`  |
-| a binding is rendered **for every item of a non-empty list** | the same, with `{ when: { items: 'nonEmpty' } }`   |
-| a **property is used** on a named element                    | `TemplateNamedElementRendersStateWhen`             |
-| an element property delegates to a context method            | `TemplateNamedElementDelegatesToContext`           |
-| a service exposes a specific output                          | `GetServiceOutput` + `ResolvedServiceOutput`       |
+| You want to prove…                                           | Use                                               |
+| ------------------------------------------------------------ | ------------------------------------------------- |
+| an element renders **only under a condition**                | `TemplateRendersNamedElementWhen` with `{ when }` |
+| a binding is rendered **for every item of a non-empty list** | the same, with `{ when: { items: 'nonEmpty' } }`  |
+| a **property is used** on a named element                    | `TemplateNamedElementRendersStateWhen`            |
+| an element property delegates to a context method            | `TemplateNamedElementDelegatesToContext`          |
+| a service exposes a specific output                          | `GetServiceOutput` + `ResolvedServiceOutput`      |
 
 ::: warning Experimental
 This contract is the least settled part of `@craft-ts`. The assertions below
@@ -121,45 +121,49 @@ arguments, generator callbacks, and outputs. For example, start with a
 component whose `disabled` property is nested inside the `counter` state:
 
 ```ts
-import { craftComputed, craftService, state, craftUse } from '@craft-ts/core';
-import { button, craftComponent, div } from '@craft-ts/component';
+import {
+  craftComputed,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+} from '@craft-ts/component';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ state, update }) => ({
-      disabled: craftUse(
-        craftComputed('disabled', function* () {
-          return (yield* state()) === 0;
-        }),
-      ),
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 0, function* ({ state, update }) {
+      yield* craftComputed('disabled', function* () {
+        return (yield* state()) === 0;
+      });
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 
-const Counter = craftComponent(
-  'Counter',
-  { providers: [provideCounterView()] },
-  () =>
-    div(
-      button(
-        'increment',
-        {
-          type: 'button',
-          disabled: function* () {
-            return yield* (yield* CounterView()).counter.disabled();
-          },
-          *click(_event: MouseEvent) {
-            yield* (yield* CounterView()).counter.increment();
-          },
+const Counter = craftComponent('Counter', () =>
+  div(
+    button(
+      'increment',
+      {
+        type: 'button',
+        disabled: function* () {
+          return yield* (yield* CounterView()).counter.disabled();
         },
-        '+',
-      ),
+        *click(_event: MouseEvent) {
+          yield* (yield* CounterView()).counter.increment();
+        },
+      },
+      '+',
     ),
-);
+  ),
+).pipe(withProviders([provideCounterView()]));
 ```
-
 
 The type assertions inspect the template returned by `Counter`; they do not
 instantiate the component or render a DOM fixture:
@@ -205,39 +209,33 @@ Primitive properties follow the same contract as events. For derived state, use
 `craftComputed` in the `state` insertion:
 
 ```ts
-import { button, craftComponent } from '@craft-ts/component';
-import { craftComputed, craftService, state, craftUse } from '@craft-ts/core';
+import { button, craftComponent, withProviders } from '@craft-ts/component';
+import { craftComputed, craftService, state } from '@craft-ts/core';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ state }) => ({
-      disabled: craftUse(
-        craftComputed('disabled', function* () {
-          return (yield* state()) % 2 === 0;
-        }),
-      ),
-    }));
+    yield* state('counter', 0, function* ({ state }) {
+      yield* craftComputed('disabled', function* () {
+        return (yield* state()) % 2 === 0;
+      });
+    });
   },
 );
 
-const Counter = craftComponent(
-  'Counter',
-  { providers: [provideCounterView()] },
-  () =>
-    button(
-      'increment',
-      {
-        type: 'button',
-        disabled: function* () {
-          return yield* (yield* CounterView()).counter.disabled();
-        },
+const Counter = craftComponent('Counter', () =>
+  button(
+    'increment',
+    {
+      type: 'button',
+      disabled: function* () {
+        return yield* (yield* CounterView()).counter.disabled();
       },
-      '+',
-    ),
-);
+    },
+    '+',
+  ),
+).pipe(withProviders([provideCounterView()]));
 ```
-
 
 Here, `counter` is declared by the component itself, and the branded
 `counter.disabled` read is the binding that the type assertion checks:
@@ -306,7 +304,14 @@ Use `ifNode` to retain the condition and its branches in the VNode contract:
 
 ```ts
 import { craftService, state } from '@craft-ts/core';
-import { button, craftComponent, div, ifNode, span } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  ifNode,
+  span,
+} from '@craft-ts/component';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
@@ -316,28 +321,23 @@ const { CounterView, provideCounterView } = craftService(
   },
 );
 
-const Counter = craftComponent(
-  'Counter',
-  { providers: [provideCounterView()] },
-  () =>
-    ifNode(
-      'counter-authenticated',
-      function* () {
-        return yield* (yield* CounterView()).isAuth();
-      },
-      () =>
-        div([
-          button('increment', { type: 'button', click: function* () {} }, '+'),
-          span(function* () {
-            return yield* (yield* CounterView()).brandedStatus();
-          }),
-        ]),
-      () => [],
-    ),
-);
+const Counter = craftComponent('Counter', () =>
+  ifNode(
+    'counter-authenticated',
+    function* () {
+      return yield* (yield* CounterView()).isAuth();
+    },
+    () =>
+      div([
+        button('increment', { type: 'button', click: function* () {} }, '+'),
+        span(function* () {
+          return yield* (yield* CounterView()).brandedStatus();
+        }),
+      ]),
+    () => [],
+  ),
+).pipe(withProviders([provideCounterView()]));
 ```
-
-
 
 The local name is rendered as `data-craft-name`; `data-craft-root` remains an
 internal tracking attribute.
@@ -445,15 +445,15 @@ import type {
 } from '@craft-ts/component';
 import type { Equal, Expect } from '@craft-ts/dev-tools/testing';
 
-const ItemList = craftComponent('ItemList', {}, function* () {
+const ItemList = craftComponent('ItemList', function* () {
   const items = yield* state(
     'items',
     [{ key: 'first' }, { key: 'second' }],
-    insertSelect('item', ({ state: selectedItem }) => ({
-      translatedLabel: craftComputed(function* () {
+    insertSelect('item', function* ({ state: selectedItem }) {
+      yield* craftComputed('translatedLabel', function* () {
         return `translated:${(yield* selectedItem()).key}`;
-      }),
-    })),
+      });
+    }),
   );
 
   return forNode(items, { track: (item) => item.key }, (_item, index) =>
@@ -496,8 +496,6 @@ type RendersTranslatedLabel = Expect<
 >;
 ```
 
-
-
 ### Proving a property is used on a named element
 
 The same visibility paths verify that a state really feeds a rendered binding,
@@ -515,7 +513,7 @@ import type {
 } from '@craft-ts/component';
 import type { Equal, Expect } from '@craft-ts/dev-tools/testing';
 
-const Counter = craftComponent('Counter', {}, function* () {
+const Counter = craftComponent('Counter', function* () {
   const isAuth = yield* state('isAuth', true);
   const isAdult = yield* state('isAdult', true);
   const increment = yield* craftMethod('increment', function* () {
@@ -554,8 +552,6 @@ type CanIncrementWhenAuthenticated = Expect<
   >
 >;
 ```
-
-
 
 `TemplateRendersStateWhen` recognizes branded reads that contribute to visible
 text or other render bindings such as `class` and `style`. Both assertions

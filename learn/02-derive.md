@@ -8,8 +8,9 @@ them across the component.
 
 ## The insertion argument
 
-The last argument of a primitive is an **insertion**: a function that receives
-the primitive's internals and returns whatever you want exposed on it.
+The last argument of a primitive is an **insertion**: a generator function that
+receives the primitive's internals and **yields** whatever you want exposed on
+it — named methods with `craftMethod`, derived values with `craftComputed`.
 
 ```ts
 import { craftComputed, craftService, state, craftUse } from '@craft-ts/core';
@@ -23,34 +24,33 @@ const nextTaskId = (tasks: readonly Task[]) =>
 export const { TaskList } = craftService(
   { name: 'TaskList', providedIn: 'function' },
   function* () {
-    yield* state('tasks', [] as Task[], ({ state, set, update }) => ({
-      add: (title: string) =>
+    yield* state('tasks', [] as Task[], function* ({ state, set, update }) {
+      yield* craftMethod('add', (title: string) =>
         update((current) => [
           ...current,
           { id: nextTaskId(current), title, done: false },
         ]),
-
-      toggle: (id: number) =>
+      );
+      yield* craftMethod('toggle', (id: number) =>
         update((current) =>
           current.map((task) =>
             task.id === id ? { ...task, done: !task.done } : task,
           ),
         ),
-
-      remove: function* (id: number) {
+      );
+      yield* craftMethod('remove', function* (id: number) {
         const current = yield* state();
         return yield* set(current.filter((task) => task.id !== id));
-      },
-
-      remaining: craftUse(craftComputed('remaining', function* () {
+      });
+      yield* craftComputed('remaining', function* () {
         return (yield* state()).filter((task) => !task.done).length;
-      })),
-    }));
+      });
+    });
   },
 );
 ```
 
-Everything you return is now on the ref:
+Everything the insertion yields is now on the ref:
 
 ```typescript
 yield* tasks(); // the array
@@ -77,7 +77,7 @@ import {
   ul,
 } from '@craft-ts/component';
 
-export const Tasks = craftComponent('Tasks', {}, function* () {
+export const Tasks = craftComponent('Tasks', function* () {
   const tasks = yield* state('tasks', [] as Task[], /* … as above … */);
 
   return [
@@ -136,12 +136,12 @@ lives on the state, not around it.**
 Craft templates are TypeScript, so control flow is made of functions rather than
 syntax. Each block is a typed function with an explicit contract:
 
-| Block | Purpose |
-| --- | --- |
-| `forNode` | Renders a collection with stable tracking and an optional empty branch |
-| `ifNode` | Preserves a conditional branch in the render contract |
-| `matchNode.exhaustive` | Matches every member of a discriminated union |
-| `deferNode` | Loads a branch lazily |
+| Block                  | Purpose                                                                |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `forNode`              | Renders a collection with stable tracking and an optional empty branch |
+| `ifNode`               | Preserves a conditional branch in the render contract                  |
+| `matchNode.exhaustive` | Matches every member of a discriminated union                          |
+| `deferNode`            | Loads a branch lazily                                                  |
 
 `matchNode.exhaustive` matches on a **discriminant key** of a union and the
 handler map must cover every member — a missing case is a compile error.
@@ -156,7 +156,7 @@ matchNode.exhaustive(() => tasksQuery.exceptions().loader, '_tag', {
 ### Why not a plain ternary or `switch`?
 
 Because a raw TypeScript conditional **collapses**. The template type ends up
-holding the *result* of the branch, not the fact that a branch existed:
+holding the _result_ of the branch, not the fact that a branch existed:
 
 ```typescript
 // works at runtime, but the contract is now opaque
@@ -165,7 +165,7 @@ tasks.isEmpty() ? p('Nothing to do') : ul(/* … */);
 
 `ifNode` and `matchNode` keep the condition **and both branches** in the node
 contract. That is what lets you assert, at compile time, that an element renders
-*only* when a condition holds, or that a label renders for every item of a
+_only_ when a condition holds, or that a label renders for every item of a
 non-empty list — see [Type-level tests](/guide/testing/type-level). With a
 ternary those assertions have nothing to inspect.
 
@@ -189,7 +189,7 @@ An insertion factors logic out of a **primitive**. Its counterpart for
 component takes and the template it returns, and you attach it with `.pipe(...)`:
 
 ```typescript
-export const Card = craftComponent('Card', {}, function* (inputs: {
+export const Card = craftComponent('Card', function* (inputs: {
   readonly user: Input<User>;
 }) {
   const { user } = yield* CardView(inputs);
@@ -243,7 +243,7 @@ The whole rule is on [An unhandled exception doesn't just
 disappear](/guide/concepts/exceptions).
 :::
 
-`matchNode.exhaustive` is the sibling for rendering from an exception *value*
+`matchNode.exhaustive` is the sibling for rendering from an exception _value_
 or signal. Reach for `catchTag.exhaustive` only when the reaction is pure
 logic — a toast, a log — and produces no DOM.
 
@@ -252,7 +252,13 @@ logic — a toast, a log — and produces no DOM.
 One insertion function gets crowded fast. Split it and compose with `insertStatePipe`:
 
 ```ts
-import { insertStatePipe, craftComputed, craftService, state, craftUse } from '@craft-ts/core';
+import {
+  insertStatePipe,
+  craftComputed,
+  craftService,
+  state,
+  craftUse,
+} from '@craft-ts/core';
 
 export const { TaskList } = craftService(
   { name: 'TaskList', providedIn: 'function' },
@@ -261,17 +267,19 @@ export const { TaskList } = craftService(
       'tasks',
       [] as Task[],
       insertStatePipe(
-        ({ update }) => ({
-          add: (title: string) => update((c) => [...c, newTask(c, title)]),
-        }),
-        ({ state }) => ({
-          remaining: craftUse(craftComputed('remaining', function* () {
+        function* ({ update }) {
+          yield* craftMethod('add', (title: string) =>
+            update((c) => [...c, newTask(c, title)]),
+          );
+        },
+        function* ({ state }) {
+          yield* craftComputed('remaining', function* () {
             return (yield* state()).filter((t) => !t.done).length;
-          })),
-          isEmpty: craftUse(craftComputed('isEmpty', function* () {
+          });
+          yield* craftComputed('isEmpty', function* () {
             return (yield* state()).length === 0;
-          })),
-        }),
+          });
+        },
       ),
     );
   },

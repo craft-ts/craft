@@ -22,9 +22,7 @@ are what keep these tests short — see
 ## Import
 
 ```typescript
-import {
-  setupCraftServiceTestingByRegister,
-} from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 ```
 
 ## Introduction
@@ -58,18 +56,19 @@ The intended workflow is:
 import {
   craftService,
   craftUse,
-  setupCraftServiceTestingByRegister,
   state,
   craftExpose,
+  craftMethod,
 } from '@craft-ts/core';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
 import { vi } from 'vitest';
 
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'global' },
   function* () {
-    yield* state('counter', 10, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 10, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 
@@ -102,8 +101,6 @@ expect(craftUse(sut.read())).toBe(41);
 craftUse(sut.increment());
 expect(mocks.Counter.counter.increment).toHaveBeenCalledTimes(1);
 ```
-
-
 
 ## Register Semantics
 
@@ -224,10 +221,6 @@ const { sut, mocks } = await setupCraftServiceTestingByRegister.boundaryOnly(
 The helper never decides automatically from the test environment. Use `'real'`
 when the real boundary is appropriate, and provide a mock when the test needs
 deterministic platform behavior.
-
-## Alias
-
-`setupTestingService` is a backward-compatible alias of `setupCraftServiceTestingByRegister`.
 
 ## See Also
 

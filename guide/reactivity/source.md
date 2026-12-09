@@ -29,7 +29,10 @@ import { craftComputed, source$ } from '@craft-ts/core';
 ## Signature
 
 ```typescript
-function source$<T>(name: string, options?: SourceOptions<T>): Source$<T>;
+function source$<T = void, Name extends string = SourceNameNotInferred>(
+  name: Name,
+  options?: SourceOptions<T>,
+): Source$<T, Name>;
 
 type SourceOptions<T> = {
   /** A new subscriber first receives the last `replay` emitted values. */
@@ -43,6 +46,16 @@ type SourceOptions<T> = {
 
 - **`name: string`** - Name matching the variable/property this source is assigned to. Used for host tagging and dev-tools snapshot reporting, consistent with `craftComputed`/`craftEffect`. The [`craft-ts/craft-source-name-match`](/guide/routing/eslint-rules) ESLint rule enforces the match and offers a quick fix.
 
+### Type arguments
+
+Write none for a source without payload: `source$('reset$')` is a `void`
+source and keeps the literal name `'reset$'`. Once `T` is written, TypeScript
+infers no other type argument, so the name is written next to it:
+`source$<string, 'query$'>('query$')`. `source$<string>('query$')` does not
+compile — its name would widen to `string`, and a service only exposes a source
+whose name is a literal. `craft-source-name-match` adds the missing type
+argument. A name that really is dynamic says so: `source$<T, string>(name)`.
+
 ### Returns
 
 `Source$<T>` is directly usable as a source and can also be consumed with
@@ -50,55 +63,55 @@ type SourceOptions<T> = {
 
 ```typescript
 // Direct source API
-const source = source$<void>('reset$');
+const source = source$('reset$');
 source.emit();
 
 // Yieldable primitive API
-const reset$ = yield* source$<void>('reset$');
+const reset$ = yield* source$('reset$');
 ```
 
 The yielded value is the source instance. Its source API is unchanged:
 
-- **`emit(value: T)`** - Emits a value to all subscribers and updates the internal signal
-- **`subscribe(callback: (value: T) => void)`** - Subscribes to emissions with a callback
+- **`emit(value: T)`** - Updates `value()`, then notifies every subscriber synchronously (ignored once the owner is destroyed)
+- **`subscribe(callback | observer)`** - Subscribes with a callback or a `{ next, complete }` observer
 - **`value: Signal<T | undefined>`** - A read-only signal containing the last emitted value (or `undefined` if no value has been emitted)
-- **`asReadonly()`** - Returns a read-only version of the source (only `subscribe` and `value`)
-- **`preserveLastValue()`** - _Deprecated, use `{ replay: 1 }`._ Returns a source variant that immediately emits the last value to new subscribers (nothing when no value was emitted yet)
+- **`asReadonly()`** - Returns a read-only version of the source (no `emit`)
+- **`pipe(...operators)`** - A source is a hot `CraftStream`: `@craft-ts/stream` operators apply directly
 
 ## Types
 
 ### Source$
 
 ```typescript
-type Source$<T> = SourceInstance<T> &
-  NamedCraftPrimitiveGen<string, SourceInstance<T>>;
+type Source$<T, Name extends string> = SourceInstance<T, Name> &
+  NamedCraftPrimitiveGen<Name, SourceInstance<T, Name>>;
 
-type SourceInstance<T> = {
+type SourceInstance<T, Name extends string> = CraftStream<
+  T,
+  SourceStreamYielded<Name>
+> & {
   emit: (value: T) => void;
-  subscribe: (callback: (value: T) => void) => Subscription;
-  value: Signal<T | undefined>;
-  asReadonly: () => ReadonlySource$<T>;
-  preserveLastValue: () => {
-    emit: (value: T) => void;
-    subscribe: (callback: (value: T) => void) => void;
-    value: Signal<T | undefined>;
-    asReadonly: () => {
-      subscribe: (callback: (value: T) => void) => void;
-      value: Signal<T | undefined>;
-    };
+  subscribe: {
+    (callback: (value: T) => void): Unsubscribable;
+    (observer: Partial<StreamObserver<T>>): Unsubscribable;
   };
+  value: Signal<T | undefined>;
+  asReadonly: () => ReadonlySource$<T, Name>;
 };
 ```
 
 The generator side yields `{ [name]: SourceInstance<T> }`. The source side
-keeps the existing `emit`, `subscribe`, `value`, `asReadonly` and
-`preserveLastValue` API.
+is a hot `CraftStream` whose `Y` records the dependency on the service that
+declares it (`SourceStreamYielded<Name>`).
 
 ### ReadonlySource$
 
 ```typescript
-type ReadonlySource$<T> = {
-  subscribe: (callback: (value: T) => void) => Subscription;
+type ReadonlySource$<T, Name extends string> = CraftStream<
+  T,
+  SourceStreamYielded<Name>
+> & {
+  subscribe: SourceInstance<T, Name>['subscribe'];
   value: Signal<T | undefined>;
 };
 ```
@@ -126,9 +139,9 @@ const { Reset } = craftService(
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'global' },
   function* () {
-    yield* state('counter', 0, ({ set }) => ({
-      reset: on$(Reset, () => set(0)),
-    }));
+    yield* state('counter', 0, function* ({ set }) {
+      yield* on$(Reset, () => set(0));
+    });
 
     yield* Reset.reset$();
   },
@@ -136,19 +149,19 @@ const { Counter } = craftService(
 void Counter;
 ```
 
-
 `on$(Reset, ...)` records `Reset` as a dependency of the primitive. Calling
 `reset.emit()` only publishes an event; it does not create or modify the
 dependency graph.
 
 ### Automatic Cleanup
 
-Subscriptions are automatically cleaned up when the injection context is destroyed, preventing memory leaks:
+A source lives as long as the injection context that created it. Destroying
+that context completes every subscriber and releases it:
 
 ```typescript
-const userAction$ = source$<string>('userAction$');
+const userAction$ = source$<string, 'userAction$'>('userAction$');
 
-// Subscription is automatically unsubscribed on component destruction
+// Completed and released when the owner is destroyed
 userAction$.subscribe((action) => console.log(action));
 ```
 
@@ -157,7 +170,7 @@ userAction$.subscribe((action) => console.log(action));
 The `value` property provides reactive access to the last emitted value:
 
 ```typescript
-const message$ = source$<string>('message$');
+const message$ = source$<string, 'message$'>('message$');
 
 message$.emit('Hello');
 console.log(message$.value()); // 'Hello'
@@ -173,7 +186,7 @@ const uppercased = craftUse(craftComputed('uppercased', function* () {
 Give the source a memory with options, instead of deriving a variant:
 
 ```typescript
-const notifications$ = source$<string>('notifications$', { replay: 2 });
+const notifications$ = source$<string, 'notifications$'>('notifications$', { replay: 2 });
 notifications$.emit('a');
 notifications$.emit('b');
 notifications$.emit('c');
@@ -182,35 +195,36 @@ notifications$.subscribe((message) => console.log(message));
 
 // `initial` seeds the source: `value()` is typed `T` (never undefined) and a
 // subscriber receives the current value first.
-const theme$ = source$<'light' | 'dark'>('theme$', { initial: 'light' });
+const theme$ = source$<'light' | 'dark', 'theme$'>('theme$', { initial: 'light' });
 theme$.value(); // 'light'
 ```
 
 `replay` keeps the last `n` values; `initial` implies `replay >= 1`.
 
-### Last Value Preservation (deprecated)
+### A source is a stream
 
-`preserveLastValue()` predates the options above and is kept for compatibility;
-prefer `{ replay: 1 }`. It makes late subscribers receive the most recent value:
+A `source$` is a hot `CraftStream`: `@craft-ts/stream` operators, `on$` and
+the `method` of a query, mutation or asyncProcess take it as is.
 
 ```typescript
-const counter$ = source$<number>('counter$');
-counter$.emit(42);
-
-// Standard source: late subscriber receives nothing
-counter$.subscribe((v) => console.log('Standard:', v)); // Only future values
-
-// With preserveLastValue: late subscriber gets the last value immediately
-const preserved$ = counter$.preserveLastValue();
-preserved$.subscribe((v) => console.log('Preserved:', v)); // Logs: Preserved: 42
+const results = yield* streamSignal(
+  'results',
+  query$.pipe(debounce(300), switchMap((text) => searchApi(text))),
+);
 ```
+
+`emit` updates `value()` first, then notifies every subscriber synchronously;
+a throwing subscriber does not stop the others (the error is rethrown to the
+emitter afterwards). When the source's owner is destroyed, subscribers receive
+`complete` and later emissions are ignored. See
+[source$ and @craft-ts/stream](/guide/reactivity/streams#source-and-craft-ts-stream).
 
 ## Common Patterns
 
 ### Event Broadcasting
 
 ```typescript
-const buttonClick$ = source$<MouseEvent>('buttonClick$');
+const buttonClick$ = source$<MouseEvent, 'buttonClick$'>('buttonClick$');
 
 // Multiple subscribers
 buttonClick$.subscribe((event) => console.log('Logger:', event));
@@ -224,7 +238,7 @@ button.addEventListener('click', (e) => buttonClick$.emit(e));
 
 ```typescript
 class DataService {
-  private dataUpdated$ = source$<Data>('dataUpdated$');
+  private dataUpdated$ = source$<Data, 'dataUpdated$'>('dataUpdated$');
 
   // Expose read-only version
   readonly dataUpdated = this.dataUpdated$.asReadonly();
@@ -238,14 +252,14 @@ class DataService {
 ### Coordination with State
 
 ```typescript
-const resetTrigger$ = source$<void>('resetTrigger$');
+const resetTrigger$ = source$('resetTrigger$');
 
-const { counter } = state('counter', 0, ({ set, update }) => ({
-  increment: () => update((v) => v + 1),
-  decrement: () => update((v) => v - 1),
+const { counter } = state('counter', 0, function* ({ set, update }) {
+  yield* craftMethod('increment', () => update((v) => v + 1));
+  yield* craftMethod('decrement', () => update((v) => v - 1));
   // Reset when source emits
-  reset: on$(resetTrigger$, () => set(0)),
-}));
+  yield* on$(resetTrigger$, () => set(0));
+});
 ```
 
 ## Examples
@@ -254,19 +268,19 @@ const { counter } = state('counter', 0, ({ set, update }) => ({
 
 ```typescript
 import { button, craftComponent, p } from '@craft-ts/component';
-import { on$, source$, state } from '@craft-ts/core';
+import { on$, source$, state, craftMethod } from '@craft-ts/core';
 
-export const Counter = craftComponent('Counter', {}, function* () {
+export const Counter = craftComponent('Counter', function* () {
   // a source for reset events
-  const reset$ = source$<void>('reset$');
+  const reset$ = source$('reset$');
 
-  const counter = yield* state('counter', 0, ({ set, update }) => ({
-    increment: () => update((v) => v + 1),
-    decrement: () => update((v) => v - 1),
+  const counter = yield* state('counter', 0, function* ({ set, update }) {
+    yield* craftMethod('increment', () => update((v) => v + 1));
+    yield* craftMethod('decrement', () => update((v) => v - 1));
     // internal: listens to reset$ and sets counter to 0.
     // NOT exposed on the ref, because it is bound with on$
-    reset: on$(reset$, () => set(0)),
-  }));
+    yield* on$(reset$, () => set(0));
+  });
 
   return [
     p(function* () {
@@ -285,14 +299,14 @@ export const Counter = craftComponent('Counter', {}, function* () {
 import { source$, state, on$ } from '@craft-ts/core';
 
 // Multiple sources for different events
-const userLogin$ = source$<User>('userLogin$');
-const userLogout$ = source$<void>('userLogout$');
+const userLogin$ = source$<User, 'userLogin$'>('userLogin$');
+const userLogout$ = source$('userLogout$');
 
-const { authState } = state<User | null>('authState', null, ({ set }) => ({
+const { authState } = state<User | null>('authState', null, function* ({ set }) {
   // Respond to multiple sources
-  onLogin: on$(userLogin$, (user) => set(user)),
-  onLogout: on$(userLogout$, () => set(null)),
-}));
+  yield* on$(userLogin$, (user) => set(user));
+  yield* on$(userLogout$, () => set(null));
+});
 
 // Trigger events
 userLogin$.emit({ id: 1, name: 'Alice' });
@@ -307,7 +321,7 @@ console.log(authState()); // null
 ```typescript
 import { source$ } from '@craft-ts/core';
 
-const notifications$ = source$<string>('notifications$').preserveLastValue();
+const notifications$ = source$<string, 'notifications$'>('notifications$', { replay: 1 });
 
 // Emit before any subscribers
 notifications$.emit('Server started');

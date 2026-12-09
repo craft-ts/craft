@@ -84,29 +84,32 @@ Here is the component under test, from steps 2 and 3 — it provides its own
 `TaskList` instance, yields the service, and returns the nodes:
 
 ```ts
-import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
+import {
+  craftComponent,
+  withProviders,
+  forNode,
+  h1,
+  li,
+  ul,
+} from '@craft-ts/component';
 
-export const Tasks = craftComponent(
-  'Tasks',
-  { providers: [provideTaskList()] },
-  () => [
-    h1(function* () {
-      return `Tasks — ${yield* (yield* TaskList()).tasks.remaining()} left`;
-    }),
-    ul(
-      forNode(
-        function* () {
-          return yield* (yield* TaskList()).tasks();
-        },
-        { track: (task) => task.id },
-        (task) =>
-          li(function* () {
-            return (yield* task()).title;
-          }),
-      ),
+export const Tasks = craftComponent('Tasks', () => [
+  h1(function* () {
+    return `Tasks — ${yield* (yield* TaskList()).tasks.remaining()} left`;
+  }),
+  ul(
+    forNode(
+      function* () {
+        return yield* (yield* TaskList()).tasks();
+      },
+      { track: (task) => task.id },
+      (task) =>
+        li(function* () {
+          return (yield* task()).title;
+        }),
     ),
-  ],
-);
+  ),
+]).pipe(withProviders([provideTaskList()]));
 ```
 
 The seam is the **service**. Behaviour is tested there, with plain values and no

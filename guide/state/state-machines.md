@@ -119,27 +119,26 @@ declare which events enter which step:
 
 ```typescript
 const machine =
-  yield *
-  craftStateMachine(
+  yield* craftStateMachine(
     'textEditor',
 
     function* () {
-      const edit$ = yield* source$<void>('text.edit');
-      const commit$ = yield* source$<void>('text.commit');
-      const cancel$ = yield* source$<void>('text.cancel');
+      const edit$ = yield* source$('text.edit');
+      const commit$ = yield* source$('text.commit');
+      const cancel$ = yield* source$('text.cancel');
 
       const text = yield* state(
         'text',
         { committedValue: '', value: '' },
-        insertStatePipe(insertDeepYieldable(), ({ patch }) => ({
-          change: (value: string) => patch(() => ({ value })),
-          commit: on$(commit$, () =>
+        insertStatePipe(insertDeepYieldable(), function* ({ patch }) {
+          yield* craftMethod('change', (value: string) => patch(() => ({ value })));
+          yield* on$(commit$, () =>
             patch((current) => ({ committedValue: current.value })),
-          ),
-          cancel: on$(cancel$, () =>
+          );
+          yield* on$(cancel$, () =>
             patch((current) => ({ value: current.committedValue })),
-          ),
-        })),
+          );
+        }),
       );
 
       return { edit$, commit$, cancel$, text };
@@ -316,8 +315,7 @@ reusable behavior. For several machine insertions, use
 
 ```typescript
 const machine =
-  yield *
-  craftStateMachine(
+  yield* craftStateMachine(
     'editor',
     contextFactory,
     transitions,
@@ -327,11 +325,11 @@ const machine =
         persist: { storeName: 'demo', key: 'editor' },
       }),
       withBackNavigation(),
-      ({ currentStep }) => ({
-        isReading: craftUse(craftComputed('isReading', function* () {
+      function* ({ currentStep }) {
+        yield* craftComputed('isReading', function* () {
           return (yield* currentStep()) === 'reading';
-        })),
-      }),
+        });
+      },
     ),
   );
 ```
@@ -364,7 +362,7 @@ primitives in its context when the workflow needs them.
 | `transit()`              | Creates an attempt to enter the surrounding step       |
 | `initStateMachine`       | Declares the attempt that establishes the initial step |
 | `transitionGuard`        | Accepts or rejects a transition attempt                |
-| `transitionGuardEffect`  | Effect-aware guard for declared-synchronous Effects     |
+| `transitionGuardEffect`  | Effect-aware guard for declared-synchronous Effects    |
 | `currentStep`            | Reactive union of step names                           |
 | `currentStepWithContext` | Reactive discriminated union of step contexts          |
 | `insertStateMachinePipe` | Composes machine insertions                            |

@@ -131,7 +131,13 @@ kilogrammes for one user and pounds for another:
 
 ```ts
 import { craftExpose, craftService, state } from '@craft-ts/core';
-import { button, craftComponent, div, p } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  div,
+  p,
+} from '@craft-ts/component';
 import {
   createI18nRuntime,
   defineCatalog,
@@ -145,9 +151,9 @@ type UnitSystem = 'metric' | 'imperial';
 const { Units } = craftService(
   { name: 'Units', providedIn: 'global' },
   function* () {
-    yield* state('system', 'metric' as UnitSystem, ({ set }) => ({
-      useImperial: () => set('imperial'),
-    }));
+    yield* state('system', 'metric' as UnitSystem, function* ({ set }) {
+      yield* craftMethod('useImperial', () => set('imperial'));
+    });
   },
 );
 
@@ -170,34 +176,32 @@ const en = defineLocale(
   'en-US',
   defineCatalog({ order: { line: msg`Shipping ${weight}.` } }),
 );
-const runtime = createI18nRuntime({ locales: [en] });
-
 const { ShippingLineView, provideShippingLineView } = craftService(
   { name: 'shippingLineView', providedIn: 'toProvide' },
   function* () {
+    // Created by the service, not when the module loads: its active locale
+    // belongs to this injector, never to every request of a server.
+    const runtime = createI18nRuntime({ locales: [en] });
     const units = yield* Units();
     yield* craftExpose('translate', runtime.bind(units.system));
   },
 );
 
-const ShippingLine = craftComponent(
-  'ShippingLine',
-  { providers: [provideShippingLineView()] },
-  () =>
-    div([
-      p(ShippingLineView.translate('order.line', { weight: 12 })),
-      button(
-        'imperial',
-        {
-          type: 'button',
-          click: function* () {
-            yield* (yield* Units()).system.useImperial();
-          },
+const ShippingLine = craftComponent('ShippingLine', () =>
+  div([
+    p(ShippingLineView.translate('order.line', { weight: 12 })),
+    button(
+      'imperial',
+      {
+        type: 'button',
+        click: function* () {
+          yield* (yield* Units()).system.useImperial();
         },
-        'Imperial',
-      ),
-    ]),
-);
+      },
+      'Imperial',
+    ),
+  ]),
+).pipe(withProviders([provideShippingLineView()]));
 ```
 
 The yielded service travels with the message: pass the reader to the template

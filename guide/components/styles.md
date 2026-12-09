@@ -7,7 +7,7 @@ A component is styled through [`@craft-ts/style`](../style/), and through
 nothing else. Its visual rules live in a `*.style.ts` sheet beside it; the
 template binds the sheet's classes, sets `data-*` attributes for its variants,
 and writes typed variables for what changes at runtime. There is no CSS string
-on the meta, no `.css` import, no class assembled at render time and no raw
+on the component, no `.css` import, no class assembled at render time and no raw
 `style`.
 
 That is not a preference. A class built in the browser, or a rule shipped as a
@@ -72,7 +72,7 @@ export const card = craftStyles('docsCard', {
 The component imports it and binds **one constant class per element**:
 
 ```ts
-import { craftComponent, div, h2 } from '@craft-ts/component';
+import { craftComponent, withProviders, div, h2 } from '@craft-ts/component';
 import { craftService, state } from '@craft-ts/core';
 import { assign, unit } from '@craft-ts/style';
 import { card, cardVars } from './card.style';
@@ -86,34 +86,30 @@ const { UploadCardView, provideUploadCardView } = craftService(
   },
 );
 
-const UploadCard = craftComponent(
-  'UploadCard',
-  { providers: [provideUploadCardView()] },
-  function* () {
-    // One constant class per element; the variant is an attribute.
-    return div(
-      {
-        class: card.root,
-        'data-cardTone': function* () {
-          return yield* (yield* UploadCardView()).tone();
-        },
+const UploadCard = craftComponent('UploadCard', function* () {
+  // One constant class per element; the variant is an attribute.
+  return div(
+    {
+      class: card.root,
+      'data-cardTone': function* () {
+        return yield* (yield* UploadCardView()).tone();
       },
-      [
-        h2({ class: card.title }, 'Upload'),
-        div({
-          class: card.bar,
-          // The only thing `style:` accepts: a typed variable, written by assign.
-          style: function* () {
-            return assign(
-              cardVars.progress,
-              unit.pct(yield* (yield* UploadCardView()).progress()),
-            );
-          },
-        }),
-      ],
-    );
-  },
-);
+    },
+    [
+      h2({ class: card.title }, 'Upload'),
+      div({
+        class: card.bar,
+        // The only thing `style:` accepts: a typed variable, written by assign.
+        style: function* () {
+          return assign(
+            cardVars.progress,
+            unit.pct(yield* (yield* UploadCardView()).progress()),
+          );
+        },
+      }),
+    ],
+  );
+}).pipe(withProviders([provideUploadCardView()]));
 ```
 
 - `class` is always a sheet key (`card.root`), an array of them, or a typed
@@ -125,16 +121,16 @@ const UploadCard = craftComponent(
 
 ## Where each thing goes
 
-| You want                                   | Write                                                                                   |
-| ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| the component's own look                   | `craftStyles('name', { root: [...] })` in `name.style.ts`                               |
-| a variant (tone, size, selected)           | `defineStateAxis(...)`, then `when(axis.point, [...])`; the template sets `data-*`      |
-| a state the platform already announces     | `ariaCurrent`, `ariaPressed`, `ariaInvalid`, `ariaChecked`, `ariaSelected`, `interaction.hover` / `.focus` / `.focusVisible` / `.disabled` |
-| a value known only at runtime              | `cssVars(...)` in the sheet, `assign(...)` in the template                             |
-| a child that follows its parent's state    | a variable declared with `{ inherits: true }`, set by the parent, read by the child     |
-| page defaults (`body`, links, the theme)   | [`craftGlobalStyles`](/guide/style/foundation)                                          |
-| a web font                                 | [`defineFont`](/guide/style/foundation)                                                  |
-| `::before`, `@keyframes`, transitions      | [`pseudo.*`, `keyframes`, `animate`](/guide/style/pseudo-elements)                      |
+| You want                                 | Write                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| the component's own look                 | `craftStyles('name', { root: [...] })` in `name.style.ts`                                                                                  |
+| a variant (tone, size, selected)         | `defineStateAxis(...)`, then `when(axis.point, [...])`; the template sets `data-*`                                                         |
+| a state the platform already announces   | `ariaCurrent`, `ariaPressed`, `ariaInvalid`, `ariaChecked`, `ariaSelected`, `interaction.hover` / `.focus` / `.focusVisible` / `.disabled` |
+| a value known only at runtime            | `cssVars(...)` in the sheet, `assign(...)` in the template                                                                                 |
+| a child that follows its parent's state  | a variable declared with `{ inherits: true }`, set by the parent, read by the child                                                        |
+| page defaults (`body`, links, the theme) | [`craftGlobalStyles`](/guide/style/foundation)                                                                                             |
+| a web font                               | [`defineFont`](/guide/style/foundation)                                                                                                    |
+| `::before`, `@keyframes`, transitions    | [`pseudo.*`, `keyframes`, `animate`](/guide/style/pseudo-elements)                                                                         |
 
 The reset and the good defaults — focus ring, reduced motion, colour scheme —
 come from `@craft-ts/style` itself. An app has no `styles.css` to write.
@@ -166,7 +162,8 @@ Across the application, in the base architecture rules
   provides, a variable read and never declared (a host page's variable is
   read through its [style contract](/guide/style/tokens#host-variables)).
 
-The meta carries no CSS: `styles`, `stylesUrl` and `cssVars` do not exist on it.
+A component carries no CSS: `craftComponent` takes no configuration object, so
+there is no `styles`, `stylesUrl` or `cssVars` option.
 The only route left outside a sheet is the reasoned bypass below.
 
 ## The one real exception

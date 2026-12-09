@@ -10,13 +10,24 @@ translates through. It holds one active locale, and it is deliberately small:
 ```ts
 import { createI18nRuntime } from '@craft-ts/i18n';
 
-export const i18n = createI18nRuntime({
-  locales,
-  defaultLocale: 'en-US',
-  // The time zone belongs here, once, rather than on every call site.
-  timeZone: 'UTC',
-});
+// A factory, called by the service that owns the locale (see below) — never a
+// module-level constant: a server renders every request through the same
+// modules, and they would all share its one active locale.
+export const createOrderI18n = () =>
+  createI18nRuntime({
+    locales,
+    defaultLocale: 'en-US',
+    // The time zone belongs here, once, rather than on every call site.
+    timeZone: 'UTC',
+  });
 ```
+
+Because it holds one active locale, the runtime belongs to one application:
+create it inside a `providedIn: 'global'` service, as in
+[Reactive translation](#reactive-translation), not at module level. A server
+renders every request through the same modules, so a module-level runtime would
+share its locale between requests (see
+[Per-request state](../advanced/ssr-hydration.md#per-request-state)).
 
 `strict` defaults to **on**. At construction, every catalogue is validated and
 every locale is checked for parity against the first one — so a catalogue built
@@ -30,9 +41,10 @@ dates in the same view end up in two zones.
 ## Translating
 
 ```ts
-i18n.t('order.total', { amount: 1234.5 }); // 'Order total €1,234.50.'
-i18n.setLocale('fr-FR');
-i18n.t('order.items', { count: 2 }); // '2 articles sont dans la commande.'
+  const i18n = createOrderI18n();
+  i18n.t('order.total', { amount: 1234.5 }); // 'Order total €1,234.50.'
+  i18n.setLocale('fr-FR');
+  i18n.t('order.items', { count: 2 }); // '2 articles sont dans la commande.'
 ```
 
 `t` **is** `translate` — the same function under two names, so a call site can
@@ -48,7 +60,7 @@ means the app is about to render the wrong language.
 The other codes it raises, all for the same reason — rendering something wrong
 is worse than not rendering:
 
-| code                       | when                                                              |
+| code                       | when                                                               |
 | -------------------------- | ------------------------------------------------------------------ |
 | `MISSING_PARAM`            | a token's parameter is absent from the params object               |
 | `INVALID_PARAM`            | a guard rejected the value, or a schema's issues, quoted verbatim  |
@@ -65,23 +77,29 @@ the dependency does — the dependency being an ordinary Craft reader, typically
 the `state` that holds the active locale:
 
 ```ts
-import { craftExpose, craftService, state } from '@craft-ts/core';
+import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
 
 type Locale = 'en-US' | 'fr-FR';
 
 // One service owns the active locale, and `bind` turns the runtime into a
 // translator that re-reads whenever that state changes. Components consume the
-// service; nothing builds a local binding.
+// service; nothing builds a local binding. `providedIn: 'global'` lives on the
+// root injector of one application — one request, on a server — so the runtime
+// it creates is never shared between requests.
 export const { I18n } = craftService(
   { name: 'I18n', providedIn: 'global' },
   function* () {
     const runtime = createI18nRuntime({ locales, defaultLocale: 'en-US' });
-    const language = yield* state('language', 'en-US' as Locale, ({ set }) => ({
-      setLocale: function* (next: Locale) {
-        runtime.setLocale(next);
-        yield* set(next);
+    const language = yield* state(
+      'language',
+      'en-US' as Locale,
+      function* ({ set }) {
+        yield* craftMethod('setLocale', function* (next: Locale) {
+          runtime.setLocale(next);
+          yield* set(next);
+        });
       },
-    }));
+    );
 
     // Consumers use the scoped method at `I18n.language.setLocale`.
     yield* craftExpose('translate', runtime.bind(language));
@@ -162,11 +180,14 @@ export const loader = createI18nLoader((id: string) =>
   import(`./locales/${id}.ts`).then((module) => module.locale),
 );
 
-export const runtime = createI18nRuntime({
-  locales,
-  defaultLocale: 'en-US',
-  loader,
-});
+// The cache holds catalogues, which every request may share; the runtime
+// built over it still belongs to one application.
+export const createLazyOrderI18n = () =>
+  createI18nRuntime({
+    locales,
+    defaultLocale: 'en-US',
+    loader,
+  });
 ```
 
 `createI18nLoader` caches by id and — the part that matters — **evicts a failed

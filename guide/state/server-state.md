@@ -23,8 +23,7 @@ the loader re-runs when they change.
 import { CraftHttpClient, craftComputed, craftUse, query, settled } from '@craft-ts/core';
 
 const { userQuery } =
-  yield *
-  query('userQuery', {
+  yield* query('userQuery', {
     params: () => ({ userId: currentUserId() }),
     loader: function* ({ params }) {
       return yield* CraftHttpClient.get(({ response }) => ({
@@ -51,8 +50,7 @@ import {
 type UploadResult = { id: string };
 
 const { uploadFile } =
-  yield *
-  mutation('uploadFile', {
+  yield* mutation('uploadFile', {
     method: (file: Blob) => file,
     loader: function* ({ params: file }) {
       return yield* CraftBinaryHttpClient.put(({ response }) => ({
@@ -114,8 +112,7 @@ instead of `params`:
 
 ```typescript
 const { searchQuery } =
-  yield *
-  query('searchQuery', {
+  yield* query('searchQuery', {
     method: (term: string) => term,
     loader: function* ({ params: term }) {
       return yield* CraftHttpClient.get(({ response }) => ({
@@ -126,7 +123,7 @@ const { searchQuery } =
   });
 
 // In a tracked generator, consume the trigger with yield*.
-yield * searchQuery.call('craft');
+yield* searchQuery.call('craft');
 ```
 
 From an ordinary UI callback, the imperative form remains valid:
@@ -139,28 +136,28 @@ Same insertion mechanism as any primitive:
 
 ```typescript
 const { todosQuery } =
-  yield *
-  query(
+  yield* query(
     'todosQuery',
     {
       params: () => ({ completed: showCompleted() }),
       loader: async ({ params }) =>
         (await fetch(`/api/todos?completed=${params.completed}`)).json(),
     },
-    ({ value, isLoading }) => ({
-      count: craftUse(craftComputed('count', function* () {
+    function* ({ value, isLoading }) {
+      yield* craftComputed('count', function* () {
         return (yield* value())?.length ?? 0;
-      })),
-      isEmpty: craftUse(craftComputed('isEmpty', function* () {
+      });
+      yield* craftComputed('isEmpty', function* () {
         return !(yield* isLoading()) && (yield* value())?.length === 0;
-      })),
-    }),
+      });
+    },
   );
 
 yield* todosQuery.count();
 ```
 
-An insertion can also be a `function*` when it needs to yield services.
+The insertion is a `function*`: it yields what the query exposes, and can also
+`yield*` the services it needs.
 
 ## Enriching every item in a list
 
@@ -169,8 +166,12 @@ selected item. The selector keeps the item type, so derived values can use its
 properties without casting:
 
 ```typescript
-import { craftComputed as computed } from '@craft-ts/core';
-import { CraftHttpClient, insertQuerySelect, query } from '@craft-ts/core';
+import {
+  CraftHttpClient,
+  craftComputed,
+  insertQuerySelect,
+  query,
+} from '@craft-ts/core';
 
 type User = {
   id: string;
@@ -180,8 +181,7 @@ type User = {
 };
 
 const { usersQuery } =
-  yield *
-  query(
+  yield* query(
     'usersQuery',
     {
       params: () => ({ teamId: currentTeamId() }),
@@ -192,15 +192,15 @@ const { usersQuery } =
         }));
       },
     },
-    insertQuerySelect('user', ({ state }) => ({
-      displayName: craftComputed(function* () {
+    insertQuerySelect('user', function* ({ state }) {
+      yield* craftComputed('displayName', function* () {
         const user = yield* state();
         return `${user.firstName} ${user.lastName}`;
-      }),
-      roleLabel: craftComputed(function* () {
+      });
+      yield* craftComputed('roleLabel', function* () {
         return (yield* state()).role === 'admin' ? 'Administrator' : 'Member';
-      }),
-    })),
+      });
+    }),
   );
 
 // `selectUser` targets one item in the returned array.
@@ -240,6 +240,7 @@ Rather than reloading by hand after a write, declare the link:
 
 ```typescript
 import {
+  craftUnique,
   insertQueryPipe,
   insertReactOnMutation,
   insertStoragePersister,
@@ -252,20 +253,20 @@ const userQuery = yield* query(
     loader: /* … */,
   },
   insertQueryPipe(
-      insertReactOnMutation(updateUserMutation, {
-        // apply the change immediately, before the server answers
-        optimisticPatch: {
-          name: ({ mutationParams }) => mutationParams.name,
-          email: ({ mutationParams }) => mutationParams.email,
-        },
-        // and go get the truth back if the mutation failed
-        reload: { onMutationException: true },
-      }),
-      insertStoragePersister(craftUnique({
-        storeName: 'demo-app',
-        key: 'user-query',
-      })),
-    ),
+    insertReactOnMutation(updateUserMutation, {
+      // apply the change immediately, before the server answers
+      optimisticPatch: {
+        name: ({ mutationParams }) => mutationParams.name,
+        email: ({ mutationParams }) => mutationParams.email,
+      },
+      // and go get the truth back if the mutation failed
+      reload: { onMutationException: true },
+    }),
+    insertStoragePersister(craftUnique({
+      storeName: 'demo-app',
+      key: 'user-query',
+    })),
+  ),
 );
 ```
 
@@ -281,8 +282,7 @@ the request produced:
 import { craftException, query } from '@craft-ts/core';
 
 const { userQuery } =
-  yield *
-  query('userQuery', {
+  yield* query('userQuery', {
     method: (value: string) =>
       value.length < 3
         ? craftException(
@@ -296,11 +296,11 @@ const { userQuery } =
         : { id: params, name: 'John Doe' },
   });
 
-yield * userQuery.call('ab');
+yield* userQuery.call('ab');
 userQuery.hasException(); // true
 userQuery.exceptions().params?.SEARCH_TERM_TOO_SHORT;
 
-yield * userQuery.call('forbidden');
+yield* userQuery.call('forbidden');
 userQuery.exceptions().loader?.USER_ACCESS_FORBIDDEN;
 ```
 
@@ -331,8 +331,7 @@ replacing each other:
 const userId = signal<number | undefined>(undefined);
 
 const { userQuery } =
-  yield *
-  query('userQuery', {
+  yield* query('userQuery', {
     params: userId,
     identifier: (id) => id,
     loader: function* ({ params }) {
@@ -399,8 +398,7 @@ Working source:
 
 ```typescript
 const { userQuery } =
-  yield *
-  query(
+  yield* query(
     'userQuery',
     {
       providers: [provideUserService(), provideUserApiService()],
@@ -413,7 +411,7 @@ const { userQuery } =
     },
     function* () {
       const queryTools = yield* QueryTools();
-      return { queryKey: `${queryTools.prefix()}:details` };
+      yield* craftExpose('queryKey', `${queryTools.prefix()}:details`);
     },
   );
 ```
@@ -437,6 +435,6 @@ insertion callback. See
 
 ## Promise-based SDKs
 
-Use [`craftAwait`](/guide/state/awaiting-promises) inside a generator loader to
-await a third-party SDK or browser API. Pass the loader's `abortSignal` to the
-SDK; rejected promises become typed `CRAFT_PROMISE_REJECTED` exceptions.
+Use `craftAwait` inside a generator loader to await a third-party SDK or browser
+API. Pass the loader's `abortSignal` to the SDK; rejected promises become typed
+`CRAFT_PROMISE_REJECTED` exceptions.

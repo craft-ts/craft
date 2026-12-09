@@ -27,10 +27,12 @@ properties, axes, sheets, obligations. `@craft-ts/dev-tools` carries the
 that reach each of its points; it never ships to the browser, so it belongs in
 `devDependencies` when visual scenarios or attestation are enabled.
 
-`@craft-ts/style` declares `@craft-ts/core` as a peer dependency, and
-`@craft-ts/style-testing` declares `@craft-ts/style`. Keep all installed
-`@craft-ts/*` packages on the same release line. The runtime style package and
-the optional testing package are both `sideEffects: false`.
+`@craft-ts/style` does not depend on `@craft-ts/core`: the same package styles
+an application with no CraftTS renderer at all — see
+[Style without CraftTS](./without-craft.md). `@craft-ts/style-testing` declares
+`@craft-ts/style`. Keep all installed `@craft-ts/*` packages on the same
+release line. The runtime style package and the optional testing package are
+both `sideEffects: false`.
 
 ## Wire the plugin
 
@@ -49,16 +51,17 @@ export default defineConfig({
 });
 ```
 
-`craftStyle` takes six options, all optional:
+`craftStyle` takes seven options, all optional:
 
-| option     | default                                          | what it decides                                          |
-| ---------- | ------------------------------------------------ | -------------------------------------------------------- |
-| `suffix`   | `'.style.ts'`                                    | the filename suffix that marks a module as a sheet       |
-| `ignore`   | `['node_modules', 'dist', '.git', '.nx', 'tmp']` | directory names the walk never descends into             |
-| `dumpPath` | none — no dump is written                        | where to write the graph dump                            |
-| `alias`    | `@craft-ts/style` → the installed package entry  | module aliases for the **Node** evaluation of the sheets |
-| `reset`    | `true`                                           | ship the craft-ts reset — see [Global foundation](./foundation.md) |
-| `base`     | `true`                                           | ship colour scheme, focus ring, reduced motion, selection |
+| option     | default                                          | what it decides                                                                                                                                                |
+| ---------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `suffix`   | `'.style.ts'`                                    | the filename suffix that marks a module as a sheet                                                                                                             |
+| `ignore`   | `['node_modules', 'dist', '.git', '.nx', 'tmp']` | directory names the walk never descends into                                                                                                                   |
+| `dumpPath` | none — no dump is written                        | where to write the graph dump                                                                                                                                  |
+| `alias`    | `@craft-ts/style` → the installed package entry  | module aliases for the **Node** evaluation of the sheets                                                                                                       |
+| `reset`    | `true`                                           | ship the craft-ts reset — see [Global foundation](./foundation.md)                                                                                             |
+| `base`     | `true`                                           | ship colour scheme, focus ring, reduced motion, selection                                                                                                      |
+| `include`  | `@craft-ts/component`, when it resolves          | packages or directories whose sheets are evaluated too: `node_modules` is never walked, so a component library such as [`@craft-ts/ui`](./ui.md) is named here |
 
 `alias` exists because the sheets are evaluated by a real bundler in a separate
 pass, before your app's own resolution applies, from an entry file written in a

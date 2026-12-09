@@ -53,7 +53,7 @@ business exception.
 idiomatic form inside `Effect.gen`:
 
 ```typescript
-if (!user) return yield * new UserNotFound({ userId });
+if (!user) return yield* new UserNotFound({ userId });
 ```
 
 The explicit equivalent is `yield* Effect.fail(new UserNotFound({ userId }))`;
@@ -98,7 +98,7 @@ When a Craft factory genuinely needs a service member, narrow it explicitly with
 import { effectService } from '@craft-ts/effect';
 
 const { decide } =
-  yield * effectService(AccessPolicyService, ({ decide }) => ({ decide }));
+  yield* effectService(AccessPolicyService, ({ decide }) => ({ decide }));
 ```
 
 Prefer exposing a domain operation such as `checkUserAccess` to a component. The
@@ -116,8 +116,7 @@ import { craftComputed, craftUse } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 
 const accessQuery =
-  yield *
-  queryEffect('accessQuery', {
+  yield* queryEffect('accessQuery', {
     params: () => 'user-ada',
     loader: ({ params }) => checkUserAccess(params),
   });
@@ -229,7 +228,7 @@ For a derived value, reach for `computedEffect` — the Effect counterpart of
 Effect; the adapter runs it in place, so you get a plain reactive value:
 
 ```ts
-import { craftComponent, p } from '@craft-ts/component';
+import { craftComponent, withProviders, p } from '@craft-ts/component';
 import { craftExpose, craftService, state } from '@craft-ts/core';
 import { computedEffect } from '@craft-ts/effect';
 
@@ -251,11 +250,9 @@ const { CartTotalView, provideCartTotalView } = craftService(
   },
 );
 
-export const CartTotal = craftComponent(
-  'LearnEffectCartTotal',
-  { providers: [provideCartTotalView()] },
-  () => p(CartTotalView.totalLabel),
-);
+export const CartTotal = craftComponent('LearnEffectCartTotal', () =>
+  p(CartTotalView.totalLabel),
+).pipe(withProviders([provideCartTotalView()]));
 ```
 
 Anything nobody declared synchronous is refused at the call, before anything
@@ -330,7 +327,7 @@ preserving its typed error channel:
 import { Effect } from 'effect';
 import { runEffect } from '@craft-ts/effect';
 
-const name = yield * runEffect(Effect.succeed('Ada'));
+const name = yield* runEffect(Effect.succeed('Ada'));
 ```
 
 Use the adapters in the next chapters for application data. They resolve the
@@ -343,12 +340,12 @@ The bridge teaches Craft how to execute a yielded Effect. Install it during app
 bootstrap, not in every loader:
 
 ```typescript
-import { provideAppInitializer } from '@craft-ts/core';
+import { provideAppStart } from '@craft-ts/core';
 import { installCraftEffectBridge } from '@craft-ts/effect';
 
 export const appConfig = craftAppConfig({
   providers: [
-    provideAppInitializer(() => {
+    provideAppStart(() => {
       installCraftEffectBridge();
     }),
   ],

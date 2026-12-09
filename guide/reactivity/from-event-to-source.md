@@ -119,9 +119,9 @@ const { Click } = craftService(
   },
 );
 
-const counter = yield* state('counter', 0, ({ set }) => ({
-  click: on$(Click.click, () => set(1)),
-}));
+const counter = yield* state('counter', 0, function* ({ set }) {
+  yield* on$(Click.click, () => set(1));
+});
 ```
 
 The service exposes the event source as `Click.click`. `on$(Click.click, ...)`
@@ -136,14 +136,13 @@ Event listeners are automatically removed when the injection context is destroye
 import { craftComponent, p } from '@craft-ts/component';
 import { fromEventToSource$ } from '@craft-ts/core';
 
-export const Demo = craftComponent('Demo', {}, function* () {
+export const Demo = craftComponent('Demo', function* () {
   const _keydown$ = fromEventToSource$<KeyboardEvent>(document, 'keydown');
 
   // the listener is removed automatically when the component is destroyed
   return p('Press any key');
 });
 ```
-
 
 ### Signal Integration
 
@@ -185,9 +184,9 @@ import { state, on$, fromEventToSource$ } from '@craft-ts/core';
 const button = document.querySelector('button')!;
 const click$ = fromEventToSource$<MouseEvent>(button, 'click');
 
-const { counter } = state('counter', 0, ({ update }) => ({
-  increment: on$(click$, () => update((count) => count + 1)),
-}));
+const { counter } = state('counter', 0, function* ({ update }) {
+  yield* on$(click$, () => update((count) => count + 1));
+});
 ```
 
 ## Examples
@@ -198,13 +197,13 @@ const { counter } = state('counter', 0, ({ update }) => ({
 import { craftComponent, p } from '@craft-ts/component';
 import { fromEventToSource$, on$, state } from '@craft-ts/core';
 
-export const Clicker = craftComponent('Clicker', {}, function* () {
+export const Clicker = craftComponent('Clicker', function* () {
   const click$ = fromEventToSource$<MouseEvent>(document, 'click');
 
-  const clicks = yield* state('clicks', 0, ({ update }) => ({
+  const clicks = yield* state('clicks', 0, function* ({ update }) {
     // bound to the source, so NOT exposed on the ref
-    increment: on$(click$, () => update((count) => count + 1)),
-  }));
+    yield* on$(click$, () => update((count) => count + 1));
+  });
 
   return p(function* () {
     return `Clicks: ${yield* clicks()}`;
@@ -215,7 +214,7 @@ export const Clicker = craftComponent('Clicker', {}, function* () {
 ### Input Value Tracking
 
 ```typescript
-export const Search = craftComponent('Search', {}, function* () {
+export const Search = craftComponent('Search', function* () {
   const input$ = fromEventToSource$(document, 'input', {
     computedValue: (event: Event) => (event.target as HTMLInputElement).value,
   });
@@ -237,7 +236,6 @@ export const Search = craftComponent('Search', {}, function* () {
 ```typescript
 export const InfiniteScroll = craftComponent(
   'InfiniteScroll',
-  {},
   function* () {
     const scroll$ = fromEventToSource$(window, 'scroll', {
       computedValue: () => ({
@@ -269,7 +267,7 @@ export const InfiniteScroll = craftComponent(
 ### Window Resize Handling
 
 ```typescript
-export const Responsive = craftComponent('Responsive', {}, function* () {
+export const Responsive = craftComponent('Responsive', function* () {
   const resize$ = fromEventToSource$(window, 'resize', {
     computedValue: () => ({
       width: window.innerWidth,
@@ -307,7 +305,7 @@ interface ShortcutEvent {
   altKey: boolean;
 }
 
-export const Shortcuts = craftComponent('Shortcuts', {}, function* () {
+export const Shortcuts = craftComponent('Shortcuts', function* () {
   const save = () => console.log('Save triggered');
   const undo = () => console.log('Undo triggered');
 
@@ -329,13 +327,11 @@ export const Shortcuts = craftComponent('Shortcuts', {}, function* () {
 });
 ```
 
-
 ### Dynamic Element Listening
 
 ```typescript
 export const Dynamic = craftComponent(
   'Dynamic',
-  {},
   function* (items: Input<readonly Item[]>) {
     let currentListener$: FromEventToSource$<MouseEvent> | undefined;
 
@@ -372,7 +368,7 @@ interface Position {
   y: number;
 }
 
-export const CursorTracker = craftComponent('CursorTracker', {}, function* () {
+export const CursorTracker = craftComponent('CursorTracker', function* () {
   const mouseMove$ = fromEventToSource$(document, 'mousemove', {
     computedValue: (event: MouseEvent) => ({
       x: event.clientX,
@@ -393,11 +389,17 @@ export const CursorTracker = craftComponent('CursorTracker', {}, function* () {
 ### Form Submission
 
 ```ts
-import { button, craftComponent, form, input, p } from '@craft-ts/component';
+import {
+  button,
+  craftComponent,
+  withProviders,
+  form,
+  input,
+  p,
+} from '@craft-ts/component';
 import {
   craftComputed,
   craftService,
-  craftUse,
   fromEventToSource$,
   on$,
   state,
@@ -417,33 +419,27 @@ const { SubmitDemoView, provideSubmitDemoView } = craftService(
     yield* state(
       'formData',
       null as Record<string, unknown> | null,
-      ({ state, set }) => ({
+      function* ({ state, set }) {
         // bound to the source, so NOT exposed on the ref
-        handleSubmit: on$(submit$, (data) => set(data)),
-        formDataJson: craftUse(
-          craftComputed('formDataJson', function* () {
-            return JSON.stringify(yield* state());
-          }),
-        ),
-      }),
+        yield* on$(submit$, (data) => set(data));
+        yield* craftComputed('formDataJson', function* () {
+          return JSON.stringify(yield* state());
+        });
+      },
     );
   },
 );
 
-export const SubmitDemo = craftComponent(
-  'SubmitDemo',
-  { providers: [provideSubmitDemoView()] },
-  () =>
-    form([
-      input('username', { type: 'text', name: 'username' }),
-      button('submit', { type: 'submit' }, 'Submit'),
-      p(function* () {
-        return yield* (yield* SubmitDemoView()).formData.formDataJson();
-      }),
-    ]),
-);
+export const SubmitDemo = craftComponent('SubmitDemo', () =>
+  form([
+    input('username', { type: 'text', name: 'username' }),
+    button('submit', { type: 'submit' }, 'Submit'),
+    p(function* () {
+      return yield* (yield* SubmitDemoView()).formData.formDataJson();
+    }),
+  ]),
+).pipe(withProviders([provideSubmitDemoView()]));
 ```
-
 
 ## Comparison with sourceFromEvent
 
@@ -511,12 +507,12 @@ const input$ = fromEventToSource$(inputElement, 'input', {
   computedValue: (e: Event) => (e.target as HTMLInputElement).value,
 });
 
-const { searchResults } = state('searchResults', [], ({ set }) => ({
-  search: on$(input$, async (term) => {
+const { searchResults } = state('searchResults', [], function* ({ set }) {
+  yield* on$(input$, async (term) => {
     const results = await api.search(term);
     set(results);
-  }),
-}));
+  });
+});
 ```
 
 ## Common Patterns

@@ -16,19 +16,19 @@ import { craftComputed, craftService, craftUse, state } from '@craft-ts/core';
 export const { TaskList, provideTaskList } = craftService(
   { name: 'TaskList', providedIn: 'toProvide' },
   function* () {
-    yield* state('tasks', [] as Task[], ({ state, update }) => ({
-      add: (title: string) =>
+    yield* state('tasks', [] as Task[], function* ({ state, update }) {
+      yield* craftMethod('add', (title: string) =>
         update((current) => [...current, newTask(current, title)]),
-      toggle: (id: number) =>
+      );
+      yield* craftMethod('toggle', (id: number) =>
         update((current) =>
           current.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
         ),
-      remaining: craftUse(
-        craftComputed('remaining', function* () {
-          return (yield* state()).filter((t) => !t.done).length;
-        }),
-      ),
-    }));
+      );
+      yield* craftComputed('remaining', function* () {
+        return (yield* state()).filter((t) => !t.done).length;
+      });
+    });
   },
 );
 ```
@@ -47,7 +47,6 @@ it without passing inputs each time:
 ```typescript
 export const Tasks = craftComponent(
   'Tasks',
-  { providers: [provideTaskList()] },
   function* () {
     const { tasks } = yield* TaskList();
 
@@ -55,7 +54,7 @@ export const Tasks = craftComponent(
       /* unchanged */
     ];
   },
-);
+).pipe(withProviders([provideTaskList()]));
 ```
 
 `craftService` returns a helper named after the service — here `TaskList`. There
@@ -65,12 +64,12 @@ is no `injectTaskList` and no class to import.
 
 Choose a scope from the lifetime and owner of the service:
 
-| Scope       | Instance                   | Use it when                                                |
-| ----------- | -------------------------- | ---------------------------------------------------------- |
-| `toProvide` | one per provider scope     | a component, feature, or route owns state or context        |
-| `function`  | fresh on every `X(...)`    | reusable per-call logic is composed by other services      |
-| `global`    | one for the whole app      | genuinely app-wide state                                    |
-| `abstract`  | none — a contract          | the implementation is decided elsewhere                     |
+| Scope       | Instance                | Use it when                                           |
+| ----------- | ----------------------- | ----------------------------------------------------- |
+| `toProvide` | one per provider scope  | a component, feature, or route owns state or context  |
+| `function`  | fresh on every `X(...)` | reusable per-call logic is composed by other services |
+| `global`    | one for the whole app   | genuinely app-wide state                              |
+| `abstract`  | none — a contract       | the implementation is decided elsewhere               |
 
 Use `toProvide` even when only the owning component uses the service. A
 provider keeps that component's state in one instance and lets child
@@ -88,7 +87,6 @@ provider is enough:
 ```typescript
 export const Tasks = craftComponent(
   'Tasks',
-  { providers: [provideTaskList()] },
   function* () {
     const { tasks } = yield* TaskList();
 
@@ -96,7 +94,7 @@ export const Tasks = craftComponent(
       /* … */
     ];
   },
-);
+).pipe(withProviders([provideTaskList()]));
 ```
 
 ::: warning `toProvide` needs an explicit provider
@@ -155,7 +153,7 @@ export const { TaskList } = craftService(
 ```
 
 Note this is a different thing from `provideTaskList()`, which is the helper
-*other* code uses to mount a `toProvide` service.
+_other_ code uses to mount a `toProvide` service.
 
 ::: tip There is more to both
 Inputs interact with the property shortcuts (`X.property()` is deliberately

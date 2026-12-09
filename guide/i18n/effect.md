@@ -11,18 +11,22 @@ component code should keep calling `t` directly.
 ## The Layer
 
 ```ts
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
 import { provideI18nRuntime, translateEffect } from '@craft-ts/i18n-effect';
 
-const runtime = createI18nRuntime({ locales, defaultLocale: 'en-US' });
-
-// One Layer, built from the runtime the rest of the app already uses.
-export const i18nLayer = provideI18nRuntime(runtime);
+// Suspended: the runtime is created when an application builds the Layer, not
+// when the module loads, so two requests of one server never share a locale.
+export const i18nLayer = Layer.suspend(() =>
+  provideI18nRuntime(createI18nRuntime({ locales, defaultLocale: 'en-US' })),
+);
 ```
 
 `provideI18nRuntime(runtime)` returns `Layer.Layer<I18nEffectService>`. It wraps
-the runtime you already have, so there is exactly one active locale in the
-process — the Effect side does not get its own.
+the runtime you pass it, so the Effect side reads that runtime's active locale
+rather than a copy of its own. `Layer.suspend` creates that runtime when an
+application builds the Layer, not when the module loads: two requests rendered
+by one server never share a locale (see
+[Per-request state](../advanced/ssr-hydration.md#per-request-state)).
 
 ## Bind the locales once
 

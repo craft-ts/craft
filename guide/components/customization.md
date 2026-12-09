@@ -67,12 +67,12 @@ export const cardSheet = craftStyles('docsCustomCard', {
 import { craftComponent, div, h2 } from '@craft-ts/component';
 import { cardSheet } from './card.style';
 
-const Card = craftComponent('Card', {}, () =>
+const Card = craftComponent('Card', () =>
   div({ class: cardSheet.root, role: 'article' }, [h2('A card')]),
 );
 
 // The caller's class merges with the root element's class.
-const FeaturedCard = craftComponent('FeaturedCard', {}, () =>
+const FeaturedCard = craftComponent('FeaturedCard', () =>
   Card({ class: cardSheet.featured, 'data-testid': 'featured-card' }),
 );
 ```
@@ -111,7 +111,7 @@ binds the sheet's classes:
 ```typescript
 import { panel } from './panel.style';
 
-const Panel = craftComponent('Panel', {}, () =>
+const Panel = craftComponent('Panel', () =>
   div({ class: panel.root }, [
     h2({ class: panel.title }, 'Panel'),
     button('save', { class: panel.action, type: 'button' }, 'Save'),
@@ -124,35 +124,41 @@ so there is no scope to manage and nothing leaks into a child component.
 
 ## Adding reusable customization with a directive
 
-A directive transforms a component’s factory and template. It is applied from
-left to right with `.pipe(...)`:
+A directive transforms the service a component takes and the template it
+returns. It is applied from left to right with `.pipe(...)`:
 
 ```ts
+import { craftDirective, withHostProps } from '@craft-ts/component';
 import { highlight } from './highlight.style';
 
 const Highlight = craftDirective(
   'Highlight',
   {},
-  (baseLogic) => baseLogic,
-  (baseTemplate) => (context) =>
-    baseTemplate(context, { class: highlight.root }),
+  {
+    template: (baseTemplate) => (inputs) =>
+      withHostProps(baseTemplate(inputs), { class: highlight.root }),
+  },
 );
 
 const HighlightedPanel = Panel.pipe(Highlight);
 ```
 
-A directive can also add context and public props:
+The inputs a template transform reads become public inputs of the composed
+component:
 
 ```ts
+import { craftDirective, type Input } from '@craft-ts/component';
+import { craftUse } from '@craft-ts/core';
+
 const WithPermission = craftDirective(
   'WithPermission',
   {},
-  (baseLogic) => (user: Input<User>) => ({
-    ...baseLogic(user),
-    canEdit: () => user().permissions.includes('edit'),
-  }),
-  (baseTemplate) => (context) =>
-    context.canEdit() ? baseTemplate(context) : [],
+  {
+    template: (baseTemplate) => (inputs: { readonly user: Input<User> }) =>
+      craftUse(inputs.user()).permissions.includes('edit')
+        ? baseTemplate(inputs)
+        : [],
+  },
 );
 
 const EditablePanel = Panel.pipe(WithPermission);
@@ -187,7 +193,6 @@ const { RestrictedData, provideRestrictedData } = craftService(
 
 const MyRestrictedCraftComponent = craftComponent(
   'MyRestrictedCraftComponent',
-  {},
   function* () {
     const value = yield* RestrictedData();
     return p(`Private data: ${value}`);
@@ -232,14 +237,15 @@ once per rendered instance. Each instance owns its provider configuration and DI
 scope. Updating an input, the template, or a host prop keeps that scope and its
 services alive.
 
-Before, a provider configured in metadata can only refer to values available
+Before, a static `withProviders` list can only refer to values available
 outside the component instance:
 
 ```ts
 const Profile = craftComponent(
   'Profile',
-  { providers: [provideProfileContext({ profileId: selectedProfileId })] },
   (_inputs: { profileId: Input<string> }) => p(ProfileContext.label),
+).pipe(
+  withProviders([provideProfileContext({ profileId: selectedProfileId })]),
 );
 ```
 
@@ -270,7 +276,6 @@ const { ProfileContext, provideProfileContext } = craftService(
 
 const Profile = craftComponent(
   'Profile',
-  {},
   (_inputs: { profileId: Input<string> }) => p(ProfileContext.label),
 ).pipe(
   withComponentProviders(({ profileId }) => [
@@ -304,6 +309,44 @@ children then resolve the same `X()` instance without repeating those inputs.
 Use a `function` service for reusable per-call logic composed by other services,
 where each `X(inputs)` call should get a fresh context. See
 [service scopes](/guide/app/service-scopes) for the full choice.
+
+## Providers that depend on a condition
+
+`withDynamicProviders` chooses the providers of a **child scope** from the
+component's inputs. Its callback receives the same input readers as
+`withComponentProviders`:
+
+```typescript
+const Page = craftComponent('Page', function* (inputs: {
+  userId: Input<string>;
+}) {
+  const stable = yield* StableView();
+  const service = yield* Service();
+  return p(`${stable.label}: ${service.label}`);
+});
+
+const Profile = Page.pipe(withProviders([provideStableView()])).pipe(
+  withDynamicProviders((input) => ({
+    when: function* () {
+      return (yield* input.userId()) === '1';
+    },
+    then: () => [provideService1()],
+    else: () => [provideService2()],
+  })),
+);
+```
+
+- **Scopes.** Providers of `withProviders` live in the stable parent scope.
+  The dynamic scope is a child: when `when` changes, the previous child is
+  destroyed before the next one is built, and the parent's instances are kept.
+- **Typing.** `then` and `else` are checked separately: what the component
+  needs must be provided by each branch. `catchTag` and `catchNode` cover the
+  exceptions of both branches.
+- **Failure.** Only the active branch is resolved. If it fails, the component
+  does not go back to the previous scope, and `when` stays observed.
+- **Lint.** `craft-ts/prefer-stable-dynamic-providers` warns when a provider is
+  declared identically in both branches without reading the inputs; move it to
+  `withProviders`.
 
 ## Choosing an exception utility
 
@@ -431,14 +474,19 @@ export const titleSheet = craftStyles('docsCardTitle', {
 ```
 
 ```ts
-import { craftComponent, div, h2, type Input } from '@craft-ts/component';
+import {
+  craftComponent,
+  withProviders,
+  div,
+  h2,
+  type Input,
+} from '@craft-ts/component';
 import { craftService, state } from '@craft-ts/core';
 import { cardSheet } from './card.style';
 import { titleSheet } from './card-2.style';
 
 const CardTitle = craftComponent(
   'CardTitle',
-  {},
   (props: { readonly text: Input<string> }) =>
     h2({ class: titleSheet.root }, props.text),
 );
@@ -450,7 +498,7 @@ const { CardView, provideCardView } = craftService(
   },
 );
 
-const Card = craftComponent('Card', { providers: [provideCardView()] }, () =>
+const Card = craftComponent('Card', () =>
   div({ class: cardSheet.root, 'data-cardActive': 'true' }, [
     // The card sets `data-cardActive`; its sheet writes the inherited
     // variable; the title, a separate component, reads it.
@@ -460,7 +508,7 @@ const Card = craftComponent('Card', { providers: [provideCardView()] }, () =>
       },
     }),
   ]),
-);
+).pipe(withProviders([provideCardView()]));
 ```
 
 The card sets `data-cardActive`, its sheet writes `cardVars.ink`, and the title,

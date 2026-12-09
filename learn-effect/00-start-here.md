@@ -109,19 +109,15 @@ export const { ProfileData, provideProfileData } = craftService(
   },
 );
 
-export const Profile = craftComponent(
-  'EffectQuickstartProfile',
-  {},
-  function* () {
-    return [
-      p(function* () {
-        return (
-          (yield* (yield* ProfileData()).profile.value())?.name ?? 'Loading…'
-        );
-      }),
-    ];
-  },
-).pipe(withComponentProviders(() => [provideProfileData()]));
+export const Profile = craftComponent('EffectQuickstartProfile', function* () {
+  return [
+    p(function* () {
+      return (
+        (yield* (yield* ProfileData()).profile.value())?.name ?? 'Loading…'
+      );
+    }),
+  ];
+}).pipe(withComponentProviders(() => [provideProfileData()]));
 ```
 
 Do not call `Effect.runPromise` or subscribe inside the component. The resource
@@ -135,13 +131,13 @@ the same Craft scope where the operation is used.
 
 ```ts
 import { provideCraftRootComponent, bootstrapCraft } from '@craft-ts/component';
-import { craftAppConfig, provideAppInitializer } from '@craft-ts/core';
+import { craftAppConfig, provideAppStart } from '@craft-ts/core';
 
 export const appConfig = craftAppConfig({
   providers: [
     provideCraftRootComponent(Profile),
     provideLayer(UserRepositoryLive),
-    provideAppInitializer(() => {
+    provideAppStart(() => {
       installCraftEffectBridge();
     }),
   ],

@@ -81,21 +81,21 @@ const { usersQuery } = query(
   },
   insertPaginationPlaceholderData(
     { initialValue: [] as Data[] },
-    ({ state, settledState, set }) => ({
+    function* ({ state, settledState, set }) {
       // a computed derived from the current page
-      totalOfUnCompletedData: craftUse(craftComputed('totalOfUnCompletedData', function* () {
+      yield* craftComputed('totalOfUnCompletedData', function* () {
         return (yield* state()).filter((d) => !d.completed).length;
-      })),
-      settledCount: craftUse(craftComputed('settledCount', function* () {
+      });
+      yield* craftComputed('settledCount', function* () {
         return (yield* settledState()).length;
-      })),
-      markAsCompleted: function* (id: string) {
+      });
+      yield* craftMethod('markAsCompleted', function* (id: string) {
         const current = yield* state();
         return yield* set(
           current.map((d) => (d.id === id ? { ...d, completed: true } : d)),
         );
-      },
-    }),
+      });
+    },
   ),
 );
 
@@ -105,13 +105,13 @@ yield* usersQuery.markAsCompleted('42');
 
 The `build` context exposes:
 
-| Helper   | Type                                    | Description                                          |
-| -------- | --------------------------------------- | ---------------------------------------------------- |
-| `state`  | yieldable reader for `T`                 | The current page data (or `initialValue`)            |
-| `settledState` | generator reader for `T`             | The current page data only when loaded; suspends during the first load or a page transition |
-| `set`    | yieldable write returning `T`            | Replace the current page data (no-op if not loaded)  |
-| `update` | yieldable write returning `T`            | Update the current page data from its previous value |
-| `patch`  | yieldable write returning `T`            | Patch the current page data with a partial value     |
+| Helper         | Type                          | Description                                                                                 |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `state`        | yieldable reader for `T`      | The current page data (or `initialValue`)                                                   |
+| `settledState` | generator reader for `T`      | The current page data only when loaded; suspends during the first load or a page transition |
+| `set`          | yieldable write returning `T` | Replace the current page data (no-op if not loaded)                                         |
+| `update`       | yieldable write returning `T` | Update the current page data from its previous value                                        |
+| `patch`        | yieldable write returning `T` | Patch the current page data with a partial value                                            |
 
 The pagination outputs (`currentPageData`, `currentPageStatus`, `isPlaceHolderData`,
 `currentIdentifier`) are also available in the `build` context.
@@ -127,26 +127,22 @@ import {
   ifNode,
   span,
 } from '@craft-ts/component';
-import { craftComputed, craftUse, query, state } from '@craft-ts/core';
+import { craftComputed, query, state, craftMethod } from '@craft-ts/core';
 
-export const UsersList = craftComponent('UsersList', {}, function* () {
-  const page = yield* state('page', 1, ({ state, update, set }) => ({
-    next: () => update((value) => value + 1),
-    previous: function* () {
+export const UsersList = craftComponent('UsersList', function* () {
+  const page = yield* state('page', 1, function* ({ state, update, set }) {
+    yield* craftMethod('next', () => update((value) => value + 1));
+    yield* craftMethod('previous', function* () {
       const current = yield* state();
       return yield* set(Math.max(1, current - 1));
-    },
-    isFirst: craftUse(
-      craftComputed('isFirst', function* () {
-        return (yield* state()) === 1;
-      }),
-    ),
-    label: craftUse(
-      craftComputed('label', function* () {
-        return `Page ${yield* state()}`;
-      }),
-    ),
-  }));
+    });
+    yield* craftComputed('isFirst', function* () {
+      return (yield* state()) === 1;
+    });
+    yield* craftComputed('label', function* () {
+      return `Page ${yield* state()}`;
+    });
+  });
 
   const userQuery = yield* query(
     'userQuery',

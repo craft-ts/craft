@@ -66,13 +66,12 @@ import {
   matchNode,
   p,
 } from '@craft-ts/component';
-import { craftComputed, craftUse } from '@craft-ts/core';
+import { craftComputed } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 import { loadUserProfile, type ProfileScenario } from './profile-domain';
 
 const Profile = craftComponent(
   'Profile',
-  {},
   function* (inputs: { readonly scenario: Input<ProfileScenario> }) {
     const profile = yield* queryEffect(
       'profile',
@@ -80,12 +79,12 @@ const Profile = craftComponent(
         params: inputs.scenario,
         loader: ({ params }) => loadUserProfile(params),
       },
-      ({ resource, exceptions }) => ({
-        hasProfile: craftUse(craftComputed('hasProfile', () => resource.hasValue())),
-        currentError: craftUse(craftComputed('currentError', function* () {
+      function* ({ resource, exceptions }) {
+        yield* craftComputed('hasProfile', () => resource.hasValue());
+        yield* craftComputed('currentError', function* () {
           return (yield* exceptions()).loader;
-        })),
-      }),
+        });
+      },
     );
 
     return [
@@ -178,8 +177,7 @@ suspend:
 
 ```typescript
 const profile =
-  yield *
-  queryEffect('profile', {
+  yield* queryEffect('profile', {
     params: function* () {
       const input = yield* currentUserInput();
       return resolveProfileParams(input);
@@ -188,8 +186,7 @@ const profile =
   });
 
 const profileByMethod =
-  yield *
-  queryEffect('profileByMethod', {
+  yield* queryEffect('profileByMethod', {
     method: (input: UserInput) => resolveProfileParams(input),
     loader: ({ params }) => loadUserProfile(params),
   });
@@ -204,7 +201,7 @@ For purely synchronous local state, use native Craft values and `state`; there
 is intentionally no `stateEffect`:
 
 ```typescript
-const request = yield * state('request', 'support');
+const request = yield* state('request', 'support');
 ```
 
 Use Effect for computations, I/O and service dependencies.

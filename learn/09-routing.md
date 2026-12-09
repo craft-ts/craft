@@ -63,10 +63,8 @@ Two ways, both checked against the registry above.
 import { a, craftComponent } from '@craft-ts/component';
 import { CraftRouterLink } from '@craft-ts/core';
 
-export const TasksLink = craftComponent(
-  'TasksLink',
-  {},
-  () => a('tasks', {}, 'Tasks').pipe(CraftRouterLink({ to: 'tasks' })),
+export const TasksLink = craftComponent('TasksLink', () =>
+  a('tasks', {}, 'Tasks').pipe(CraftRouterLink({ to: 'tasks' })),
 );
 ```
 
@@ -76,7 +74,7 @@ export const TasksLink = craftComponent(
 import { button, craftComponent } from '@craft-ts/component';
 import { CraftRouter } from '@craft-ts/core';
 
-export const TaskOpener = craftComponent('TaskOpener', {}, () =>
+export const TaskOpener = craftComponent('TaskOpener', () =>
   button(
     'openTask',
     {

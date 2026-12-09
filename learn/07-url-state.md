@@ -9,7 +9,7 @@ refresh and a copy-pasted link — without syncing anything by hand.
 ## `queryParams` is a state that lives in the URL
 
 ```ts
-import { craftService, queryParams } from '@craft-ts/core';
+import { craftService, queryParams, craftExpose } from '@craft-ts/core';
 
 export const { TaskFilters } = craftService(
   { name: 'TaskFilters', providedIn: 'function' },
@@ -31,7 +31,11 @@ export const { TaskFilters } = craftService(
           showDone: { fallbackValue: false, codec: booleanCodec },
         },
       },
-      ({ set, patch, reset }) => ({ set, patch, reset }),
+      function* ({ set, patch, reset }) {
+        yield* craftExpose('set', set);
+        yield* craftExpose('patch', patch);
+        yield* craftExpose('reset', reset);
+      },
     );
 
   },
@@ -103,19 +107,19 @@ queryParams(
   {
     /* … */
   },
-  ({ state, patch }) => ({
-    nextPage: function* () {
+  function* ({ state, patch }) {
+    yield* craftMethod('nextPage', function* () {
       const current = yield* state();
       return yield* patch({ page: current.page + 1 });
-    },
-    previousPage: function* () {
+    });
+    yield* craftMethod('previousPage', function* () {
       const current = yield* state();
       return yield* patch({ page: current.page - 1 });
-    },
-    setPageSize: function* (pageSize: number) {
+    });
+    yield* craftMethod('setPageSize', function* (pageSize: number) {
       return yield* patch({ pageSize, page: 1 });
-    },
-  }),
+    });
+  },
 );
 ```
 

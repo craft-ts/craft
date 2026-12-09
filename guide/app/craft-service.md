@@ -69,6 +69,7 @@ const { TodoStore } = craftService(
   method's shortcut, `yield* I18n.translate()`, runs it instead. Dependencies
   consumed inside nested callbacks are tracked without becoming service API
   members.
+
 - Two exposed primitives cannot share a name: the service throws when it is
   created.
 
@@ -83,13 +84,13 @@ Factory inputs must match the service scope. Call-site inputs belong to a
 services receive their instance configuration only through `$provided`.
 `abstract` declares a contract and has no concrete factory to configure.
 
-| Scope | Factory inputs |
-| --- | --- |
-| `global` | None |
-| `toProvide` | `$provided` only |
-| `manuallyProvidedAtRoot` | `$provided` only |
-| `function` | Call-site inputs only |
-| `abstract` | No concrete factory |
+| Scope                    | Factory inputs        |
+| ------------------------ | --------------------- |
+| `global`                 | None                  |
+| `toProvide`              | `$provided` only      |
+| `manuallyProvidedAtRoot` | `$provided` only      |
+| `function`               | Call-site inputs only |
+| `abstract`               | No concrete factory   |
 
 Values that can change should be consumed as yieldable readers
 (`CraftServiceInput<T>`), the service counterpart of a component `Input<T>`.
@@ -152,7 +153,6 @@ const { ProfileContext, provideProfileContext } = craftService(
 
 const Profile = craftComponent(
   'Profile',
-  {},
   (_inputs: { profileId: Input<string> }) => p(ProfileContext.profileId),
 ).pipe(
   withComponentProviders(({ profileId }) => [
@@ -198,15 +198,15 @@ and `function` for reusable per-call logic. The full decision guide is
 ## The common case
 
 ```ts
-import { craftService, state } from '@craft-ts/core';
+import { craftService, state, craftMethod } from '@craft-ts/core';
 
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'global' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-      decrement: () => update((value) => value - 1),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+      yield* craftMethod('decrement', () => update((value) => value - 1));
+    });
   },
 );
 
@@ -249,14 +249,14 @@ This is separate from `provideUserFacade()`, which is only generated for provide
 ## Composing services
 
 ```ts
-import { craftComputed, craftService, state, craftExpose } from '@craft-ts/core';
+import { craftComputed, craftService, state, craftExpose, craftMethod } from '@craft-ts/core';
 
 const { Counter } = craftService(
   { name: 'Counter', providedIn: 'global' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 

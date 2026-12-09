@@ -69,7 +69,6 @@ export const { StartupFlag } = craftService(
 );
 ```
 
-
 ## Generator Callback
 
 Use a generator callback when startup logic needs to `yield*` crafted dependencies.
@@ -91,8 +90,6 @@ export const { AppStartLog } = craftService(
   },
 );
 ```
-
-
 
 The callback generator supports the same dependency-yield semantics as a normal crafted generator for:
 
@@ -168,7 +165,6 @@ export const appConfig = craftAppConfig({
 });
 ```
 
-
 ::: tip The registry augmentation is generated
 The `declare module` block is written for you by the craft-ts ESLint plugin —
 you rarely type it by hand.
@@ -179,6 +175,28 @@ It is not an error: `appStart: true` and `yield* onAppStart(...)` describe the
 service, the `appStart` map in `craftAppConfig` is what activates it. If startup
 logic silently doesn't happen, check the map first.
 :::
+
+## Without a service: `provideAppStart`
+
+Start work that no service owns — installing a bridge, warming a cache — is a
+plain function given to `provideAppStart(...)`. It joins the same start phase as
+the app-start services: the application renders once every start function and
+every `onAppStart` callback has settled.
+
+```typescript
+import { craftAppConfig, provideAppStart } from '@craft-ts/core';
+
+export const appConfig = craftAppConfig({
+  providers: [
+    provideAppStart(() => {
+      // runs before the first render; a returned Promise or Observable is awaited
+    }),
+  ],
+});
+```
+
+Prefer `onAppStart` when the work belongs to a service: its dependencies are
+then tracked and visible in the service graph.
 
 ## Dependency Tracking
 
@@ -211,7 +229,7 @@ Generator callbacks preserve the same waiting behavior. The generator itself res
 ### Missing `appStart: true`
 
 ```typescript
-yield * onAppStart(() => undefined);
+yield* onAppStart(() => undefined);
 ```
 
 This throws at runtime if the owning service was not declared with `appStart: true`.
@@ -219,8 +237,7 @@ This throws at runtime if the owning service was not declared with `appStart: tr
 ### Nested `onAppStart(...)`
 
 ```typescript
-yield *
-  onAppStart(function* () {
+yield* onAppStart(function* () {
     yield* onAppStart(() => undefined); // unsupported
     return undefined;
   });
@@ -231,4 +248,5 @@ Nested declarations are rejected at runtime.
 ## See Also
 
 - [`craftService`](/guide/app/craft-service)
+- [Service scopes](/guide/app/service-scopes)
 - [`Browser Boundaries`](/guide/testing/browser-boundaries)

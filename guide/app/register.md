@@ -98,21 +98,20 @@ observes them:
 const { Counter, provideCounter } = craftService(
   { name: 'Counter', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ update }) => ({
-      increment: () => update((value) => value + 1),
-      decrement: () => update((value) => value - 1),
-    }));
+    yield* state('counter', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((value) => value + 1));
+      yield* craftMethod('decrement', () => update((value) => value - 1));
+    });
   },
 );
 
 const CounterChild = craftComponent(
   'CounterChild',
-  { providers: [provideCounter()] },
   function* () {
     // The shortcut is bound as is: the renderer reads it and stays reactive.
     return div(Counter.counter);
   },
-);
+).pipe(withProviders([provideCounter()]));
 
 const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
   'Counter',
@@ -121,7 +120,6 @@ const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
 
 const CounterBoard = craftComponent(
   'CounterBoard',
-  { providers: [provideRegisterForCounter()] },
   function* () {
     const counters = yield* RegisterForCounter();
     const children = yield* RegisterForCounter.CounterChild();
@@ -143,7 +141,7 @@ const CounterBoard = craftComponent(
       forNode([1, 2, 3], () => CounterChild({})),
     ]);
   },
-);
+).pipe(withProviders([provideRegisterForCounter()]));
 ```
 
 When a child is added, its `Counter` appears in the group. When it leaves the

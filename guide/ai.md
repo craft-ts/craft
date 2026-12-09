@@ -15,6 +15,14 @@ There are three complementary layers:
    assemble a selected screen, timeline, snapshot, and optional DOM/CSS capture
    before copying or sending it to an AI service.
 
+The application-side tools — the context overlay, debug-session recording,
+replay and guided resume — ship in their own package, so `@craft-ts/core` and
+`@craft-ts/component` never load them:
+
+```bash
+npm install @craft-ts/ai@beta
+```
+
 ## Choose the right surface
 
 | Need                                                        | Start here                                           | Access                                     |
@@ -27,6 +35,7 @@ There are three complementary layers:
 | Export, share, or replay a debugging session                | [Send context to AI](/guide/ai/send-context-webhook) | `provideSendContextToAi`                   |
 | Resume a recorded session in the live app                   | [Guided resume](/guide/ai/guided-resume)             | `provideCraftGuidedResume` + both MCPs     |
 | Understand the tracing and snapshot data behind the context | [Observability](/guide/advanced/observability)       | Craft providers and runtime hooks          |
+| See a user's report become a located, replay-proven fix     | [Agent demo](/guide/ai/agent-demo)                   | Overlay + logs MCP + graph MCP             |
 
 The tools are deliberately separated by boundary. The documentation MCP is
 read-only and works offline. The registry MCP can mutate development state and

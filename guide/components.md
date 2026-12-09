@@ -23,17 +23,23 @@ See [`@craft-ts/component` on npm](https://www.npmjs.com/package/@craft-ts/compo
 ## The shape
 
 ```typescript
-craftComponent(name, meta, template);
+craftComponent(name, template);
 ```
 
 | Argument   | What it is                                                        |
 | ---------- | ----------------------------------------------------------------- |
 | `name`     | the component's name — used for host tags, snapshots, diagnostics |
-| `meta`     | `providers`, `projection`, `seals`                                |
 | `template` | the component: it declares what it takes, then returns nodes      |
 
 ```ts
-import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
+import {
+  craftComponent,
+  withProviders,
+  forNode,
+  h1,
+  li,
+  ul,
+} from '@craft-ts/component';
 import { craftService, state } from '@craft-ts/core';
 
 type Task = { id: string; title: string; done: boolean };
@@ -45,25 +51,21 @@ const { TasksView, provideTasksView } = craftService(
   },
 );
 
-export const Tasks = craftComponent(
-  'Tasks',
-  { providers: [provideTasksView()] },
-  () => [
-    h1('Tasks'),
-    ul(
-      forNode(
-        function* () {
-          return yield* (yield* TasksView()).tasks();
-        },
-        { track: (task) => task.id },
-        (task) =>
-          li(function* () {
-            return (yield* task()).title;
-          }),
-      ),
+export const Tasks = craftComponent('Tasks', () => [
+  h1('Tasks'),
+  ul(
+    forNode(
+      function* () {
+        return yield* (yield* TasksView()).tasks();
+      },
+      { track: (task) => task.id },
+      (task) =>
+        li(function* () {
+          return (yield* task()).title;
+        }),
     ),
-  ],
-);
+  ),
+]).pipe(withProviders([provideTasksView()]));
 ```
 
 One function, read top to bottom. What the component takes — its service, its
@@ -114,7 +116,6 @@ type User = { name: string };
 
 const UserCard = craftComponent(
   'UserCard',
-  {},
   function* (inputs: {
     readonly user: Input<User>;
     readonly onRemove: Output<(user: User) => void>;
@@ -218,22 +219,18 @@ deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(
 );
 ```
 
-## The meta
+## The component's own providers
 
 ```typescript
-craftComponent(
-  'Card',
-  {
-    providers: [provideCardStore()],
-  },
-  /* … */
-);
+craftComponent('Card', /* … */).pipe(withProviders([provideCardStore()]));
 ```
 
-- **`providers`** — the component's own DI scope, mounted before the function runs.
+`withProviders` opens the component's own DI scope, mounted before the function
+runs. `craftComponent` takes no configuration object: providers, exception
+handlers and every other behaviour are operators piped onto the component.
 
-The meta carries no CSS. A component's look lives in a `*.style.ts` sheet beside
-it — see [Styling a component: the only way](/guide/components/styles).
+A component carries no CSS. A component's look lives in a `*.style.ts` sheet
+beside it — see [Styling a component: the only way](/guide/components/styles).
 `craft-ts/no-component-css` refuses any `.css` import.
 
 ## Composing behaviour
@@ -247,7 +244,9 @@ const EditablePanel = Panel.pipe(WithPermission);
 
 The same mechanism carries `withProviders(...)` and the exception handlers below.
 Use [`withComponentProviders(...)`](/guide/components/customization#providers-configured-by-component-inputs)
-to configure instance-local services from the component's typed input readers.
+to configure instance-local services from the component's typed input readers, and
+[`withDynamicProviders(...)`](/guide/components/customization#providers-that-depend-on-a-condition)
+when those inputs decide which providers apply.
 See [Directives and `.pipe(...)`](/guide/components/directives).
 
 ## Mounting the root
@@ -311,7 +310,7 @@ const users = craftSignal([
   { id: 1, name: 'Ada' },
   { id: 2, name: 'Lin' },
 ]);
-const NumberedList = craftComponent('NumberedList', {}, () =>
+const NumberedList = craftComponent('NumberedList', () =>
   forNode(users, { track: (user) => user.id }, (user, index) =>
     p(function* () {
       return `${(yield* index()) + 1}. ${(yield* user()).name}`;

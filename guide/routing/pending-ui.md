@@ -23,11 +23,7 @@ Call the outlet inside a Craft component tree:
 ```ts
 import { CraftRouterOutlet, craftComponent, main } from '@craft-ts/component';
 
-export const App = craftComponent(
-  'App',
-  {},
-  () => main(CraftRouterOutlet()),
-);
+export const App = craftComponent('App', () => main(CraftRouterOutlet()));
 ```
 
 Routes with no craft guard or resolver render immediately.
@@ -105,17 +101,17 @@ provideCraftLoading(
 ),
 ```
 
-| Feature                    | Service helper(s)                                                     | Default                           |
-| -------------------------- | --------------------------------------------------------------------- | --------------------------------- |
-| `withPendingComponent`     | `CraftPendingComponent`                                               | `DefaultCraftPendingComponent`    |
-| `withLoadingText`          | `CraftLoadingText`                                                     | locale-aware (en/fr, fallback en) |
-| `withTransitionTimings`    | `CraftStayMs` / `CraftBlankMs` / `CraftPendingMinMs`                  | `300` / `300` / `0`               |
-| `withErrorComponent`       | `CraftErrorComponent`                                                 | `null`                            |
-| `withRouteLoadError`       | `CraftRouteLoadErrorConfig` / `CraftRouteLoadRetry`                   | `null` / one retry after 250 ms   |
-| `withCraftViewTransitions` | `CraftViewTransitionsEnabled` / `CraftViewTransitionSkipBlank`       | `false` / `false`                 |
-| `withA11yNavigationFocus`  | `CraftA11yNavigationFocus`                                            | `false`                           |
+| Feature                    | Service helper(s)                                              | Default                           |
+| -------------------------- | -------------------------------------------------------------- | --------------------------------- |
+| `withPendingComponent`     | `CraftPendingComponent`                                        | `DefaultCraftPendingComponent`    |
+| `withLoadingText`          | `CraftLoadingText`                                             | locale-aware (en/fr, fallback en) |
+| `withTransitionTimings`    | `CraftStayMs` / `CraftBlankMs` / `CraftPendingMinMs`           | `300` / `300` / `0`               |
+| `withErrorComponent`       | `CraftErrorComponent`                                          | `null`                            |
+| `withRouteLoadError`       | `CraftRouteLoadErrorConfig` / `CraftRouteLoadRetry`            | `null` / one retry after 250 ms   |
+| `withCraftViewTransitions` | `CraftViewTransitionsEnabled` / `CraftViewTransitionSkipBlank` | `false` / `false`                 |
+| `withA11yNavigationFocus`  | `CraftA11yNavigationFocus`                                     | `false`                           |
 
-The default pending component renders `CraftLoadingText`, which reads `LOCALE_ID` and picks a
+The default pending component renders `CraftLoadingText`, which reads `CRAFT_LOCALE_ID` and picks a
 built-in translation (`Loading…` / `Chargement…`).
 
 ## Per-route overrides

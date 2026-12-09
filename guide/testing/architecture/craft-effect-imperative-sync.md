@@ -73,8 +73,7 @@ If the query depends on `searchTerm`, make that dependency explicit with
 
 ```typescript
 const usersQuery =
-  yield *
-  query('usersQuery', {
+  yield* query('usersQuery', {
     params: searchTerm,
     loader: ({ params }) => searchUsers(params),
   });
@@ -96,20 +95,18 @@ mutation-to-query relationship belongs in `insertReactOnMutation`, not beside
 the mutation call site:
 
 ```typescript
-const signOut$ = source$<void>('signOut$');
+const signOut$ = source$('signOut$');
 
 button({ click: () => signOut$.emit() }, 'Sign out');
 
 const logout =
-  yield *
-  mutation('logout', {
+  yield* mutation('logout', {
     method: signOut$.asReadonly(),
     loader: logoutUser,
   });
 
 const session =
-  yield *
-  query(
+  yield* query(
     'session',
     { params: () => 'current', loader: loadSession },
     insertReactOnMutation(logout, {

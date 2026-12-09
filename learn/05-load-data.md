@@ -61,7 +61,7 @@ ternary chain reads fine — just remember it makes the branch invisible to the
 ```typescript
 import { craftComponent, forNode, li, p, ul } from '@craft-ts/component';
 
-export const Tasks = craftComponent('Tasks', {}, function* () {
+export const Tasks = craftComponent('Tasks', function* () {
   // The service exposes its query under its name.
   const { tasksQuery: tasks } = yield* TaskList();
 
@@ -123,20 +123,19 @@ Same insertion mechanism as step 2 — third argument:
 
 ```typescript
 const { tasksQuery } =
-  yield *
-  query(
+  yield* query(
     'tasksQuery',
     {
       /* … */
     },
-    ({ value, isLoading }) => ({
-      count: craftUse(craftComputed('count', function* () {
+    function* ({ value, isLoading }) {
+      yield* craftComputed('count', function* () {
         return (yield* value())?.length ?? 0;
-      })),
-      isEmpty: craftUse(craftComputed('isEmpty', function* () {
+      });
+      yield* craftComputed('isEmpty', function* () {
         return !(yield* isLoading()) && (yield* value())?.length === 0;
-      })),
-    }),
+      });
+    },
   );
 
 yield* tasksQuery.count();

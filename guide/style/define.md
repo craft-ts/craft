@@ -27,7 +27,6 @@ import {
   kind,
   onlyVarsOfKind,
   scheme,
-  seal,
   set,
   space,
   unit,
@@ -96,10 +95,7 @@ an explicit bound.
 
 ```ts
 /** Drives `data-tone` on the element that carries it. */
-export const tone = defineStateAxis('tone', [
-  'neutral',
-  'danger',
-] as const);
+export const tone = defineStateAxis('tone', ['neutral', 'danger'] as const);
 
 /** Drives `data-size`. */
 export const size = defineStateAxis('size', ['sm', 'md', 'lg'] as const);
@@ -139,7 +135,10 @@ without them.
 // how wide the box is, so the axis must not travel past it.
 export const card = defineContainer(
   { name: 'card', type: 'inline-size' },
-  { narrow: at.minInlineSize(unit.rem(20)), wide: at.minInlineSize(unit.rem(40)) },
+  {
+    narrow: at.minInlineSize(unit.rem(20)),
+    wide: at.minInlineSize(unit.rem(40)),
+  },
 );
 ```
 
@@ -254,19 +253,18 @@ styling API — per-instance variants, inheritance, forwarding, runtime values.
 See [Typed CSS variables](../components/css-variables.md).
 :::
 
-## `seal` — closing a tree
+## `assertContextSatisfied` — checking a subtree
 
-`seal(node)` is the only place a [context obligation](./obligations.md) becomes
-an error. Up to that point an unanswered requirement keeps travelling, because an
-ancestor still has the right to answer it. `seal` is you saying: from here up,
-nobody else will.
+`assertContextSatisfied(node)` from `@craft-ts/component` checks
+[context obligations](./obligations.md). Until that point an unanswered
+requirement keeps travelling, because an ancestor can still answer it.
 
-Put it at the root of a route, not around the component that raised the
-requirement — that is the whole point of letting obligations travel.
+Put the assertion around the layout subtree that owns the context, not around
+the child that raised the requirement. It preserves the node unchanged.
 
 ## Next
 
 - [Tokens and typed variables](./tokens.md) — spending what you just declared.
 - [Axes and the visual matrix](./variants.md) — `when`, and the matrix the axes
   above generate.
-- [Context obligations](./obligations.md) — `requires`, `provides`, and `seal`.
+- [Context obligations](./obligations.md) — `requires`, `provides`, and `assertContextSatisfied`.

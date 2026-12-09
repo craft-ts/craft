@@ -77,22 +77,12 @@ DOM element type, while `class`, `data-*`, and `aria-*` criteria are matched
 against the rendered element. Prefer `data-*` and `aria-*`: a class comes from a
 sheet and is a list of atoms, not a name a test should depend on.
 
-
 ```ts
 import { button, craftComponent, div } from '@craft-ts/component';
 import { setupCraftComponentTemplateTest } from '@craft-ts/component/testing';
 
-const Editor = craftComponent(
-  'Editor',
-  {},
-  () =>
-    div([
-      button(
-        'save',
-        { type: 'button', 'data-testid': 'save' },
-        'Save',
-      ),
-    ]),
+const Editor = craftComponent('Editor', () =>
+  div([button('save', { type: 'button', 'data-testid': 'save' }, 'Save')]),
 );
 
 it('finds the save button', async () => {
@@ -108,7 +98,6 @@ it('finds the save button', async () => {
   test.destroy();
 });
 ```
-
 
 The notation `tag('name', props, children)` is generic: `tag` means the HTML
 helper for the element you want. There is no separate `tag` function. For a
@@ -143,7 +132,7 @@ this also works for non-text values and remains independent of formatting:
 import { span, craftComponent } from '@craft-ts/component';
 import { state } from '@craft-ts/core';
 
-const Status = craftComponent('Status', {}, function* () {
+const Status = craftComponent('Status', function* () {
   const brandedStatus = yield* state('brandedStatus', 'ready');
   return span(brandedStatus);
 });
@@ -159,8 +148,6 @@ const brandedStatusElement = test.locator('span', {
 expect(brandedStatusElement.textContent).toBe('ready');
 test.destroy();
 ```
-
-
 
 This template has no `ifNode`, `forNode`, or `deferNode`, so
 `brandedStatusElement` is an `HTMLSpanElement`, never `undefined`; optional
@@ -203,10 +190,11 @@ import {
   craftComputed,
   craftService,
   craftUse,
-  setupCraftServiceTestingByRegister,
   state,
+  craftMethod,
 } from '@craft-ts/core';
-import { craftComponent, button } from '@craft-ts/component';
+import { setupCraftServiceTestingByRegister } from '@craft-ts/core/testing';
+import { craftComponent, withProviders, button } from '@craft-ts/component';
 import type {
   ComponentTemplateOf,
   TemplateChildren,
@@ -217,31 +205,26 @@ import type { Equal, Expect } from 'test-type';
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
   function* () {
-    yield* state('counter', 0, ({ state, update }) => ({
-      disabled: craftUse(
-        craftComputed('disabled', function* () {
-          return (yield* state()) % 2 === 0;
-        }),
-      ),
-      increment: () => update((value) => value + 1),
-    }));
+    yield* state('counter', 0, function* ({ state, update }) {
+      yield* craftComputed('disabled', function* () {
+        return (yield* state()) % 2 === 0;
+      });
+      yield* craftMethod('increment', () => update((value) => value + 1));
+    });
   },
 );
 
-const Counter = craftComponent(
-  'Counter',
-  { providers: [provideCounterView()] },
-  () =>
-    button(
-      'increment',
-      {
-        type: 'button',
-        disabled: CounterView.counter.disabled,
-        click: CounterView.counter.increment,
-      },
-      '+',
-    ),
-);
+const Counter = craftComponent('Counter', () =>
+  button(
+    'increment',
+    {
+      type: 'button',
+      disabled: CounterView.counter.disabled,
+      click: CounterView.counter.increment,
+    },
+    '+',
+  ),
+).pipe(withProviders([provideCounterView()]));
 
 // The service is where the state lives, so that is where the derivation is
 // tested — no DOM involved.
@@ -285,14 +268,13 @@ type _DisabledBindingIsCorrect = Expect<
 >;
 ```
 
-
 TypeScript performs this check. It fails if the branded `counter.disabled` read
 is no longer exposed by the rendered template. It does not replace the
 rendering test; it verifies the template contract without a DOM.
 
 ## Inputs and service dependencies
 
-`inputs` are what the call site passes; everything the component *takes* goes
+`inputs` are what the call site passes; everything the component _takes_ goes
 through `register` — including its own service:
 
 ```ts
@@ -325,8 +307,8 @@ Resolution follows the same rules as service tests:
 - `'provided'` requests the value provided by the parent injector;
 - a `provideX(...)` provider explicitly configures a service.
 
-Providers declared in `meta.providers` are available in the component scope.
-Upstream providers go in `providers`:
+Providers piped onto the component, with `withProviders` for instance, are
+available in the component scope. Upstream providers go in `providers`:
 
 ```ts
 await setupCraftComponentTemplateTest.byRegister(Component, {

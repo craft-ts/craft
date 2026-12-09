@@ -20,7 +20,7 @@ yourself syncing a `state` with the URL, you want this primitive instead.
 ## The common case
 
 ```typescript
-import { queryParams } from '@craft-ts/core';
+import { queryParams, craftExpose } from '@craft-ts/core';
 
 const numberCodec = {
   decode: (value: string) => parseInt(value, 10),
@@ -32,8 +32,7 @@ const booleanCodec = {
 };
 
 const pagination =
-  yield *
-  queryParams(
+  yield* queryParams(
     'pagination',
     {
       state: {
@@ -41,7 +40,12 @@ const pagination =
         showArchived: { fallbackValue: false, codec: booleanCodec },
       },
     },
-    ({ set, update, patch, reset }) => ({ set, update, patch, reset }),
+    function* ({ set, update, patch, reset }) {
+      yield* craftExpose('set', set);
+      yield* craftExpose('update', update);
+      yield* craftExpose('patch', patch);
+      yield* craftExpose('reset', reset);
+    },
   );
 
 pagination(); // { page: 1, showArchived: false }
@@ -64,6 +68,7 @@ and codec are part of that route's URL contract.
 ```typescript
 import {
   craftException,
+  craftMethod,
   craftRoute,
   craftRoutes,
   pathParams,
@@ -93,11 +98,11 @@ export const { usersRoutes } = craftRoutes('users', [
       page: pathParams(
         'page',
         { codec: positiveIntegerCodec, fallbackValue: 1 },
-        ({ value, set }) => ({
-          nextPage: function* () {
+        function* ({ value, set }) {
+          yield* craftMethod('nextPage', function* () {
             return yield* set(value() + 1);
-          },
-        }),
+          });
+        },
       ),
     },
   }).withProviders(({ PagePathParams }) => {
@@ -190,8 +195,7 @@ const searchCodec = {
 };
 
 const filters =
-  yield *
-  queryParams('filters', {
+  yield* queryParams('filters', {
     state: {
       search: { fallbackValue: '', codec: searchCodec },
     },
@@ -212,25 +216,24 @@ Craft, while an Effect query or loader reacts to the resulting typed state.
 ## Custom methods
 
 ```typescript
-yield *
-  queryParams(
+yield* queryParams(
     'pagination',
     {
       state: { page: { fallbackValue: 1, codec: numberCodec } },
     },
-    ({ state, patch }) => ({
-      nextPage: function* () {
+    function* ({ state, patch }) {
+      yield* craftMethod('nextPage', function* () {
         const current = yield* state();
         return yield* patch({ page: current.page + 1 });
-      },
-      previousPage: function* () {
+      });
+      yield* craftMethod('previousPage', function* () {
         const current = yield* state();
         return yield* patch({ page: current.page - 1 });
-      },
-      setPageSize: function* (pageSize: number) {
+      });
+      yield* craftMethod('setPageSize', function* (pageSize: number) {
         return yield* patch({ pageSize, page: 1 });
-      },
-    }),
+      });
+    },
   );
 ```
 
@@ -292,19 +295,19 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
             pageSize: { fallbackValue: 4, codec: numberCodec },
           },
         },
-        ({ patch, state }) => ({
-          nextPage: function* () {
+        function* ({ patch, state }) {
+          yield* craftMethod('nextPage', function* () {
             const current = yield* state();
             return yield* patch({ page: current.page + 1 });
-          },
-          previousPage: function* () {
+          });
+          yield* craftMethod('previousPage', function* () {
             const current = yield* state();
             return yield* patch({ page: current.page - 1 });
-          },
-          updatePageSize: function* (pageSize: number) {
+          });
+          yield* craftMethod('updatePageSize', function* (pageSize: number) {
             return yield* patch({ pageSize, page: 1 });
-          },
-        }),
+          });
+        },
       );
       return pagination;
     },
@@ -317,7 +320,7 @@ The route collection exposes its route-level query params as the yieldable
 route's provider setup:
 
 ```typescript
-const pagination = yield * DemoQueryParamsQueryParams();
+const pagination = yield* DemoQueryParamsQueryParams();
 ```
 
 For a lazy component rendered by that same route, pass the route's local
@@ -334,20 +337,17 @@ Working source:
 The insertion can be a generator, so a rule can come from a service:
 
 ```typescript
-yield *
-  queryParams(
+yield* queryParams(
     'pagination',
     { state: { page: { fallbackValue: 1, codec: numberCodec } } },
     function* ({ patch, state }) {
-      return {
-        nextPage: function* () {
-          const current = yield* state();
-          // A reactive member is read when it is yielded: this is the
-          // current maximum, not the one from when the query params were built.
-          if (current.page >= (yield* PaginationRules.maxPage())) return;
-          return yield* patch(({ page }) => ({ page: page + 1 }));
-        },
-      };
+      yield* craftMethod('nextPage', function* () {
+        const current = yield* state();
+        // A reactive member is read when it is yielded: this is the
+        // current maximum, not the one from when the query params were built.
+        if (current.page >= (yield* PaginationRules.maxPage())) return;
+        return yield* patch(({ page }) => ({ page: page + 1 }));
+      });
     },
   );
 ```

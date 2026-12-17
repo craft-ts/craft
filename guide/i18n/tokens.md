@@ -131,13 +131,7 @@ kilogrammes for one user and pounds for another:
 
 ```ts
 import { craftExpose, craftService, state } from '@craft-ts/core';
-import {
-  button,
-  craftComponent,
-  withProviders,
-  div,
-  p,
-} from '@craft-ts/component';
+import { button, craftComponent, div, p } from '@craft-ts/component';
 import {
   createI18nRuntime,
   defineCatalog,
@@ -201,7 +195,7 @@ const ShippingLine = craftComponent('ShippingLine', () =>
       'Imperial',
     ),
   ]),
-).pipe(withProviders([provideShippingLineView()]));
+).pipe(withProviders(() => [provideShippingLineView()]));
 ```
 
 The yielded service travels with the message: pass the reader to the template

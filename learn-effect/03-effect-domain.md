@@ -228,7 +228,7 @@ For a derived value, reach for `computedEffect` — the Effect counterpart of
 Effect; the adapter runs it in place, so you get a plain reactive value:
 
 ```ts
-import { craftComponent, withProviders, p } from '@craft-ts/component';
+import { craftComponent, p } from '@craft-ts/component';
 import { craftExpose, craftService, state } from '@craft-ts/core';
 import { computedEffect } from '@craft-ts/effect';
 
@@ -252,7 +252,7 @@ const { CartTotalView, provideCartTotalView } = craftService(
 
 export const CartTotal = craftComponent('LearnEffectCartTotal', () =>
   p(CartTotalView.totalLabel),
-).pipe(withProviders([provideCartTotalView()]));
+).pipe(withProviders(() => [provideCartTotalView()]));
 ```
 
 Anything nobody declared synchronous is refused at the call, before anything
@@ -340,16 +340,16 @@ The bridge teaches Craft how to execute a yielded Effect. Install it during app
 bootstrap, not in every loader:
 
 ```typescript
-import { provideAppStart } from '@craft-ts/core';
+import { craftAppConfig, provideAppStart, withProviders } from '@craft-ts/core';
 import { installCraftEffectBridge } from '@craft-ts/effect';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideAppStart(() => {
       installCraftEffectBridge();
     }),
-  ],
-});
+  ]),
+);
 ```
 
 In tests, call `installCraftEffectBridge()` in `beforeEach` and dispose the

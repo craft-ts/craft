@@ -11,7 +11,7 @@ renderer, a chart library, an admin-only API client.
 **Not for** a service every route needs — the extra round-trip buys nothing.
 
 `craftLazy(load)` lazily imports a module **on demand** from inside an async craft driver — an
-[`asyncProcess`](/guide/state/async-process) loader, or a route guard/resolver — reusing the
+[`asyncProcess`](/guide/state/async-process) loader, or a route guard — reusing the
 exact same retry + cache-busting engine as route lazy loading
 ([`loadComponent` / `loadChildren`](/guide/routing/route-load-errors)).
 
@@ -64,7 +64,7 @@ interface CraftLazyLoadHelpers {
 
 ::: warning It must run in an async driver
 `craftLazy` awaits its import through the async program pump, so it can only be `yield*`-ed from an
-**`asyncProcess` loader** or a **route guard/resolver**. It cannot be used inside a synchronous
+**`asyncProcess` loader** or a **route guard**. It cannot be used inside a synchronous
 [`craftMethod`](/guide/reactivity/craft-method) (that driver throws on an await request). A `craftMethod`
 may only _trigger_ the enclosing `asyncProcess`.
 :::
@@ -164,9 +164,7 @@ const { Search, provideSearch } = craftService(
 Mount `provideSearch()` on the component or route that owns this loading and
 search state. `toProvide` gives that owner one lazy instance. If its
 configuration comes from component inputs, pass it once with
-`withComponentProviders`; the service itself is then resolved with `Search()`.
-
-
+`withProviders(({ ... }) => [...])`; the service itself is then resolved with `Search()`.
 
 Exception propagation is fully typed, with **no** manual plumbing:
 
@@ -179,20 +177,20 @@ So `searchResult.exception()?._tag` is exactly `'CRAFT_LAZY_LOAD_ERROR' | 'E1' |
 
 ## In routes
 
-Guards and resolvers are async drivers too, so you can `yield* craftLazy(...)` directly inside them.
+Guards are async drivers too, so you can `yield* craftLazy(...)` directly inside them.
 A failed import surfaces as `CRAFT_LAZY_LOAD_ERROR` and flows into the route's
-[exception handlers](/guide/concepts/exceptions), exactly like any other guard/resolver exception:
+[exception handlers](/guide/concepts/exceptions), exactly like any other guard exception:
 
 ```ts
 craftRoute(
   'search',
   {
-    resolve: craftResolve(function* () {
+    canActivate: function* () {
       const { search } = yield* craftLazy(({ withRetry }) =>
         withRetry(import('./search')),
       );
       return yield* search('*');
-    }),
+    },
   },
   {
     CRAFT_LAZY_LOAD_ERROR: craftExceptionHandler(function* ({ redirectTo }) {
@@ -251,15 +249,21 @@ URL is re-fetched with a cache-busting query param. The attempt/back-off policy 
 defaults to the shared craft loader retry (one retry, 250 ms):
 
 ```ts
-import { provideCraftLazyLoadRetry } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  provideCraftLazyLoadRetry,
+  withProviders,
+} from '@craft-ts/core';
 
-providers: [
-  provideCraftLazyLoadRetry({
-    attempts: 2,
-    delayMs: (error, ctx) => 250 * ctx.attempt,
-    shouldRetry: (error) => isRecoverable(error),
-  }),
-];
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    provideCraftLazyLoadRetry({
+      attempts: 2,
+      delayMs: (error, ctx) => 250 * ctx.attempt,
+      shouldRetry: (error) => isRecoverable(error),
+    }),
+  ]),
+);
 ```
 
 The dynamic `import(url)` used for cache-busting is itself overridable through `CRAFT_DYNAMIC_IMPORT`

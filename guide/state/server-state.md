@@ -17,6 +17,107 @@ Don't reload it from a `craftEffect` either — put the inputs in `params` so
 the loader re-runs when they change.
 :::
 
+## Reacting to an attempt
+
+`query`, `mutation` and `asyncProcess` expose a read-only `events$` on the ref
+and on the insertion context. Use `on$` to react to what a load **did**, and
+reactive readers such as `status()` to render what the resource **is** now:
+
+```typescript
+// Inside a service or insertion:
+yield* on$(request.events$, (event) => {
+  if (event.type === 'failed') reportFailure(event.attemptId, event.error);
+});
+```
+
+The stream is live (no replay). Every attempt has an `attemptId` and a complete
+life cycle: `started`, then **exactly one** of `resolved`, `failed` or
+`cancelled`. Consecutive identical errors have different attempt IDs. For an
+indexed resource, `identifier` also identifies the entry.
+
+Every event also carries the `params` of its attempt: what the loader received
+(after `method`), typed with the business type of the primitive. A `resolved`
+says **what** it answered, a `failed` what it could not do, a `cancelled` what
+it left unsent. The subject of an attempt is part of the log, like its cause.
+
+| Event       | Always carries                        | Also carries | Meaning                                                   |
+| ----------- | ------------------------------------- | ------------ | --------------------------------------------------------- |
+| `started`   | `attemptId`, `params`, `identifier`\* | —            | The loader is about to be called.                         |
+| `resolved`  | `attemptId`, `params`, `identifier`\* | `value`      | The loader result was accepted and published.             |
+| `failed`    | `attemptId`, `params`, `identifier`\* | `error`      | The loader failed and the error was published.            |
+| `cancelled` | `attemptId`, `params`, `identifier`\* | `reason`     | The attempt will never settle. `reason` says why (below). |
+
+\* `identifier` only on an indexed resource. `params` is read-only and is never
+`unknown`: `mutation('send', { method: (order: Order) => order, … })` emits
+`params: Order`.
+
+| `reason`         | The attempt was cancelled because…                                         |
+| ---------------- | -------------------------------------------------------------------------- |
+| `params`         | a newer attempt replaced it: changed parameters, a new call, a `reload()`. |
+| `set`            | a value was written directly (`set`, `update`, cache restoration).         |
+| `cancelLoading`  | `cancelLoading()` was called.                                              |
+| `requestAborted` | the server request that owns the resource was aborted.                     |
+| `destroy`        | the primitive, its indexed entry or its injector was destroyed.            |
+
+`cancelled` only _describes_: it triggers nothing and offers no handle. A
+mutation called twice (`mutate('a')`, `mutate('b')`) emits `started a`,
+`cancelled a` (`params`), `started b`, `resolved b`. A stream loader's first
+published item settles its attempt; later stream items continue to update the
+value reader. A superseded or cancelled attempt never publishes a stale outcome.
+
+### Which request came back
+
+An application that files responses in an indexed cache must know **which**
+request resolved. Re-reading the current demand when the event arrives is wrong
+as soon as the demand moved while the request was in flight: the response is
+filed under the wrong key. Read the answer on the event:
+
+```typescript
+// Before: guesses the request from the state of now.
+yield* on$(details.events$, function* (event) {
+  if (event.type !== 'resolved') return;
+  const which = needsDetail(); // already changed? wrong key
+  yield* update(storeDetail(which, event.value));
+});
+
+// After: the event says what it answered.
+yield* on$(details.events$, function* (event) {
+  if (event.type !== 'resolved') return;
+  yield* update(storeDetail(event.params, event.value));
+});
+```
+
+The same goes for what is in flight: an optimistic update reads
+`event.params` of the `started` of its own mutation, with no extra `state` and
+no `source$` shared between the mutation and that state to remember what was
+sent.
+
+::: warning Params describe, they never trigger
+`event.params` is the past. Feeding it to `mutate`, `call`, `method` or an
+`emit`, or letting it decide a `reload()`, replays the attempt by hand. The
+`craft-ts/no-attempt-params-replay` rule reports it (see
+[ESLint rules](/guide/routing/eslint-rules#no-attempt-params-replay)). Types
+cannot forbid it: the params must stay usable as a key or a label. To run again,
+declare what the resource depends on, or retry with a new gesture.
+:::
+
+`events$` is live: a subscriber that arrives late sees only what happens next. It
+cannot tell whether an attempt is in flight, because the `started` it missed is
+not replayed. To know whether a load is running now, read `isLoading()` or
+`status()`; use `events$` to react to what happened.
+
+Use a derived reader or `toStream(phase)` instead for a UI phase derived from
+several values. Neither case needs a writable `source$` that mirrors status.
+
+For dependent indexed queries, pass the parent query to `fromResourceById` and
+read its current value in `params`. This also works when the child is created
+_after_ the parent's value was restored from storage. Use `hasValue()` when a
+restored or previously available value is suitable for the child. Do not treat
+`hasValue()` as proof of a new network result. A fresh persisted
+entry can feed the child without producing a parent `events$` notification. If
+inputs can change under the same ID, compare the effective child parameters
+with `equalParams` (only valid on a query that declares an `identifier`; without one it is refused) so only the changed branch reloads.
+
 ## The common case
 
 ```typescript
@@ -243,7 +344,7 @@ import {
   craftUnique,
   insertQueryPipe,
   insertReactOnMutation,
-  insertStoragePersister,
+  insertQueryCache,
 } from '@craft-ts/core';
 
 const userQuery = yield* query(
@@ -262,7 +363,7 @@ const userQuery = yield* query(
       // and go get the truth back if the mutation failed
       reload: { onMutationException: true },
     }),
-    insertStoragePersister(craftUnique({
+    insertQueryCache(craftUnique({
       storeName: 'demo-app',
       key: 'user-query',
     })),
@@ -271,6 +372,138 @@ const userQuery = yield* query(
 ```
 
 Full options on [Reacting to mutations](/guide/state/react-on-mutation).
+
+## Reloading when the user comes back
+
+Four insertions reload a query for a reason of their own. They share one rule:
+**`staleTime` says whether the data is fresh, whatever the reason to reload.**
+While it is fresh they do nothing.
+
+| Insertion                 | Reloads when…                                |
+| ------------------------- | -------------------------------------------- |
+| `insertReloadOnFocus`     | the window receives focus                    |
+| `insertReloadOnVisible`   | the tab becomes visible (not just focused)   |
+| `insertReloadOnReconnect` | the connection comes back (`online`)         |
+| `insertReloadOn(source$)` | `source$` emits: a business trigger of yours |
+
+Declare the cache first, then the policies, in the pipe: the policies read the
+`isFresh` that `insertQueryCache` publishes.
+
+```typescript
+import {
+  insertQueryCache,
+  insertQueryPipe,
+  insertReloadOnFocus,
+  insertReloadOnReconnect,
+  insertReloadOnVisible,
+} from '@craft-ts/core';
+
+const todos = yield* query(
+  'todos',
+  { params: () => true, loader: loadTodos },
+  insertQueryPipe(
+    insertQueryCache({ staleTime: 30_000 }),
+    insertReloadOnFocus,
+    insertReloadOnVisible,
+    insertReloadOnReconnect,
+  ),
+);
+```
+
+Visibility and network are different needs: a hidden tab still has its network,
+and a lost connection says nothing about the tab. Compose only what you want.
+
+**The event triggers, the state decides.** `insertReloadOnReconnect` checks that
+`BrowserNavigator.onLine()` is `true` and `insertReloadOnVisible` that
+`BrowserDocument.visibilityState()` is `'visible'`; neither waits for a
+transition. An application opened _already_ offline, or in a tab _already_
+hidden, never sees one — the first `online` or `visibilitychange` event is
+enough. The listeners are registered through `CraftPlatform` (a no-op during
+server-side rendering) and removed with the query.
+
+`insertReloadOn` is the declarative escape hatch for any other trigger:
+
+```typescript
+const orderPlaced$ = source$('orderPlaced');
+
+const stock = yield* query(
+  'stock',
+  { params: () => true, loader: loadStock },
+  insertQueryPipe(
+    insertQueryCache({ staleTime: 5_000 }),
+    insertReloadOn(orderPlaced$),
+  ),
+);
+```
+
+Without `insertQueryCache` — or before anything was loaded — nothing is known to
+be fresh and the policies reload, like `insertReloadInterval`. With a plain
+`insertQueryCache()` (no `staleTime`, which defaults to `Infinity`) the data
+never becomes stale: give it a `staleTime`.
+
+A query with an `identifier` is supported: the policy looks at the freshness of
+the entry the params currently select and reloads that entry.
+
+### Migration: `insertReloadOnFocus` respects `staleTime`
+
+`insertReloadOnFocus` used to reload on every focus, whatever the age of the
+data. It now does nothing while the data is fresh.
+
+```typescript
+// Before — reloaded on every focus, even a second after the load
+insertReloadOnFocus;
+
+// After — reloads on focus only once the data is older than 30 s
+insertQueryPipe(insertQueryCache({ staleTime: 30_000 }), insertReloadOnFocus);
+```
+
+Nothing changes for a query without `insertQueryCache`: it still reloads on
+every focus. To keep reloading on every focus next to a cache, use
+`staleTime: 0`.
+
+## Not losing an intention while offline
+
+A mutation called without a network would fail and the intention would be
+lost. `insertDeferWhenOffline()` keeps it, shows that it waits, and sends it
+when the connection is back:
+
+```typescript
+const sendMessage = yield* mutation(
+  'sendMessage',
+  {
+    method: (text: string) => ({ text }),
+    identifier: ({ text }) => text,
+    loader: ({ params }) => postMessage(params),
+  },
+  insertDeferWhenOffline(),
+);
+
+sendMessage.isDeferring(); // a message waits for the network
+sendMessage.deferredCount(); // how many
+sendMessage.deferred(); // [{ identifier, params }, …], oldest first
+```
+
+The insertion only **reads**. There is no `flush`, `clear`, `retry` or `remove`:
+the connection coming back is what sends, never a call. The policy is named
+_defer_ because it states what happens to an intention, not how it is stored.
+
+- **The state decides, the event wakes it up.** Whether to defer is read from
+  `BrowserNavigator.onLine()` each time an attempt would start, so an app opened
+  already offline defers too. The `online` event only makes the policy look at
+  that state again; if it still says offline, nothing is sent.
+- **A deferred intention is not an attempt.** `events$` emits nothing for it (no
+  `started` that never settles), and the mutation stays `idle`, so
+  `insertFormSubmit({ concurrency: 'exhaust' })` does not take a wait for the
+  network for a submission in progress. When it is sent, `events$` reports
+  `started`, then its `resolved`, `failed` or `cancelled`. Optimistic updates
+  (`optimisticUpdate`) react to `started`: they apply when the intention is
+  sent, not while it waits.
+- **One intention per identity.** Without `identifier` a mutation keeps a single
+  attempt, so only the latest deferred intention is kept. With an `identifier`,
+  the latest intention of each identifier is kept and sent in the order the
+  intentions were made.
+- **Memory only.** Deferred intentions survive a lost connection, not a page
+  reload. On the server nothing is deferred.
 
 ## Exceptions
 
@@ -315,7 +548,8 @@ to `idle`. Late results from the cancelled run cannot publish a new value or
 change its status. Supplying defined params again starts a new run. Destroying
 the owning scope also stops the query and its stream observation. A custom
 stream producer must still use its `abortSignal` to close its own external
-connections or timers.
+connections or timers. A loader that acquires something has
+[the same duty](#releasing-what-a-loader-acquired).
 
 **No value is available yet.** Check `hasValue()` or handle the `undefined`
 result while the query is loading or in exception.
@@ -348,6 +582,23 @@ userId.set(2);
 userQuery.select('1').value(); // user 1
 userQuery.select('2').value(); // user 2
 ```
+
+A query with an `identifier` keeps one in-memory entry per key. Add
+`insertQueryCache({ staleTime, gcTime })` so a re-selected entry older than
+`staleTime` is shown then reloaded, and an entry unselected for `gcTime` is
+dropped. Give it a `craftUnique({ storeName, key })` identity first and the same
+insertion also persists the entry ([Persistence](/guide/state/persistence)): one
+`staleTime`, one meaning, in memory and in the storage. It publishes
+`isFresh()` / `isFresh(id)` for the insertions that follow it.
+`insertReloadInterval(ms)` reloads a query periodically.
+
+To warm an entry without selecting it, compose the query with
+[`insertQueryPrefetch`](/guide/state/pagination-placeholder#prefetch-the-next-page-without-selecting-it).
+For a list that grows page after page, use
+[`insertCumulativePages`](/guide/state/pagination-placeholder#load-more-cumulative-pages)
+(not composable with a finite `gcTime`).
+If the view shows several entries from this cache, keep only the ordered IDs
+as view state and derive the rows from the query; do not mirror the payloads.
 
 :::
 
@@ -394,14 +645,14 @@ Working source:
 :::
 
 ::: details Advanced — yielding dependencies from `params`
-`params` can be a generator, and so can an insertion:
+`params` can be a generator, and so can an insertion. Services only this query
+needs are attached with `.pipe(withProviders(...))`:
 
 ```typescript
 const { userQuery } =
   yield* query(
     'userQuery',
     {
-      providers: [provideUserService(), provideUserApiService()],
       params: function* () {
         return yield* UserService.userId();
       },
@@ -413,7 +664,7 @@ const { userQuery } =
       const queryTools = yield* QueryTools();
       yield* craftExpose('queryKey', `${queryTools.prefix()}:details`);
     },
-  );
+  ).pipe(withProviders(() => [provideUserService(), provideUserApiService()]));
 ```
 
 :::
@@ -438,3 +689,85 @@ insertion callback. See
 Use `craftAwait` inside a generator loader to await a third-party SDK or browser
 API. Pass the loader's `abortSignal` to the SDK; rejected promises become typed
 `CRAFT_PROMISE_REJECTED` exceptions.
+
+## Releasing what a loader acquired
+
+A camera, a socket or a lock obtained by a loader has to be given back when the
+attempt is aborted: the owner is destroyed, `params` change, the query reloads,
+`cancelLoading()` is called or an insertion writes the value. The signal is
+aborted in all these cases, **including after the load succeeded**.
+
+A `query` generator loader is **never resumed once aborted**. Neither the line
+after `yield*` nor a `finally` around it runs, so a release written in either
+place is skipped:
+
+```ts
+// ❌ `aborted` is always false here: an aborted loader never reaches this line.
+loader: function* ({ abortSignal }) {
+  const stream = yield* craftAwait(openCamera());
+  if (abortSignal.aborted && !isCraftException(stream)) stopCamera(stream);
+  return stream;
+},
+
+// ❌ Runs on success and on a rejected promise, not on abort.
+loader: function* () {
+  const lock = acquireLock();
+  try {
+    return yield* craftAwait(loadReport());
+  } finally {
+    lock.release();
+  }
+},
+```
+
+Hook the release on something that does not depend on the loader being resumed.
+
+When the loaded value **holds** the resource, release it on the abort, and
+register before the first `await`:
+
+```ts
+// ✅ Covers an acquisition still in flight and a resource already loaded.
+loader: function* ({ abortSignal }) {
+  const request = openCamera();
+  abortSignal.addEventListener(
+    'abort',
+    () => void request.then(stopCamera, () => undefined),
+    { once: true },
+  );
+  return yield* craftAwait(request);
+},
+```
+
+The promise cannot be cancelled, so a resource still on its way is released when
+it arrives. To give the resource back without leaving the screen, make `params`
+return `undefined`.
+
+When the load only **uses** the resource, release it when the work settles:
+
+```ts
+// ✅ Released once the request settles, aborted or not.
+loader: function* () {
+  const lock = acquireLock();
+  const request = loadReport();
+  void request.then(
+    () => lock.release(),
+    () => lock.release(),
+  );
+  return yield* craftAwait(request);
+},
+```
+
+A `queryEffect` interrupts its Effect instead: a `finally` inside `Effect.gen`
+is skipped too, while `Effect.ensuring` and `Effect.acquireUseRelease` run.
+
+- With an `identifier`, each entry keeps its own attempt: selecting another one
+  aborts nothing, and the resources are released with the owner.
+- The loader of a retriggered `mutation` or `asyncProcess` run **is** resumed,
+  because the work it started stays valid: there, reading `abortSignal.aborted`
+  after `yield*` does work. Destroying the owner still drops it while it is
+  suspended on `craftSleep` or on `craftAwait(…, { cancel })`.
+- Outside of aborts, a `yield* runEffect(…)` that fails also leaves the loader
+  without running its `catch` or `finally`. The two hooks above are unaffected.
+
+The [`no-dead-abort-check-in-query-loader`](/guide/routing/eslint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)
+ESLint rule reports both ❌ forms.

@@ -23,15 +23,8 @@ A Craft component is a **function**, not a class. It takes a name and
 the function that declares what it owns and returns what it renders:
 
 ```ts
-import {
-  craftComponent,
-  withProviders,
-  forNode,
-  h1,
-  li,
-  ul,
-} from '@craft-ts/component';
-import { craftService, state } from '@craft-ts/core';
+import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
+import { withProviders, craftService, state } from '@craft-ts/core';
 
 type Task = { id: string; title: string; done: boolean };
 
@@ -66,7 +59,7 @@ export const Tasks = craftComponent(
       ),
     ];
   },
-).pipe(withProviders([provideTasksView()]));
+).pipe(withProviders(() => [provideTasksView()]));
 ```
 
 Two arguments, and each has one job:
@@ -186,9 +179,9 @@ designates it, and the Craft host bootstraps the application:
 
 ```typescript
 // app.config.ts
-export const appConfig = craftAppConfig({
-  providers: [provideCraftRootComponent(App)],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRootComponent(App)]),
+);
 ```
 
 ```typescript

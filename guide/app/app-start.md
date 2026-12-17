@@ -121,11 +121,16 @@ export const appConfig = craftAppConfig({
   appStart: {
     AppStartLog,
   },
-  providers: [
+}).pipe(
+  withProviders(() => [
     /* … */
-  ],
-});
+  ]),
+);
 ```
+
+Application providers belong in `withProviders` inside `.pipe(...)`; do not pass a
+`providers` property to `craftAppConfig`. This keeps provider registration explicit
+and preserves the typed provider registry.
 
 `craftAppConfig` runs every registered app-start service during the application's
 application initialization, and the app renders once they have settled.
@@ -184,15 +189,15 @@ the app-start services: the application renders once every start function and
 every `onAppStart` callback has settled.
 
 ```typescript
-import { craftAppConfig, provideAppStart } from '@craft-ts/core';
+import { craftAppConfig, provideAppStart, withProviders } from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideAppStart(() => {
       // runs before the first render; a returned Promise or Observable is awaited
     }),
-  ],
-});
+  ]),
+);
 ```
 
 Prefer `onAppStart` when the work belongs to a service: its dependencies are

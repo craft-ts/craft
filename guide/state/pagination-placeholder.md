@@ -62,6 +62,98 @@ const identifier = userQuery.currentIdentifier();
 | `isPlaceHolderData` | `Signal<boolean>`        | `true` when showing previous page data as a placeholder                                                                                     |
 | `currentIdentifier` | `Signal<string>`         | The identifier of the current page                                                                                                          |
 
+## Prefetch the next page without selecting it
+
+Compose the placeholder insertion with `insertQueryPrefetch` on the same
+indexed `query`. The placeholder decides **what to show** while the selected
+page loads. The prefetch policy decides **which request to warm** based on that
+page's resolved value. Neither insertion owns the user's page selection.
+
+```typescript
+// In the insertion slot of query('projects', { params, identifier, loader }, …)
+insertQueryPipe(
+  insertPaginationPlaceholderData({ initialValue: emptyProjectPage }),
+  insertQueryPrefetch<{ page: number }, ProjectPage>({
+    next: ({ params, value }) =>
+      value.hasMore ? { page: params.page + 1 } : undefined,
+  }),
+);
+```
+
+`next` is a pure function. Return `undefined` to stop. The insertion reuses the
+query's loader and caches by its identifier. It skips any existing entry for
+the target key, including an in-flight or failed entry. A prefetched page
+does not drive the policy until selected: no speculative chain of requests.
+A prefetch does not write `params`, navigate, or apply a freshness policy.
+Use [route query params](/guide/testing/architecture/query-params-route-ownership)
+for a page number that should survive a reload or browser Back.
+
+## Load more: cumulative pages
+
+For a list that grows page after page, do not gather the pages yourself.
+A `query` with an `identifier` already keeps every page it loaded alive, and
+`insertCumulativePages` only adds an **order** and a declared **extent**.
+
+Before — the pages are accumulated by hand, a mirror of the query:
+
+```typescript
+const page = signal({ cursor: 0 });
+const rows = signal<Row[]>([]); // mirrors the query value: forbidden
+const feed = yield* query('feed', { params: page, identifier, loader });
+effect(() => rows.update((all) => [...all, ...feed.value().rows]));
+loadMore.onVisible(() => page.set({ cursor: feed.value().nextCursor })); // imperative trigger
+```
+
+After — the extent is declared, the items are derived:
+
+```typescript
+const page = signal<FeedParams>({ cursor: 0 });
+const feed = yield* query(
+  'feed',
+  {
+    params: page,
+    identifier: ({ cursor }) => String(cursor),
+    loader: ({ params }) => loadFeed(params.cursor),
+  },
+  insertCumulativePages({
+    next: ({ value }: { params: FeedParams; value: FeedPage }) =>
+      value.nextCursor === undefined ? undefined : { cursor: value.nextCursor },
+    items: (feedPage) => feedPage.rows,
+  }),
+);
+
+const rows = yield* feed.items(); // readonly Row[], every page in order
+const more = yield* feed.hasFurtherPages();
+const loading = yield* feed.isExtending();
+// "Load more": yield* feed.extend()
+```
+
+| Output            | Type                   | Description                                                      |
+| ----------------- | ---------------------- | ---------------------------------------------------------------- |
+| `pages`           | `Signal<readonly P[]>` | The pages of the extent, in the order asked for, once loaded     |
+| `items`           | `Signal<readonly I[]>` | The items of those pages, concatenated                           |
+| `hasFurtherPages` | `Signal<boolean>`      | `false` when `next` returns `undefined` for the last page        |
+| `isExtending`     | `Signal<boolean>`      | `true` while a page added by `extend` is loading (not the first) |
+| `extend`          | `() => void`           | Adds the next page to the extent                                 |
+
+`next` has the contract of `insertQueryPrefetch`. `items` is optional when a page
+is itself a list. `extend` is a write of the extent state, like
+`queryParams.patch`: it sets the query params to the next request and the query
+loads it **because its params changed**. It never reloads anything and is not a
+`fetchNextPage`. Changing the params any other way (a new filter) starts a new
+extent. The query params must be a writable signal.
+
+**Header-driven pagination (`Link`).** `next` stays a pure function of the decoded
+page: the HTTP `decode` reads the header and puts the cursor in the page
+(`response({ decode: (body, { headers }) => ({ rows: body, nextCursor: … }) })`,
+see [schema validation](/guide/state/schema-validation)), and `next` reads
+`value.nextCursor`. `next` never sees raw headers.
+
+**`gcTime` is refused.** `insertQueryCache({ gcTime })` destroys the entries that
+are not selected, and in cumulative pagination every page but the last is
+unselected: it would destroy the pages on screen. Composing the two, in either
+order, throws when the query is created. Keep `staleTime`, drop `gcTime`.
+
 ## Custom Outputs (`build` callback)
 
 Pass an optional second argument to attach your own computed values or methods next to

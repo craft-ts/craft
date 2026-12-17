@@ -52,7 +52,7 @@ const counter = yield* state(
 import {
   craftMethod,
   craftUnique,
-  insertStoragePersister,
+  insertQueryCache,
   insertQueryPipe,
   query,
 } from '@craft-ts/core';
@@ -64,7 +64,7 @@ const users = yield* query(
     loader: ({ params }) => api.getUsers(params),
   },
   insertQueryPipe(
-    insertStoragePersister(craftUnique({
+    insertQueryCache(craftUnique({
       storeName: 'app',
       key: 'users',
     })),

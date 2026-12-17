@@ -72,7 +72,7 @@ export const card = craftStyles('docsCard', {
 The component imports it and binds **one constant class per element**:
 
 ```ts
-import { craftComponent, withProviders, div, h2 } from '@craft-ts/component';
+import { craftComponent, div, h2 } from '@craft-ts/component';
 import { craftService, state } from '@craft-ts/core';
 import { assign, unit } from '@craft-ts/style';
 import { card, cardVars } from './card.style';
@@ -109,7 +109,7 @@ const UploadCard = craftComponent('UploadCard', function* () {
       }),
     ],
   );
-}).pipe(withProviders([provideUploadCardView()]));
+}).pipe(withProviders(() => [provideUploadCardView()]));
 ```
 
 - `class` is always a sheet key (`card.root`), an array of them, or a typed

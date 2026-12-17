@@ -37,25 +37,55 @@ const queryRef = yield* query(
   },
   insertReactOnMutation(updateUser, {
     patch: {
-      name: ({ mutationParams: { name } }) => name,
+      name: ({ mutationValue: { name } }) => name,
     },
   }),
 );
 ```
 
-Three levers, combinable:
+## What each callback receives
 
-| Option             | Effect                                                       |
-| ------------------ | ------------------------------------------------------------ |
-| `patch`            | Apply a field-by-field change once the mutation resolves     |
-| `optimisticPatch`  | Apply it **immediately**, before the server answers          |
-| `optimisticUpdate` | Same, but you compute the whole new value                    |
-| `reload`           | Re-run the loader — `onMutationSuccess` / `onMutationException` / `onMutationResolved` |
-| `filter`           | Only react when this predicate passes                        |
+The reaction runs on a mutation attempt, not on changes to `status()` or to the
+resource's last value. `mutationParams` are the loader's parameters for that
+attempt, after the `method` mapping. The callback also keeps access to
+`queryResource` and `mutationResource` as live readers.
 
-The usual pairing is an optimistic change plus
-`reload: { onMutationException: true }` — show the result instantly, and go get
-the truth back if the write failed.
+| Callback                                                          | Additional payload                                                                                      |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `optimisticUpdate`, `optimisticPatch`, `reload.onMutationLoading` | No result: the loader has just started.                                                                 |
+| `update`, `patch`, `reload.onMutationResolved`                    | `mutationValue`: the result this attempt published.                                                     |
+| `reload.onMutationException`                                      | `mutationError`: the loader's `craftException` or technical error, typed as `unknown` at this boundary. |
+
+Use `mutationValue` to consume the result, rather than
+`mutationResource.value()`. In `update`, `patch` and `reload.onMutationResolved`
+it is exactly the loader's success type: `update` runs only on success, so no
+`?? fallback` is needed (it contains `undefined` only if `undefined` is a valid
+result of the loader). `mutationResource.value()` stays `T | undefined`: it is a
+live reader that can change after the attempt published its result.
+`optimisticUpdate` and `reload.onMutationLoading` receive no `mutationValue`,
+and `reload.onMutationException` receives no success value.
+
+Two parts of the payload are still intentionally wide: `mutationError` is
+`unknown` (a `craftException` or a technical error), and in `patch` the
+`targetedState` is `T | undefined` because the patched path may not exist yet.
+
+```typescript
+// before
+update: ({ mutationResource, queryResource }) =>
+  mutationResource.value() ?? queryResource.value() ?? NO_PRODUCTS,
+// after
+update: ({ mutationValue }) => mutationValue,
+```
+
+A state reacting through `insertStateReactOnMutation` keeps its declared type:
+what `update` returns is checked against the state, and a literal such as
+`'done'` no longer narrows `state('phase', 'idle' as Phase, …)` to `'done'`. Two identical outcomes
+are two attempts; an aborted or superseded load cannot report a stale result.
+Local resource writes and previously completed attempts do not run the reaction.
+For a streaming loader, the first published item settles the attempt.
+
+Pair an optimistic change with `reload: { onMutationException: true }` to get
+fresh data back if the write fails.
 
 ## Targeting the right parallel query
 
@@ -79,7 +109,7 @@ const queryRef = yield* query(
     filter: ({ queryIdentifier, mutationParams }) =>
       mutationParams.id === queryIdentifier,
     patch: {
-      name: ({ mutationParams: { name } }) => name,
+      name: ({ mutationValue: { name } }) => name,
     },
   }),
 );
@@ -95,7 +125,7 @@ readable:
 import {
   insertQueryPipe,
   insertReactOnMutation,
-  insertStoragePersister,
+  insertQueryCache,
 } from '@craft-ts/core';
 
 const { users } = query(
@@ -108,7 +138,7 @@ const { users } = query(
     },
   },
   insertQueryPipe(
-      insertStoragePersister(craftUnique({
+      insertQueryCache(craftUnique({
         storeName: 'app',
         key: 'users',
       })),
@@ -137,7 +167,6 @@ const { users } = query(
 );
 ```
 
-
 ## Pitfalls
 
 **Optimistic without a fallback.** `optimisticPatch` / `optimisticUpdate` show a
@@ -156,4 +185,4 @@ handle that case inside a `filter`.
 - [query](/guide/state/server-state) — the read side
 - [Mutations](/guide/state/mutations) — the write side
 - [Insertions](/guide/concepts/insertions) — composing several reactions
-- [Architecture rules](/guide/testing/architecture) — `assertMutationHasReactOn` flags a mutation no query reacts to
+- [Architecture rules](/guide/testing/architecture) — `assertMutationHasReactOn` flags a mutation that no query or state reacts to

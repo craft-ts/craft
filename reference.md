@@ -72,17 +72,24 @@ already receive those methods as arguments — see
 | `.pipe(...)`                                                | Program operators on a craft generator                     | [Program operators](/guide/advanced/program-operators)     |
 | `catchTag`, `retry`                                         | Operators for `.pipe(...)`                                 | [Program operators](/guide/advanced/program-operators)     |
 | `withProviders`, `withDynamicProviders`, `DynamicProviders` | Providers of a component, stable or chosen from its inputs | [Customization](/guide/components/customization)           |
+| `ProvidedServiceNames` (`@craft-ts/core`)                   | Service names guaranteed by a fixed provider list          | [Service providers](/guide/app/craft-service)              |
+| `CraftComponentMissingProviders` (`@craft-ts/component`)    | Services a test still needs to provide for a component     | [Customization](/guide/components/customization)           |
 | `renderContent`, `KeyedComponentNode`                       | Renders keyed content passed to a component                | [Content projection](/guide/components/content-projection) |
 
 ## Insertions
 
-| Symbol                            | What it does                                    | Page                                                          |
-| --------------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
-| `insertSelect`                    | Derives a slice of a primitive                  | [Selecting](/guide/state/select)                              |
-| `insertEntities`                  | Entity collection storage and updates           | [Collections](/guide/state/collections)                       |
-| `insertStoragePersister`          | Persists through the configured storage backend | [Persistence](/guide/state/persistence)                       |
-| `insertReactOnMutation`           | Reloads / optimistically patches on a mutation  | [React on mutation](/guide/state/react-on-mutation)           |
-| `insertPaginationPlaceholderData` | Placeholder rows while a page loads             | [Pagination placeholder](/guide/state/pagination-placeholder) |
+| Symbol                                                                                                                                         | What it does                                                                                                                                                                                  | Page                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `insertSelect`                                                                                                                                 | Derives a slice of a primitive                                                                                                                                                                | [Selecting](/guide/state/select)                                                                         |
+| `insertEntities`                                                                                                                               | Entity collection storage and updates                                                                                                                                                         | [Collections](/guide/state/collections)                                                                  |
+| `insertQueryCache`                                                                                                                             | Freshness and cache policy, in memory or persisted through the configured storage backend                                                                                                     | [Persistence](/guide/state/persistence)                                                                  |
+| `QueryCacheOptions`, `QueryCachePersistOptions`, `QueryCacheIdentity`, `QueryCacheInsertion`, `QueryCacheIsFresh`, `QueryCacheJudgesFreshness` | The shapes around `insertQueryCache`: its in-memory options (`staleTime`, `gcTime`), the persisted ones, the `{ storeName, key }` identity, the insertion it returns and its `isFresh` reader | [Persistence](/guide/state/persistence#options)                                                          |
+| `insertReloadOnReconnect`, `insertReloadOnVisible`, `insertReloadOn`, `insertReloadInterval`                                                   | Reload policies: connection back, tab visible, a `source$` emits, every N ms                                                                                                                  | [Reloading when the user comes back](/guide/state/server-state#reloading-when-the-user-comes-back)       |
+| `insertDeferWhenOffline`, `DeferredIntent`                                                                                                     | Keeps a mutation made offline, shows it, sends it when the connection is back                                                                                                                 | [Not losing an intention while offline](/guide/state/server-state#not-losing-an-intention-while-offline) |
+| `insertCumulativePages`, `CumulativePagesOptions`, `CumulativePagesOutputs`                                                                    | « Load more »: pages kept alive, flattened `items`, `extend()`                                                                                                                                | [Load more](/guide/state/pagination-placeholder#load-more-cumulative-pages)                              |
+| `ResourceAttemptCancellation`                                                                                                                  | The `reason` of a `cancelled` attempt event on `events$`                                                                                                                                      | [Reacting to an attempt](/guide/state/server-state#reacting-to-an-attempt)                               |
+| `insertReactOnMutation`                                                                                                                        | Reloads / optimistically patches on a mutation                                                                                                                                                | [React on mutation](/guide/state/react-on-mutation)                                                      |
+| `insertPaginationPlaceholderData`                                                                                                              | Placeholder rows while a page loads                                                                                                                                                           | [Pagination placeholder](/guide/state/pagination-placeholder)                                            |
 
 ## Forms
 
@@ -122,20 +129,23 @@ already receive those methods as arguments — see
 
 ## Routing
 
-| Symbol                                                                                                                                   | What it does                                                               | Page                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `craftRoute`, `craftRoutes`                                                                                                              | Declares typed routes and collections                                      | [Setup](/guide/routing/setup)                         |
-| `RouteCheckedDI`, `CanRun`                                                                                                               | Compile-time DI check for a routed component                               | [Setup](/guide/routing/setup)                         |
-| `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                  | Pins a child collection to its mount                                       | [Scaling routes](/guide/routing/scaling)              |
-| `CraftRouteLazyLoadHelpers.withRetry`                                                                                                    | Retryable lazy `loadComponent` / `loadChildren`                            | [Setup](/guide/routing/setup)                         |
-| `provideCraftRouter`, `provideCraftLoading`                                                                                              | Router with craft loading features                                         | [Pending UI](/guide/routing/pending-ui)               |
-| `withHashLocation`                                                                                                                       | Keep client routes after `#` for fixed-path static hosting                 | [Hash location](/guide/routing/hash-location)         |
-| `withA11yNavigationFocus`, `CraftTitleStrategy`                                                                                          | Focus after nav; route `title` → document                                  | [Accessibility](/guide/components/accessibility)      |
-| `heading`, `headingSection`, `headingRoot`, `skipLink`, `liveRegion`, `fieldControl`, `disclosureControl`, `buttonControl`, `clickFocus` | Relative outline, skip link, live regions, accessible control props, focus | [Accessibility](/guide/components/accessibility)      |
-| `withErrorComponent`, `withRouteLoadError`, `withTransitionTimings`                                                                      | Router features                                                            | [Route load errors](/guide/routing/route-load-errors) |
-| `CraftRouterOutlet`                                                                                                                      | Non-blocking outlet                                                        | [Pending UI](/guide/routing/pending-ui)               |
-| `CraftRouterLink`                                                                                                                        | Type-safe navigation target                                                | [Setup](/guide/routing/setup)                         |
-| `assertExhaustiveRouteExceptions`                                                                                                        | Exhaustiveness proof for route exceptions                                  | [Exceptions](/guide/concepts/exceptions)              |
+| Symbol                                                                                                                                   | What it does                                                                       | Page                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `craftRoute`, `craftRoutes`                                                                                                              | Declares typed routes and collections                                              | [Setup](/guide/routing/setup)                                                                                                 |
+| `RouteCheckedDI`, `CanRun`                                                                                                               | Compile-time DI check for a routed component                                       | [Setup](/guide/routing/setup)                                                                                                 |
+| `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                  | Pins a child collection to its mount                                               | [Scaling routes](/guide/routing/scaling)                                                                                      |
+| `CraftRouteLazyLoadHelpers.withRetry`                                                                                                    | Retryable lazy `loadComponent` / `loadChildren`                                    | [Setup](/guide/routing/setup)                                                                                                 |
+| `provideCraftRouter`, `provideCraftLoading`                                                                                              | Router with craft loading features                                                 | [Pending UI](/guide/routing/pending-ui)                                                                                       |
+| `withHashLocation`                                                                                                                       | Keep client routes after `#` for fixed-path static hosting                         | [Hash location](/guide/routing/hash-location)                                                                                 |
+| `withA11yNavigationFocus`, `CraftTitleStrategy`                                                                                          | Focus after nav; route `title` → document                                          | [Accessibility](/guide/components/accessibility)                                                                              |
+| `heading`, `headingSection`, `headingRoot`, `skipLink`, `liveRegion`, `fieldControl`, `disclosureControl`, `buttonControl`, `clickFocus` | Relative outline, skip link, live regions, accessible control props, focus         | [Accessibility](/guide/components/accessibility)                                                                              |
+| `withErrorComponent`, `withRouteLoadError`, `withTransitionTimings`                                                                      | Router features                                                                    | [Route load errors](/guide/routing/route-load-errors)                                                                         |
+| `CraftRouterOutlet`                                                                                                                      | Non-blocking outlet                                                                | [Pending UI](/guide/routing/pending-ui)                                                                                       |
+| `CraftRouterLink`                                                                                                                        | Type-safe navigation target                                                        | [Setup](/guide/routing/setup)                                                                                                 |
+| `withScrollRestoration`, `CraftScrollRestorationFeature`                                                                                 | Router feature: scroll back on Back/Forward                                        | [Navigation behaviour](/guide/routing/navigation-behaviour#restore-the-scroll-on-back-forward-withscrollrestoration)          |
+| `CraftNavigationBlocker`, `CraftNavigationBlockerOptions`                                                                                | Handle and options of `router.block`, which holds back a navigation                | [Navigation behaviour](/guide/routing/navigation-behaviour#block-a-navigation-router-block)                                   |
+| `CraftSearchMiddleware`, `applyCraftSearchMiddleware`                                                                                    | Retain / strip rules for search params (`retainSearchParams`, `stripSearchParams`) | [Navigation behaviour](/guide/routing/navigation-behaviour#search-params-a-link-carries-retainsearchparams-stripsearchparams) |
+| `assertExhaustiveRouteExceptions`                                                                                                        | Exhaustiveness proof for route exceptions                                          | [Exceptions](/guide/concepts/exceptions)                                                                                      |
 
 ## Server functions
 
@@ -158,6 +168,18 @@ Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`
 | `pendingNode({ ssr })`                                     | Declares `block`, `fallback`, or `client` behavior for suspended data   | [SSR and hydration](/guide/advanced/ssr-hydration) |
 | `CraftSsrPolicy`, `provideCraftSsrPolicy`                  | Route-level default SSR policy                                          | [SSR and hydration](/guide/advanced/ssr-hydration) |
 | `CraftUnhandledSsrResolutionError`, `CraftSsrTimeoutError` | Reports missing policies and timed-out blocking sources                 | [SSR and hydration](/guide/advanced/ssr-hydration) |
+| `CraftTransferRedactor`                                    | Rewrites one value before SSR writes it into the HTML                   | [SSR and hydration](/guide/advanced/ssr-hydration) |
+
+## Contracts
+
+Type-only readers: what a program, service, resource, stream, component or
+route gives, fails with, needs and waits for.
+
+| Symbol                                                                                | What it does                                                  | Page                                   |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------- |
+| `ContractOf`                                                                          | The four answers of one thing, exceptions by code             | [Contracts](/guide/concepts/contracts) |
+| `SuccessOf`, `ExceptionsOf`, `ExceptionCodesOf`, `RequirementsOf`, `PendingSourcesOf` | One answer at a time                                          | [Contracts](/guide/concepts/contracts) |
+| `CraftRouteOf`                                                                        | Picks one route of a `craftRoutes` collection for the readers | [Contracts](/guide/concepts/contracts) |
 
 ## Exceptions
 
@@ -170,27 +192,29 @@ Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`
 
 ## Reactivity
 
-| Symbol               | What it does                       | Page                                                                            |
-| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
-| `craftComputed`      | Tracked `computed`                 | [craftComputed](/guide/reactivity/craft-computed)                               |
-| `craftLiteral`       | Marks a technical string value     | [craftComputed](/guide/reactivity/craft-computed#technical-values-craftliteral) |
-| `craftEffect`        | Tracked `effect`                   | [craftEffect](/guide/reactivity/craft-effect)                                   |
-| `craftMethod`        | A tracked method on a primitive    | [craftMethod](/guide/reactivity/craft-method)                                   |
-| `source$`            | An imperative event source         | [source$](/guide/reactivity/source)                                             |
-| `on$`                | Binds a method to a source         | [on$](/guide/reactivity/on)                                                     |
-| `fromEventToSource$` | DOM event → source                 | [fromEventToSource$](/guide/reactivity/from-event-to-source)                    |
-| `sourceFromEvent`    | Event-driven source helper         | [sourceFromEvent](/guide/reactivity/source-from-event)                          |
-| `afterRecomputation` | Runs after a recomputation settles | [afterRecomputation](/guide/reactivity/after-recomputation)                     |
+| Symbol                         | What it does                                | Page                                                                              |
+| ------------------------------ | ------------------------------------------- | --------------------------------------------------------------------------------- |
+| `craftComputed`                | Tracked `computed`                          | [craftComputed](/guide/reactivity/craft-computed)                                 |
+| `craftLiteral`                 | Marks a technical string value              | [craftComputed](/guide/reactivity/craft-computed#technical-values-craftliteral)   |
+| `craftEffect`                  | Tracked `effect`                            | [craftEffect](/guide/reactivity/craft-effect)                                     |
+| `craftMethod`                  | A tracked method on a primitive             | [craftMethod](/guide/reactivity/craft-method)                                     |
+| `source$`                      | An imperative event source                  | [source$](/guide/reactivity/source)                                               |
+| `sourceGroup$`, `SourceGroup$` | A source whose emissions are named by cause | [sourceGroup$](/guide/reactivity/source#one-emission-site-per-source-sourcegroup) |
+| `on$`                          | Binds a method to a source                  | [on$](/guide/reactivity/on)                                                       |
+| `fromEventToSource$`           | DOM event → source                          | [fromEventToSource$](/guide/reactivity/from-event-to-source)                      |
+| `sourceFromEvent`              | Event-driven source helper                  | [sourceFromEvent](/guide/reactivity/source-from-event)                            |
+| `afterRecomputation`           | Runs after a recomputation settles          | [afterRecomputation](/guide/reactivity/after-recomputation)                       |
 
 ## HTTP and boundaries
 
-| Symbol                                                                 | What it does                                              | Page                                                    |
-| ---------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------- |
-| `CraftHttpClient`                                                      | Tracked HTTP client with typed exceptions                 | [query](/guide/state/server-state)                      |
-| `CraftBinaryHttpClient`                                                | Tracked raw-body HTTP PUT for binary uploads              | [query](/guide/state/server-state)                      |
-| `craftService({ browserBoundary: true })`                              | Marks a service as a browser boundary                     | [Browser boundaries](/guide/testing/browser-boundaries) |
-| `BrowserDocument`, `BrowserDocument.setLang`, `BrowserDocument.setDir` | Reads and updates document title, language, and direction | [Browser boundaries](/guide/testing/browser-boundaries) |
-| `Console`                                                              | Yieldable console, overridable for tracing                | [Observability](/guide/advanced/observability)          |
+| Symbol                                                                 | What it does                                                                            | Page                                                                                        |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `CraftHttpClient`                                                      | Tracked HTTP client with typed exceptions                                               | [query](/guide/state/server-state)                                                          |
+| `CraftBinaryHttpClient`                                                | Tracked raw-body HTTP PUT for binary uploads                                            | [query](/guide/state/server-state)                                                          |
+| `parseLinkHeader`, `CraftHttpDecodeContext`                            | RFC 8288 `Link` reader that never throws; the `{ headers, status }` a `decode` receives | [Validating the loader result](/guide/state/schema-validation#validating-the-loader-result) |
+| `craftService({ browserBoundary: true })`                              | Marks a service as a browser boundary                                                   | [Browser boundaries](/guide/testing/browser-boundaries)                                     |
+| `BrowserDocument`, `BrowserDocument.setLang`, `BrowserDocument.setDir` | Reads and updates document title, language, and direction                               | [Browser boundaries](/guide/testing/browser-boundaries)                                     |
+| `Console`                                                              | Yieldable console, overridable for tracing                                              | [Observability](/guide/advanced/observability)                                              |
 
 ## Testing
 

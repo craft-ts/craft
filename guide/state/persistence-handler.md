@@ -9,7 +9,7 @@ Clears everything `@craft-ts` has persisted through the active
 **Use it when** cached data must not outlive a session boundary: logout,
 switching accounts, a "reset the app" action.
 **Not when** you want to invalidate one resource — reload that query, or give it
-a shorter `cacheTime` in [Persistence](/guide/state/persistence).
+a shorter `keepStoredFor` in [Persistence](/guide/state/persistence).
 
 ::: danger It clears everything
 There is no per-key variant. Every persisted query, mutation and async process
@@ -19,10 +19,14 @@ goes.
 ```typescript
 import {
   GlobalPersisterHandlerService,
+  craftAppConfig,
   provideGlobalPersisterHandlerService,
+  withProviders,
 } from '@craft-ts/core';
 
-providers: [provideGlobalPersisterHandlerService()];
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideGlobalPersisterHandlerService()]),
+);
 ```
 
 ## How it works
@@ -51,7 +55,6 @@ const { LogoutHandler } = craftService(
   },
 );
 ```
-
 
 ## Force refresh all data
 
@@ -82,7 +85,6 @@ const { AccountSwitcher } = craftService(
   },
 );
 ```
-
 
 ::: details Other situations where this comes up
 

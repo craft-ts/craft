@@ -122,17 +122,13 @@ component whose `disabled` property is nested inside the `counter` state:
 
 ```ts
 import {
+  withProviders,
   craftComputed,
   craftService,
   state,
   craftMethod,
 } from '@craft-ts/core';
-import {
-  button,
-  craftComponent,
-  withProviders,
-  div,
-} from '@craft-ts/component';
+import { button, craftComponent, div } from '@craft-ts/component';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
@@ -162,7 +158,7 @@ const Counter = craftComponent('Counter', () =>
       '+',
     ),
   ),
-).pipe(withProviders([provideCounterView()]));
+).pipe(withProviders(() => [provideCounterView()]));
 ```
 
 The type assertions inspect the template returned by `Counter`; they do not
@@ -209,8 +205,13 @@ Primitive properties follow the same contract as events. For derived state, use
 `craftComputed` in the `state` insertion:
 
 ```ts
-import { button, craftComponent, withProviders } from '@craft-ts/component';
-import { craftComputed, craftService, state } from '@craft-ts/core';
+import { button, craftComponent } from '@craft-ts/component';
+import {
+  withProviders,
+  craftComputed,
+  craftService,
+  state,
+} from '@craft-ts/core';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
@@ -234,7 +235,7 @@ const Counter = craftComponent('Counter', () =>
     },
     '+',
   ),
-).pipe(withProviders([provideCounterView()]));
+).pipe(withProviders(() => [provideCounterView()]));
 ```
 
 Here, `counter` is declared by the component itself, and the branded
@@ -303,15 +304,8 @@ while their name brand is available to `ifNode` and the visibility contract.
 Use `ifNode` to retain the condition and its branches in the VNode contract:
 
 ```ts
-import { craftService, state } from '@craft-ts/core';
-import {
-  button,
-  craftComponent,
-  withProviders,
-  div,
-  ifNode,
-  span,
-} from '@craft-ts/component';
+import { withProviders, craftService, state } from '@craft-ts/core';
+import { button, craftComponent, div, ifNode, span } from '@craft-ts/component';
 
 const { CounterView, provideCounterView } = craftService(
   { name: 'counterView', providedIn: 'toProvide' },
@@ -336,7 +330,7 @@ const Counter = craftComponent('Counter', () =>
       ]),
     () => [],
   ),
-).pipe(withProviders([provideCounterView()]));
+).pipe(withProviders(() => [provideCounterView()]));
 ```
 
 The local name is rendered as `data-craft-name`; `data-craft-root` remains an

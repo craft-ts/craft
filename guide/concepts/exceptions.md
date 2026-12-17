@@ -60,7 +60,12 @@ const createTask = yield* mutation('createTask', {
 });
 ```
 
-Guards, matchers and resolvers raise them the same way — see
+A `mutation` loader written as a generator that also returns a promise cannot
+`return craftException(…)` itself (TS2769); move the rule into a `craftGen` and
+return it with `yield*` — see
+[Rejecting bad input](/guide/state/mutations#rejecting-bad-input-and-reading-exceptions).
+
+Guards, matchers and the queries a route holds on (`holdUntil`) raise them the same way — see
 [Route guards](/guide/routing/guards).
 
 ## Propagating through a shared utility
@@ -109,18 +114,20 @@ Two ways, and the difference matters:
 upstream has to know about it:
 
 ```typescript
-resolve: craftResolve(function* () {
-  return yield* loadReport().pipe(
-    catchTag('REPORT_EMPTY', function* () {
-      return { totalUsers: 0, generatedAt: null };
-    }),
-  );
-});
+const loadReportOrEmpty = loadReport().pipe(
+  catchTag('REPORT_EMPTY', function* () {
+    return { totalUsers: 0, generatedAt: null };
+  }),
+);
 ```
 
 **Let it reach the route**, and `handleExceptions` must have a handler for it —
 the compiler says so. That's the right choice when the failure should change what
-the user sees, rather than being papered over with a default value.
+the user sees, rather than being papered over with a default value. A route that
+holds on a query (`holdUntil`) has no other way: the decision « an empty report is
+an error » lives in the **loader of the query**, so every consumer sees it, and
+the exception arrives in `handleExceptions` with no fallback value in between —
+see [Hold a route until a query is settled](/guide/routing/guards#hold-a-route-until-a-query-is-settled-holduntil).
 
 ::: tip Composition rule
 When several utilities are composed, the **first exception wins** — the rest of
@@ -128,8 +135,9 @@ the program doesn't run. See [Program
 operators](/guide/advanced/program-operators) for `catchTag` and `retry`.
 :::
 
-Working example: the `slow-page` demo raises `REPORT_EMPTY` from a `craftGen`
-resolver and recovers it locally, so the route never declares a handler for it —
+Working example: the `slow-page` demo raises `REPORT_EMPTY` from the loader of the
+report query, holds the route on that query, and renders a dedicated component from
+the route's `REPORT_EMPTY` handler —
 [slow-page.routes.ts](https://github.com/craft-ts/craft-ts/blob/main/apps/demo/src/app/examples/routes/slow-page/slow-page.routes.ts).
 
 ## Reading them
@@ -154,12 +162,12 @@ server was involved. The union is closed, so the compiler knows
 
 Where you handle an exception depends on how far it needs to travel:
 
-| The failure concerns…       | Handle it…                                                              |
-| --------------------------- | ------------------------------------------------------------------------ |
-| One primitive's own UI      | Read `exceptions()` where you render it                                  |
-| A form's submission         | [`insertFormSubmit`](/guide/forms/submit) — reshape the mutation's codes |
-| Whether a route can render  | [Route exception handling](/guide/routing/exception-handling)             |
-| Nothing in particular       | Let it be an error — the global error component catches it               |
+| The failure concerns…      | Handle it…                                                               |
+| -------------------------- | ------------------------------------------------------------------------ |
+| One primitive's own UI     | Read `exceptions()` where you render it                                  |
+| A form's submission        | [`insertFormSubmit`](/guide/forms/submit) — reshape the mutation's codes |
+| Whether a route can render | [Route exception handling](/guide/routing/exception-handling)            |
+| Nothing in particular      | Let it be an error — the global error component catches it               |
 
 ## An unhandled exception doesn't just disappear
 
@@ -169,12 +177,41 @@ When a component's factory — or one of its providers — can raise a
 `craftException`, that code becomes part of the component's **initialization
 exceptions**. It stays attached to the component until something handles it.
 
+An exception that can only surface **when a method is called** is not an
+initialization exception. Initialization is what the service generator runs while
+it is built, so what counts depends on **when the loader runs**:
+
+| Primitive                                   | Its loader runs…                  | Counted |
+| ------------------------------------------- | --------------------------------- | ------- |
+| `query` / `asyncProcess` driven by `params` | when the params resolve, on mount | yes     |
+| `mutation`, `insertFormSubmit`              | on `mutate`                       | no      |
+| `asyncProcess` / `query` with a `method`    | on `method` / `call`              | no      |
+| `asyncProcess` driven by a source           | on each emission                  | no      |
+
+A `mutation` loader (`STORAGE_FULL`, `INVOICE_REJECTED`…), an `asyncProcess`
+`method` and a `query` `method` therefore do not reach the component or its route.
+Read their exceptions where the outcome is read — `exceptions()`,
+`settled(...)` — and handle them there. A `query` driven by a source cannot be
+told apart from a `params` query by its type, so its codes stay counted.
+
+```typescript
+// Before: the route needed a handler that could never run.
+craftRoute('files', { ...loadFilesPage }, {
+  STORAGE_FULL: craftExceptionHandler(function* ({ globalError }) {
+    return globalError();
+  }),
+});
+
+// After: STORAGE_FULL is not an initialization exception; no route handler.
+craftRoute('files', { ...loadFilesPage });
+```
+
 Most of the time what you want is a **fallback to render**, which is
 `catchNode.exhaustive`:
 
 ```typescript
 const Restricted = MyRestrictedComponent.pipe(
-  withProviders([provideRestrictedData(/* … */)]),
+  withProviders(() => [provideRestrictedData(/* … */)]),
   catchNode.exhaustive({
     NO_ACCESS: () => p('You do not have access to this data.'),
   }),
@@ -183,7 +220,7 @@ const Restricted = MyRestrictedComponent.pipe(
 
 Here the failure comes from a provider, before the template exists — so there is
 no source block to preserve and the fallback renders alone. When the source
-*does* exist and should stay visible, use the object form:
+_does_ exist and should stay visible, use the object form:
 
 ```typescript
 catchNode.exhaustive({
@@ -278,11 +315,11 @@ codes explicitly.
 Three utilities do the handling, and which one you want depends on whether the
 result is logic or DOM:
 
-| Utility                 | Handles in | Produces                                      |
-| ----------------------- | ---------- | --------------------------------------------- |
+| Utility                | Handles in | Produces                                                  |
+| ---------------------- | ---------- | --------------------------------------------------------- |
 | `catchNode.exhaustive` | template   | a fallback around a source block — **the default choice** |
-| `matchNode.exhaustive` | template   | a fallback rendered from an exception value or signal |
-| `catchTag.exhaustive`   | logic      | nothing renderable — call a service, log, …   |
+| `matchNode.exhaustive` | template   | a fallback rendered from an exception value or signal     |
+| `catchTag.exhaustive`  | logic      | nothing renderable — call a service, log, …               |
 
 Details on [Customization](/guide/components/customization#choosing-an-exception-utility).
 
@@ -307,7 +344,7 @@ collection omits it.
 
 ## Pitfalls
 
-**Throwing instead of returning.** A thrown value is an *error*: it bypasses the
+**Throwing instead of returning.** A thrown value is an _error_: it bypasses the
 typed union and lands in the global error path. Return the `craftException`.
 
 **Reusing one code for two meanings.** The code is the identity the handlers

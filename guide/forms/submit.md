@@ -80,6 +80,12 @@ const submitErrors = userFormState.form.submitExceptions();
 const firstSubmitError = submitErrors[0]?.code; // 'EMAIL_NOT_AVAILABLE'
 ```
 
+## Double submission
+
+While a submission is in flight, `submit()` is ignored (`concurrency: 'exhaust'`,
+the default). Pass `{ concurrency: 'switch' }` to `insertFormSubmit` to start a
+new mutation on every `submit()` instead.
+
 ## Submitting through a service mutation
 
 When the mutation belongs to a service, pass its
@@ -151,6 +157,11 @@ available through:
 const submitExceptions = userFormState.form.submitExceptions();
 const aggregatedSubmitExceptions = userFormState.form.exceptions().submit;
 ```
+
+`submitExceptions()`, `hasSubmitExceptions()` and `submitting()` return the
+value at runtime, although their types announce a yieldable reader. Do not
+`yield*` them or give them to `ifNode`: read them with `craftUse(...)`. See
+[insertForm](/guide/forms/#insertform).
 
 ## See Also
 

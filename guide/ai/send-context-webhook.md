@@ -236,14 +236,14 @@ An application can combine the default UI, a protected endpoint, and
 application-specific data on every recorded event:
 
 ```ts
-import { craftAppConfig } from '@craft-ts/core';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 import {
   provideSendContextEventEnricher,
   provideSendContextToAi,
 } from '@craft-ts/ai';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     ...provideSendContextToAi({
       recording: true,
       endpoint: '/internal/ai/context',
@@ -252,8 +252,8 @@ export const appConfig = craftAppConfig({
       ...event,
       application: 'checkout',
     })),
-  ],
-});
+  ]),
+);
 ```
 
 The server-side endpoint should validate `version`, authenticate the user,

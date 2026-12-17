@@ -3,13 +3,13 @@ url: https://craft-ts.github.io/craft/guide/routing/exception-handling.md
 ---
 # Route exception handling
 
-When a guard, a matcher or a resolver raises a declared exception, this page is
+When a guard, a matcher or a held query (`holdUntil`) raises a declared exception, this page is
 where you say what happens next: redirect, render a dedicated component, stay
 put, or carry on. One map per route resolves the **union** of every code those
 three steps can produce — and the compiler checks that the map is exactly
 complete, no more and no less.
 
-**Use it when** a route's guards, matchers or resolvers can fail in ways the user
+**Use it when** a route's guards, matchers or held queries can fail in ways the user
 should see.
 **Not when** the failure is local to one primitive — read it off
 `exceptions()` instead, see
@@ -45,8 +45,9 @@ NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectTo }) {
 }),
 ```
 
-`canActivate` / `canMatch` / `resolve` stay your **writing** API — each may raise
-a typed [`craftException`](/guide/routing/guards#exceptions). Instead of an
+`canActivate` / `canMatch` / `holdUntil` stay your **writing** API — the first two may raise
+a typed [`craftException`](/guide/routing/guards#exceptions), and `holdUntil` names a query whose
+exceptions are the route's. Instead of an
 inline resolver map per guard, a single **`handleExceptions`** map on the route
 resolves the union of every code reachable from those three steps. The
 non-blocking [`CraftRouterOutlet`](/guide/routing/pending-ui) applies the chosen
@@ -60,22 +61,27 @@ payload for the locally rendered branch, and is cleared on the next navigation.
 ## A full route, end to end
 
 ```ts
-const { profileQuery } = query('profileQuery', {
-  params: () => true,
-  loader: function* () {
-    return yield* CraftHttpClient.get(({ response }) => ({
-      url: '/api/profile',
-      success: response<Profile>(),
-      exceptions: [
-        function* ({ status, code }) {
-          if (!(yield* status(403))) return;
-          if (!(yield* code('USER_DISABLED'))) return;
-          return craftException({ _tag: 'USER_DISABLED' });
-        },
-      ],
-    }));
+const { Profile } = craftService(
+  { name: 'Profile', providedIn: 'global' },
+  function* () {
+    yield* query('profileQuery', {
+      params: () => true,
+      loader: function* () {
+        return yield* CraftHttpClient.get(({ response }) => ({
+          url: '/api/profile',
+          success: response<Profile>(),
+          exceptions: [
+            function* ({ status, code }) {
+              if (!(yield* status(403))) return;
+              if (!(yield* code('USER_DISABLED'))) return;
+              return craftException({ _tag: 'USER_DISABLED' });
+            },
+          ],
+        }));
+      },
+    });
   },
-});
+);
 
 craftRoute(
   'user/:userId',
@@ -91,9 +97,10 @@ craftRoute(
       const user = yield* Auth();
       return user.value() ?? craftException({ _tag: 'NOT_AUTHENTICATED' });
     },
-    resolve: craftResolve(function* () {
-      return yield* craftUntilSettled(profileQuery);
-    }),
+    // The route names the query it waits for; its USER_DISABLED joins the union below.
+    holdUntil: function* () {
+      return (yield* Profile()).profileQuery;
+    },
   },
   {
     FEATURE_OFF: craftExceptionHandler(function* ({ redirectTo }) {
@@ -116,7 +123,9 @@ craftRoute(
 ```
 
 `canActivate` / `canMatch` are bare generator functions — there is no guard wrapper and no inline
-`resolvers` argument. Every reachable code flows to the third `craftRoute(...)` argument.
+`resolvers` argument. Every reachable code flows to the third `craftRoute(...)` argument. A route
+that holds on a query is detailed in
+[Hold a route until a query is settled](/guide/routing/guards#hold-a-route-until-a-query-is-settled-holduntil).
 
 ## Handler context
 
@@ -136,7 +145,14 @@ Every handler receives a `CraftExceptionHandlerContext` typed for its exception 
 | `renderComponent` | Builds an outcome that renders a dedicated component.                                        |
 | `globalError`     | Delegates rendering to the application-wide error component.                                 |
 | `stay`            | Restores the previous URL and keeps the triggering page.                                     |
-| `noop`            | Continues to the target despite the exception. Resolve data remains `undefined`.             |
+| `noop`            | Continues to the target despite the exception. On a `holdUntil` route the query stays in exception (see below). |
+
+::: warning `noop()` on a held query
+A `noop()` handler mounts the target **while the query behind `holdUntil` is in exception**. The
+guarantee « already settled when the page mounts » is then gone, and the page's
+`yield* query.settledValue()` throws `CraftGenShortCircuit`. The types cannot refuse it. Prefer
+`redirectTo`, `renderComponent`, `stay()` or `globalError()` for a held query.
+:::
 
 A handler is always a synchronous generator wrapped with `craftExceptionHandler`. It may resolve
 services but cannot suspend with `craftUntilSettled` / `craftUntilDefined`.
@@ -152,7 +168,7 @@ Each handler receives a context and returns an outcome constructor:
 | `renderComponent(descriptor)` | Render a DI-checked `{ component \| loadComponent }` descriptor; the component carries its dependency contract. |
 | `globalError()`               | Render the application-wide error component (see [global error component](./global-error-component.md)).        |
 | `stay()`                      | Cancel the navigation; restore the previous URL (stay on the triggering page).                                  |
-| `noop()`                      | Render the target anyway, with `resolve` data left `undefined`.                                                 |
+| `noop()`                      | Render the target anyway. On a `holdUntil` route the held query is still in exception.                          |
 
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A
@@ -232,7 +248,7 @@ that proof is missing or not armed with `CanRun`.
 ```
 
 Dependencies yielded by handlers participate in route DI checking, like dependencies yielded by
-guards and resolvers.
+guards and held queries.
 
 ## Exhaustiveness
 
@@ -251,7 +267,7 @@ assertExhaustiveRouteExceptions(demoRoutes);
 [Architecture tests](/guide/testing/architecture#assertroutediproofs) fail if a
 `craftRoutes(...)` collection has no `assertExhaustiveRouteExceptions`.
 
-A missing code (e.g. `resolve` can throw `USER_DISABLED` but no handler) **and** an extra code (a
+A missing code (e.g. the query behind `holdUntil` can raise `USER_DISABLED` but no handler) **and** an extra code (a
 handler for a code nothing can produce) are both type errors, naming the offending route + codes.
 
 ## Pitfalls

@@ -31,7 +31,9 @@ npm install -D @craft-ts/dev-tools
 
 DI is checked next to the route it covers. Every routed component must pair its
 `RouteCheckedDI` check with `CanRun`; checks do not cross a `loadChildren`
-boundary.
+boundary. One `ValidateCascadeRoutesFile` alias can prove every route of a file
+at once, with the providers, path params and data each route declares: see
+[One proof per route file](/guide/routing/scaling#one-proof-per-route-file).
 
 ```ts
 import {
@@ -137,12 +139,16 @@ paths without mutating files, so business logic is never guessed.
 Then wire the crafted routes into your application config:
 
 ```ts
-import { craftAppConfig, provideCraftRouter } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  provideCraftRouter,
+  withProviders,
+} from '@craft-ts/core';
 import { appRoutes } from './app.routes';
 
-export const appConfig = craftAppConfig({
-  providers: [provideCraftRouter(appRoutes.toRoutes())],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRouter(appRoutes.toRoutes())]),
+);
 ```
 
 Notes:

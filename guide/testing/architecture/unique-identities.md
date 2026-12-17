@@ -17,7 +17,7 @@ export function keepStorageIdentitiesUnique(graph: ArchitectureGraph) {
 Persistence is keyed by identity, not by the variable name around it:
 
 ```typescript
-insertStoragePersister(craftUnique({
+insertQueryCache(craftUnique({
   storeName: 'shop',
   key: 'user-list',
 }));

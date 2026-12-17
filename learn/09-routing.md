@@ -189,9 +189,9 @@ just disappear](/guide/concepts/exceptions). Everything else is on
 ```ts
 import { craftAppConfig } from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  providers: [provideRouter(appRoutes.toRoutes(), )],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideRouter(appRoutes.toRoutes())]),
+);
 ```
 
 `toRoutes()` returns the runtime routes; `META_DATA` carries the compile-time
@@ -222,16 +222,21 @@ page. Swap `provideRouter` for `provideCraftRouter` and render
 immediately while the chain runs behind it:
 
 ```ts
-import { craftAppConfig, provideCraftRouter, withTransitionTimings } from '@craft-ts/core';
+import {
+  craftAppConfig,
+  provideCraftRouter,
+  withTransitionTimings,
+  withProviders,
+} from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideCraftRouter(
       appRoutes.toRoutes(),
       withTransitionTimings({ stayMs: 300, blankMs: 300, pendingMinMs: 500 }),
     ),
-  ],
-});
+  ]),
+);
 ```
 
 Those three numbers are the whole waiting story, and they exist so a fast

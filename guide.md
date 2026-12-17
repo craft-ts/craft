@@ -9,7 +9,7 @@ material one idea at a time.
 
 ## Start here
 
-Four pages carry most of the weight. Reading them in this order is worth an
+A few pages carry most of the weight. Reading them in this order is worth an
 afternoon:
 
 1. [The mental model](/guide/concepts/mental-model) — the principles the API
@@ -21,6 +21,8 @@ afternoon:
 4. [Generators and `yield*`](/guide/concepts/generators) — the tracking channel
    everything is built on
 5. [Insertions](/guide/concepts/insertions) — how behaviour is composed
+6. [Contracts: four questions](/guide/concepts/contracts) — what anything
+   gives, fails with, needs and waits for, and where each is answered
 
 ## Project setup
 
@@ -70,6 +72,7 @@ non-interactive starters, configuration options, and first checks
 [Pending UI](/guide/routing/pending-ui) ·
 [Route load errors](/guide/routing/route-load-errors) ·
 [Fixed URL routing with hashes](/guide/routing/hash-location) ·
+[Leaving a page, scroll and search params](/guide/routing/navigation-behaviour) ·
 [Scaling routes](/guide/routing/scaling)
 
 ### Components and templates

@@ -72,13 +72,7 @@ export const meter = craftStyles('cardMeter', {
 ```
 
 ```ts
-import {
-  article,
-  craftComponent,
-  withProviders,
-  div,
-  type Input,
-} from '@craft-ts/component';
+import { article, craftComponent, div, type Input } from '@craft-ts/component';
 import { craftService, state } from '@craft-ts/core';
 import { assign, unit } from '@craft-ts/style';
 import { card, meter, meterVars, panel } from './card.style';
@@ -126,7 +120,7 @@ const Page = craftComponent('Page', () => [
       }),
     ],
   ),
-]).pipe(withProviders([providePageView()]));
+]).pipe(withProviders(() => [providePageView()]));
 ```
 
 ## Per instance: a variant sets what it changes

@@ -15,10 +15,12 @@ export function keepPersistedPrimitivesIdentifiable(graph: ArchitectureGraph) {
 
 ## What it prevents
 
-This is not safe enough for a persisted query:
+`insertQueryCache` persists only when the call carries an identity, so the
+graph reads the call, not just the name. This is not safe enough for a
+persisted query:
 
 ```typescript
-insertStoragePersister({
+insertQueryCache({
   storeName: 'shop',
   key: 'user-list',
 });
@@ -31,7 +33,7 @@ make two resources share storage.
 Make the boundary explicit:
 
 ```typescript
-insertStoragePersister(
+insertQueryCache(
   craftUnique({ storeName: 'shop', key: 'user-list' }),
 );
 ```
@@ -45,9 +47,13 @@ assertCraftUnique                  → every identity is unique and verifiable
 
 ## When persistence is deliberately absent
 
-An in-memory `query` or `state` has no persister and needs no identity. Do not
-wrap every primitive in `craftUnique`; add it where storage, persistence or
-another identity-indexed integration needs one.
+An in-memory `query` or `state` has no persister and needs no identity. The same
+insertion in its memory form, `insertQueryCache()` or
+`insertQueryCache({ staleTime, gcTime })`, persists nothing: the graph does not
+mark the primitive as persisted and asks for no `craftUnique`. Only the form
+that takes an identity first, `insertQueryCache(identity, options)`, is checked.
+Do not wrap every primitive in `craftUnique`; add it where storage, persistence
+or another identity-indexed integration needs one.
 
 ## See also
 

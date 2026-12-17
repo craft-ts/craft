@@ -46,19 +46,24 @@ import {
   provideCraftGuidedResume,
   provideCraftGuidedResumeChat,
 } from '@craft-ts/ai';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 
-providers: [
-  ...(import.meta.env.DEV
-    ? [
-        ...provideCraftDevTools(),
-        ...provideCraftGuidedResume({ logServerUrl: 'http://127.0.0.1:4319' }),
-        ...provideCraftGuidedResumeChat({
-          logServerUrl: 'http://127.0.0.1:4319',
-        }),
-      ]
-    : []),
-];
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    ...(import.meta.env.DEV
+      ? [
+          ...provideCraftDevTools(),
+          ...provideCraftGuidedResume({
+            logServerUrl: 'http://127.0.0.1:4319',
+          }),
+          ...provideCraftGuidedResumeChat({
+            logServerUrl: 'http://127.0.0.1:4319',
+          }),
+        ]
+      : []),
+  ]),
+);
 ```
 
 The repo's `.mcp.json` declares the two MCP servers the AI host needs:
@@ -208,6 +213,22 @@ them, and an unreachable catalog only adds a warning.
   as `pause-pastry` stay plain), so a recorded session
   never opens as such: the AI hands the sign-in back and waits for the
   condition `session.prerequisites` gives (`signedInWhen`, a real token).
+- **What is withheld, and what is not.** Recordings and `app.state` /
+  `app.diff` withhold values whose name says secret (`userPassword`,
+  `clientSecret`, `state:credentials`…), and mask JSON Web Tokens. A withheld
+  name is reported once in the console with
+  `CRAFT_RECORDING_SENSITIVE_WITHHELD`. This is a safety net, not a guarantee:
+  a secret under another name, in free text, or passed as a positional
+  argument of a method is recorded and reaches the agent. Keep it out yourself:
+  `data-craft-sensitive` on a form field, `transfer: false` on a primitive to
+  keep it from `app.state`.
+- **The registry shows live state in clear, by design.** `provideCraftDevTools`
+  also answers `registry.*`, which masks nothing, so never wire it into a
+  production build holding real secrets.
+- **Recordings made with 0.13 or earlier keep their secrets.** Upgrading does
+  not rewrite them: delete `<DEBUG_SESSION_DIR>` (`.debug-sessions` by default),
+  exported session files and `__sessions__` recordings. Rotate a secret that
+  reached an agent or a repository: a committed file stays in its history.
 - **Write barrier.** Once launched, the tab holds writes (`fetch` or
   `XMLHttpRequest` with a body) to another origin than its own or loopback,
   and journals the others; a server function named like a read is counted,

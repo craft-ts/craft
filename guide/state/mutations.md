@@ -67,7 +67,7 @@ const deleteUserSource = source$<{ name: string; email: string; id: string }, 'd
 
 const { deleteUser } =
   yield* mutation('deleteUser', {
-    method: on$(deleteUserSource, (payload) => payload),
+    method: deleteUserSource,
     loader: function* ({ params: user }) {
       return yield* CraftHttpClient.delete(({ response }) => ({
         url: '/api/users',
@@ -79,6 +79,10 @@ const { deleteUser } =
 
 deleteUserSource.emit({ name: 'John', email: 'john@example.com', id: '5' });
 ```
+
+Pass the source itself as `method`: `on$(source, callback)` is typed as a
+generator, which `method` does not accept (TS2769), and the source already
+gives the loader its payload as `params`.
 
 ## Rejecting bad input, and reading exceptions
 
@@ -124,6 +128,31 @@ deleteUser.exceptions().loader?.USER_ACCESS_FORBIDDEN;
 
 Returning a `craftException` from `method` means the loader never runs.
 
+A loader can return one too. A generator loader that **also returns a promise**
+— `return api.save(params)`, or `return yield* CraftHttpClient…` next to a
+`return craftException(…)` — is refused (TS2769 "No overload matches this
+call"), whereas an `async` loader is not: TypeScript infers the promise's value
+as the whole state and leaves the exception out. Put the rule in a
+[`craftGen`](/guide/concepts/generators) and return it with `yield*`; its
+exception is then typed on `exceptions().loader`:
+
+```typescript
+const loadUser = craftGen(function* (id: string) {
+  if (!id) return craftException({ _tag: 'EMPTY_ID' });
+  return yield* CraftHttpClient.get(({ response }) => ({
+    url: `/api/users/${id}`,
+    success: response<User>(),
+  }));
+});
+
+yield* mutation('refreshUser', {
+  method: (id: string) => id,
+  loader: function* ({ params }) {
+    return yield* loadUser(params);
+  },
+});
+```
+
 ## Pitfalls
 
 **One in-flight run replaces the previous one** unless you declare an
@@ -160,8 +189,8 @@ deleteUser.select('5')?.value();
 :::
 
 ::: details Advanced — yielding dependencies
-`method`, `loader` and the insertion can all be generators, and `providers`
-scopes dependencies to this mutation alone. Prefer generator loaders and
+`method`, `loader` and the insertion can all be generators, and
+`.pipe(withProviders(...))` scopes dependencies to this mutation alone. Prefer generator loaders and
 `yield*` for asynchronous Craft operations. For a Promise-based SDK, use
 [`craftAwait`](/guide/state/server-state#promise-based-sdks) to keep rejections in the typed
 exception channel:
@@ -169,7 +198,6 @@ exception channel:
 ```typescript
 const { saveUser } =
   yield* mutation('saveUser', {
-    providers: [provideMutationLogger(), provideUserApiService()],
     method: function* (user: { id: string; name: string }) {
       yield* MutationLogger.log(`mutate:${user.id}`);
       return user;
@@ -177,7 +205,9 @@ const { saveUser } =
     loader: function* ({ params }) {
       return yield* UserApiService.save(params);
     },
-  });
+  }).pipe(
+    withProviders(() => [provideMutationLogger(), provideUserApiService()]),
+  );
 ```
 
 :::

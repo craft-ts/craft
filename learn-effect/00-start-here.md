@@ -95,7 +95,7 @@ The adapter turns `Effect<User, UserNotFound, UserRepositoryService>` into a
 Craft resource with loading, value and exception readers.
 
 ```ts
-import { craftComponent, p, withComponentProviders } from '@craft-ts/component';
+import { craftComponent, p } from '@craft-ts/component';
 import { craftService } from '@craft-ts/core';
 import { queryEffect } from '@craft-ts/effect';
 
@@ -117,7 +117,7 @@ export const Profile = craftComponent('EffectQuickstartProfile', function* () {
       );
     }),
   ];
-}).pipe(withComponentProviders(() => [provideProfileData()]));
+}).pipe(withProviders(() => [provideProfileData()]));
 ```
 
 Do not call `Effect.runPromise` or subscribe inside the component. The resource
@@ -133,15 +133,15 @@ the same Craft scope where the operation is used.
 import { provideCraftRootComponent, bootstrapCraft } from '@craft-ts/component';
 import { craftAppConfig, provideAppStart } from '@craft-ts/core';
 
-export const appConfig = craftAppConfig({
-  providers: [
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
     provideCraftRootComponent(Profile),
     provideLayer(UserRepositoryLive),
     provideAppStart(() => {
       installCraftEffectBridge();
     }),
-  ],
-});
+  ]),
+);
 
 export const start = () => bootstrapCraft({ config: appConfig });
 ```

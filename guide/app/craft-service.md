@@ -124,19 +124,20 @@ contexts. Pass all per-call values as ordinary inputs, such as
 
 Provider-scoped services have no call-site bindings. Put their values under
 `$provided` and pass them when registering the service. When values come from a
-component's own inputs, use `withComponentProviders` so each rendered component
-instance gets one configured service scope:
+component's own inputs, use `withProviders(callback)`: the callback receives the
+inputs and each rendered component instance gets one stable configured service
+scope:
 
 ```typescript
 import {
   craftComponent,
   p,
-  withComponentProviders,
   type Input,
 } from '@craft-ts/component';
 import {
   craftComputed,
   craftService,
+  withProviders,
   type CraftServiceInput,
 } from '@craft-ts/core';
 
@@ -155,7 +156,7 @@ const Profile = craftComponent(
   'Profile',
   (_inputs: { profileId: Input<string> }) => p(ProfileContext.profileId),
 ).pipe(
-  withComponentProviders(({ profileId }) => [
+  withProviders(({ profileId }) => [
     provideProfileContext({ profileId }),
   ]),
 );
@@ -223,15 +224,14 @@ void CounterConsumer;
 
 ## Scoping providers to the service
 
-Use `providers` in the service config when the service factory itself needs locally-scoped dependencies:
+Pipe `withProviders` onto the service when its factory itself needs
+locally-scoped dependencies. It is the same operator as on components,
+primitives and the application config; the callback is read once, when the
+definition is created:
 
 ```typescript
-const { UserFacade } = craftService(
-  {
-    name: 'UserFacade',
-    providedIn: 'global',
-    providers: [provideUserApi(), provideUserLogger()],
-  },
+const { UserFacade, provideUserFacade } = craftService(
+  { name: 'UserFacade', providedIn: 'toProvide' },
   function* () {
     const api = yield* UserApi();
     const logger = yield* UserLogger();
@@ -241,8 +241,19 @@ const { UserFacade } = craftService(
       return api.updateUser({ ...user, name });
     });
   },
-);
+).pipe(withProviders(() => [provideUserApi(), provideUserLogger()]));
 ```
+
+The providers belong to the service's own scope: only the service sees them.
+The services they provide are no longer requested of whoever mounts
+`UserFacade`, so `provideUserFacade()` alone is enough, while the dependencies
+the piped providers themselves yield move up to that mounting site. A provider
+list that can change at runtime (a conditional, a widened array) proves
+nothing: its services stay required. `craftService({ providers: [...] }, ...)`
+no longer exists.
+
+`withProviders` can be piped several times; the lists add up in order. It is
+not available on `providedIn: 'abstract'`, which has no factory.
 
 This is separate from `provideUserFacade()`, which is only generated for provider-capable scopes like `toProvide`.
 

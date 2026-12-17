@@ -12,7 +12,7 @@ export function keepQueryParamsRouteOwned(graph: ArchitectureGraph) {
 `assertQueryParamsRouteOwnership` keeps URL-backed state within the route that
 owns the URL. It accepts two forms: declare `queryParams` directly on the route,
 or declare it in a `scope: 'toProvide'` service that the route provides. The
-service may be mounted with `providers` or `.withProviders(...)`.
+service is mounted with the route's `.withProviders(...)`.
 
 ## Before — global or component-local URL state
 
@@ -57,15 +57,6 @@ const { SearchFilters, provideSearchFilters } = craftService(
   },
 );
 
-craftRoute('search', {
-  // ...
-  providers: [provideSearchFilters()],
-});
-```
-
-The route may provide the service through its builder callback as well:
-
-```typescript
 craftRoute('search', {
   // ...
 }).withProviders(() => [provideSearchFilters()]);

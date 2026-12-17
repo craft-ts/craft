@@ -84,14 +84,7 @@ Here is the component under test, from steps 2 and 3 — it provides its own
 `TaskList` instance, yields the service, and returns the nodes:
 
 ```ts
-import {
-  craftComponent,
-  withProviders,
-  forNode,
-  h1,
-  li,
-  ul,
-} from '@craft-ts/component';
+import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
 
 export const Tasks = craftComponent('Tasks', () => [
   h1(function* () {
@@ -109,7 +102,7 @@ export const Tasks = craftComponent('Tasks', () => [
         }),
     ),
   ),
-]).pipe(withProviders([provideTaskList()]));
+]).pipe(withProviders(() => [provideTaskList()]));
 ```
 
 The seam is the **service**. Behaviour is tested there, with plain values and no

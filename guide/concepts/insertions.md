@@ -82,7 +82,7 @@ compose in the same pipe:
 ```typescript
 import {
   craftUnique,
-  insertStoragePersister,
+  insertQueryCache,
   insertPaginationPlaceholderData,
   insertReactOnMutation,
   insertQueryPipe,
@@ -99,7 +99,7 @@ const users = yield* query(
     },
   },
   insertQueryPipe(
-    insertStoragePersister(craftUnique({
+    insertQueryCache(craftUnique({
       storeName: 'app',
       key: 'users',
     })),
@@ -120,6 +120,29 @@ const users = yield* query(
 The typed helper supplies the query context to each member and keeps the
 primitive call free of context plumbing.
 
+### One cache insertion, with or without storage
+
+`insertQueryCache` is the library's single cache insertion. Without an identity
+it is a pure in-memory policy; with `craftUnique({ storeName, key })` first it
+also persists. Either way it publishes `isFresh`, which the members placed after
+it read from `context.insertions`:
+
+```typescript
+insertQueryPipe(
+  insertQueryCache({ staleTime: 60_000 }), // exposes isFresh
+  function* ({ insertions, reload }) {
+    yield* craftMethod('refreshIfStale', () => {
+      if (insertions.isFresh()) return; // do nothing while the data is fresh
+      craftUse(reload());
+    });
+  },
+);
+```
+
+`insertions.isFresh()` answers for the primitive (the selected entry of a query
+with an `identifier`); `insertions.isFresh(id)` answers for one entry. Details in
+[Persistence and cache](/guide/state/persistence#reading-freshness-isfresh).
+
 ::: warning Generic library insertions go last on an identified query
 On a query with an `identifier`, keep `insertPaginationPlaceholderData(...)`
 as the last member of `insertQueryPipe`: when a member placed after it reads
@@ -131,7 +154,7 @@ matches no overload.
 Pass it directly:
 
 ```typescript
-const user = yield* query('user', config, insertStoragePersister({ … }));
+const user = yield* query('user', config, insertQueryCache({ … }));
 ```
 
 :::
@@ -181,6 +204,15 @@ forNode(
 the named deep reader; ordinary lists keep their existing `yield* item()`
 contract. The `craft-ts/prefer-deep-yieldable-for-item` ESLint rule warns when
 the before pattern is repeated in a component template.
+
+### Derived collections with multiple owners
+
+Don't store a filtered view just to get a named insertion. If an address book and a
+filter each own state, leave their rows in a `craftComputed`. Expose a read-only
+rendering view of that computed from the model with `deepYieldable(function* ()
+{ return yield* DirectoryView.rows(); })`. Pass that view to `forNode` and bind
+its item properties directly; avoid repeating `deepYieldable(row)` in the
+template. The selector still owns the same data and the track key stays stable.
 
 ## Deep projections of query values
 
@@ -272,7 +304,7 @@ const board = yield* state(
   'board',
   { ui: { activeColor: 'black' }, grid: createInitialGrid() },
   insertStatePipe(
-    insertStoragePersister(craftUnique({
+    insertQueryCache(craftUnique({
       storeName: 'app',
       key: 'board',
     })),

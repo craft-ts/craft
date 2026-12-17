@@ -96,7 +96,7 @@ persistence uses the backend selected through DI:
 const { myState } = state(
   'myState',
   0,
-  insertStoragePersister(craftUnique({
+  insertQueryCache(craftUnique({
     storeName: 'myStore',
     key: 'myState',
   })),
@@ -105,7 +105,7 @@ const { myState } = state(
 const { myQuery } = query(
   'myQuery',
   { params: () => 1, loader: /* … */ },
-  insertStoragePersister(craftUnique({
+  insertQueryCache(craftUnique({
     storeName: 'myStore',
     key: 'myUserQuery',
   })),

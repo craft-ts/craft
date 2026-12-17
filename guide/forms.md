@@ -7,9 +7,14 @@ There is no `FormBuilder` here. **A form is derived from a state** — its field
 tree, its validity and its error types are all consequences of that state and of
 the mutation it submits to, so they cannot drift apart from them.
 
-**Use it when** you collect input that needs validation and a typed submission.
-**Not when** a single input maps to a single state — a plain
-[`state`](/guide/state/local-state) with a `set` is enough.
+**Use it when** inputs edit a draft that is committed on submit, with or without
+validation or a server request. **Not when** a single input writes its final
+value as you type: a plain [`state`](/guide/state/local-state) is enough.
+
+For a local commit, keep a native `form` with one `submit` handler (so Enter and
+click share the same action). Bind the draft with `insertForm` and
+`CraftFieldDirective`; the handler calls a local `craftMethod`. Do not create
+a mutation just to use `insertFormSubmit`.
 
 ::: tip Start with the guided version
 [Learn step 8](/learn/08-forms) builds a small form end to end before you dig
@@ -57,7 +62,7 @@ field:
 // ❌ input state is assembled by hand and consumed by a button action
 const title = yield* state('title', '');
 
-input({ value: title, input: (event) => setTitle(eventValue(event)) });
+input({ value: title, input: (event) => setTitle(event.currentTarget.value) });
 button({ click: () => addTodo.mutate(title()) }, 'Add');
 ```
 
@@ -101,6 +106,77 @@ rules, and add `insertFormSubmit(mutation)` when the form owns a mutation
 submission. `insertSelectFormTree` is needed for fields inside an object-valued
 form; it is not needed for a scalar string form.
 
+## Reading a control in an event handler
+
+A template event handler receives an event whose `currentTarget` is typed as the
+element that carries the handler: `input`, `textarea`, `select`, `form`, and
+every other element helper. Read the control from it, with no cast and no
+helper:
+
+```ts
+input({
+  name: 'search',
+  input: function* (event) {
+    yield* filters.setQuery(event.currentTarget.value);
+  },
+});
+```
+
+`currentTarget` follows the element, so a checkbox or radio exposes `checked`
+(`input({ type: 'checkbox', change: (event) => event.currentTarget.checked })`)
+and a `select` exposes `selectedOptions`. `event.target` stays `EventTarget | null`
+because it can be any descendant that dispatched the event. Do not annotate the
+handler parameter (`(event: Event)`): that widens `currentTarget` back to
+`EventTarget | null`. When a service method needs the value, give the method a
+`string` parameter and read the control in the handler that calls it.
+
+## Local submit without a mutation
+
+A rename can have a real draft even if it never leaves the browser. Before,
+`input` both displayed the draft and relayed every DOM event to the model:
+
+```ts
+input('rename-draft', {
+  value: RenameView.draft,
+  *input(event) {
+    yield* RenameView.writeDraft(event.currentTarget.value);
+  },
+});
+```
+
+Instead, place `insertForm()` on the draft state and bind the field directly.
+The submit handler commits the draft locally; only mutation-backed forms need
+`insertFormSubmit`.
+
+```ts
+// Model insertions in the service
+const draft = yield* state('draft', '', insertForm());
+const saved = yield* state('saved', '', function* ({ set }) {
+  yield* craftMethod('save', function* () {
+    yield* set(yield* draft());
+  });
+});
+```
+
+```ts
+// Template (RenameView is the service exposing the two states)
+form('rename', {
+  *submit(event) {
+    event.preventDefault();
+    yield* RenameView.saved.save();
+  },
+}, [
+  input('rename-draft', { type: 'text' }).pipe(
+    CraftFieldDirective(RenameView.draft.form),
+  ),
+  button('rename-save', { type: 'submit' }, 'Save'),
+]);
+```
+
+`craft-ts/require-craft-fields-in-submitted-forms` detects the first shape when
+it can see the text control and local `submit` in the same Craft template.
+A live input outside such a draft/commit workflow need not become a form.
+
 ## Native controls, one binding rule
 
 `CraftFieldDirective` supports text inputs, checkboxes, selects and textareas.
@@ -142,6 +218,7 @@ import {
   craftComponent,
   fieldErrorNode,
   form,
+  ifNode,
   input,
   label,
   p,
@@ -163,15 +240,15 @@ import {
 
 type Animal = { name: string; email: string };
 
-const saveAnimal = mutation('saveAnimal', {
-  method: (value: NonNullable<ValidatedFormValue<Animal>>) => value,
-  loader: ({ params }) =>
-    params.email.endsWith('@taken.test')
-      ? craftException({ _tag: 'EMAIL_ALREADY_USED' }, { field: 'email' })
-      : params,
-});
-
 export const AnimalForm = craftComponent('AnimalForm', function* () {
+  const saveAnimal = yield* mutation('saveAnimal', {
+    method: (value: NonNullable<ValidatedFormValue<Animal>>) => value,
+    loader: ({ params }) =>
+      params.email.endsWith('@taken.test')
+        ? craftException({ _tag: 'EMAIL_ALREADY_USED' }, { field: 'email' })
+        : params,
+  });
+
   const animal = yield* state(
     'animalForm',
     { name: '', email: '' } satisfies Animal,
@@ -221,10 +298,9 @@ export const AnimalForm = craftComponent('AnimalForm', function* () {
         { type: 'submit', disabled: animal.form.submitting },
         'Save',
       ),
-      p(function* () {
-        if (!(yield* animal.form.hasSubmitExceptions())) return '';
-        return 'The server rejected this animal.';
-      }),
+      ifNode(saveAnimal.hasException, () =>
+        p('The server rejected this animal.'),
+      ),
     ],
   );
 });
@@ -294,6 +370,18 @@ const emailField = form.selectEmail();
 ```
 
 > Note: It only works with the `state` primitive from now.
+
+> Note: the types of the members of the form tree (`valid`, `value`, `errors`,
+> `submitting`, `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on
+> `form.name`, announce a yieldable reader, but at runtime they return the
+> value. Do not `yield*` them, and do not give them to `ifNode`: both throw.
+> To read one, write `craftUse(form.valid())`: it matches the types and the
+> runtime (`craft-ts/no-craft-use` warns about it). A plain `form.valid()` also
+> returns the value, but `craft-ts/require-yieldable-reactive-read` refuses it.
+> A binding can take the member itself, uncalled: `disabled: form.invalid`.
+> This does not concern `form.isValid`, the named `craftComputed` of an
+> insertion, `state` and `insertSelect`, or `mutation`: those are yieldable
+> readers.
 
 > `insertNoopTypingAnchor` is a special insertion that does not add any logic but allows to anchor the typing of the form field. It is required for the form system to infer the correct types of fields and exceptions. (TS limitations...)
 

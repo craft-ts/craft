@@ -32,15 +32,8 @@ craftComponent(name, template);
 | `template` | the component: it declares what it takes, then returns nodes      |
 
 ```ts
-import {
-  craftComponent,
-  withProviders,
-  forNode,
-  h1,
-  li,
-  ul,
-} from '@craft-ts/component';
-import { craftService, state } from '@craft-ts/core';
+import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
+import { withProviders, craftService, state } from '@craft-ts/core';
 
 type Task = { id: string; title: string; done: boolean };
 
@@ -65,7 +58,7 @@ export const Tasks = craftComponent('Tasks', () => [
         }),
     ),
   ),
-]).pipe(withProviders([provideTasksView()]));
+]).pipe(withProviders(() => [provideTasksView()]));
 ```
 
 One function, read top to bottom. What the component takes — its service, its
@@ -222,11 +215,12 @@ deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(
 ## The component's own providers
 
 ```typescript
-craftComponent('Card', /* … */).pipe(withProviders([provideCardStore()]));
+craftComponent('Card', /* … */).pipe(withProviders(() => [provideCardStore()]));
 ```
 
-`withProviders` opens the component's own DI scope, mounted before the function
-runs. `craftComponent` takes no configuration object: providers, exception
+`withProviders(callback)` opens the component's own DI scope, built once per
+rendered instance and mounted before the function runs; the callback receives the
+component's typed input readers. `craftComponent` takes no configuration object: providers, exception
 handlers and every other behaviour are operators piped onto the component.
 
 A component carries no CSS. A component's look lives in a `*.style.ts` sheet
@@ -243,8 +237,8 @@ const EditablePanel = Panel.pipe(WithPermission);
 ```
 
 The same mechanism carries `withProviders(...)` and the exception handlers below.
-Use [`withComponentProviders(...)`](/guide/components/customization#providers-configured-by-component-inputs)
-to configure instance-local services from the component's typed input readers, and
+[`withProviders(...)`](/guide/components/customization#providers-configured-by-component-inputs)
+configures instance-local services from the component's typed input readers, and
 [`withDynamicProviders(...)`](/guide/components/customization#providers-that-depend-on-a-condition)
 when those inputs decide which providers apply.
 See [Directives and `.pipe(...)`](/guide/components/directives).
@@ -255,9 +249,9 @@ The app root is a Craft component too:
 
 ```typescript
 // app.config.ts
-export const appConfig = craftAppConfig({
-  providers: [provideCraftRootComponent(App)],
-});
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRootComponent(App)]),
+);
 ```
 
 ```typescript

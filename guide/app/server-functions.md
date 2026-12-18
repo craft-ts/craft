@@ -103,14 +103,6 @@ For middleware shared by many functions, the optional
 `createServerFunctionFactory([middleware])` factory applies those existing
 `.use(...)` calls in order; it does not introduce a new security policy API.
 
-See the executable public/protected example in
-[`apps/demo-with-server-function`](https://github.com/craft-ts/craft-ts/tree/main/apps/demo-with-server-function),
-especially `craftMiddleware`, `clientContext`, `craftHandshake` and `.use(...)`.
-Its server tests cover no session, a valid session and revocation. Keep the
-server test beside the function so the middleware wiring remains visible.
-The demo maps the two session failures to explicit 401 responses and maps a
-non-admin session to a 403 response.
-
 ## HTTP entry guards
 
 When mounting application routes with `createHttpServer`, entry guards run
@@ -144,12 +136,6 @@ request body and requires JSON under its default security policy. Its protocol
 options are separate from the HTTP router options above.
 
 ## Find the pieces
-
-- [`serverFunction`](/learn-effect/09-server-functions)
-- [`craftMiddleware`](/learn-effect/09-server-functions#middleware-and-security)
-- [`clientContext`](/learn-effect/09-server-functions#middleware-and-security)
-- [`craftHandshake`](/learn-effect/09-server-functions#middleware-and-security)
-- [Effect Layers and requirements](/learn-effect/06-layers-routing)
 
 Useful search terms are `auth`, `authentication`, `authorization`, `session`,
 `role`, `access policy` and `middleware`.

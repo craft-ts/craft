@@ -4,16 +4,17 @@ url: https://craft-ts.github.io/craft/guide/routing/route-providers.md
 # Route providers
 
 A route can provide services built from **its own URL** — raw `:userId` path
-segments, decoded `pathParams`, its `data`, query params, or the value its guard
-resolved — with full type-safe dependency tracking.
+segments, its `data`, or the value its guard resolved — and, read straight from
+the definitions it lists, its decoded `pathParams` and its `queryParams` — with
+full type-safe dependency tracking.
 
 **Use it when** a subtree's services depend on which route rendered them: a
 "current project" service, a tenant-scoped API client.
 **Not when** the dependency is global — provide it at the app level instead.
 
 Build route-level providers from a route's **own auto-provisioned tokens** — raw
-path params, declared `pathParams`, `data`, `queryParams`, and `canActivate`
-guarded data — with full, type-safe dependency tracking.
+path params, `data`, and `canActivate` guarded data — with full, type-safe
+dependency tracking.
 
 ## The problem
 
@@ -93,13 +94,14 @@ that the guard resolved — without ever touching the fully-qualified route help
 The `.withProviders(...)` callback receives an object with **route-local short names** for every
 auto-provisioned token present on the route:
 
-| Helper              | Present when…                                             | Yields                                               |
-| ------------------- | --------------------------------------------------------- | ---------------------------------------------------- |
-| `GuardedData`       | the route has `canActivate`                               | `Signal<GuardData>`                                  |
-| `<Param>Params`     | per path param                                            | `Signal<string>` (e.g. `UserIdParams`)               |
-| `<Param>PathParams` | the route declares that path param with `pathParams(...)` | decoded path-param primitive (e.g. `PagePathParams`) |
-| `QueryParams`       | the route has `queryParams`                               | the query-params state                               |
-| `Data`              | the route has `data`                                      | `Signal<RouteData>`                                  |
+| Helper          | Present when…               | Yields                                 |
+| --------------- | --------------------------- | -------------------------------------- |
+| `GuardedData`   | the route has `canActivate` | `Signal<GuardData>`                    |
+| `<Param>Params` | per path param              | `Signal<string>` (e.g. `UserIdParams`) |
+| `Data`          | the route has `data`        | `Signal<RouteData>`                    |
+
+The route's `queryParams` and `pathParams` have no helper here: they are definitions you read
+directly (see [Query and path params](#route-params)).
 
 Names are **scoped to the single route**, so the collection prefix and route path are dropped:
 `GuardedData`, not `DemoQueryUserIdGuardedData`. The path-param name is kept to keep
@@ -108,12 +110,11 @@ multiple params distinct (`UserIdParams`, `TeamIdParams`, …).
 Each helper is a generator you consume with `yield*`, exactly like a service's `X()`:
 
 ```ts
-.withProviders(({ UserIdParams, PagePathParams, QueryParams }) => [
+.withProviders(({ UserIdParams, Data }) => [
   provideSomething(function* () {
     const userId = yield* UserIdParams();   // Signal<string>
-    const page = yield* PagePathParams();   // decoded page value + set/update
-    const qp = yield* QueryParams();        // query-params state
-    return { userId, page, qp };
+    const data = yield* Data();             // Signal<RouteData>
+    return { userId, data };
   }),
 ])
 ```
@@ -127,8 +128,158 @@ import { DemoUserIdParams } from './demo.routes';
 const userId = yield* DemoUserIdParams(); // Signal<string>
 ```
 
-Path parameters are exposed only through the service-shaped `DemoUserIdParams()` helper, so URL
+Raw path parameters are exposed only through the service-shaped `DemoUserIdParams()` helper, so URL
 parameters participate in Craft's normal yieldable DI graph.
+
+## Query and path params: read the definition {#route-params}
+
+`routeQueryParams(name, config)` is `queryParams` made for a route, and `pathParams(name)` is the
+primitive of one path segment. Each returns a **definition**. List it on the route that owns it
+(`queryParams: [definition]`, an array: a route may declare several sets of keys;
+`pathParams: { userId: definition }`), then read it where the page needs it with
+`yield* definition()`, importing it from its own file.
+
+```ts
+import {
+  CraftRouterOutlet,
+  craftComponent,
+  heading,
+  loadCraftComponent,
+} from '@craft-ts/component';
+import {
+  craftComputed,
+  craftRoute,
+  craftRoutes,
+  craftService,
+  pathParams,
+  provideCraftRouter,
+  routeQueryParams,
+  withProviders,
+  type CanRun,
+  type ValidateCascadeRoutesFile,
+} from '@craft-ts/core';
+
+const pageCodec = {
+  decode: (raw: string) => (/^[1-9]\d*$/.test(raw) ? Number(raw) : 1),
+  encode: (page: number) => String(page),
+};
+
+// The route owns these keys: `navigate({ to: 'contacts', queryParams: { page } })` is typed by them.
+export const contactsQueryParams = routeQueryParams('contacts', {
+  state: { page: { fallbackValue: 1, codec: pageCodec } },
+});
+export const userIdPathParam = pathParams('userId');
+
+// A service of the page reads what its route provides: no abstract service, no bridge.
+export const { Directory, provideDirectory } = craftService(
+  { name: 'Directory', providedIn: 'toProvide' },
+  function* () {
+    const address = yield* contactsQueryParams();
+    const userId = yield* userIdPathParam();
+    yield* craftComputed('title', function* () {
+      return `Page ${String(yield* address.page())} of ${yield* userId()}`;
+    });
+  },
+);
+
+export const { appRoutes } = craftRoutes('app', [
+  craftRoute('contacts/:userId', {
+    ...loadCraftComponent(async () =>
+      craftComponent('ContactsPage', () => heading(Directory.title)).pipe(
+        withProviders(() => [provideDirectory()]),
+      ),
+    ),
+    queryParams: [contactsQueryParams],
+    pathParams: { userId: userIdPathParam },
+  }),
+]);
+
+// A page reading a definition its route does not list is a compile error here.
+type _CheckApp = ValidateCascadeRoutesFile<
+  'CraftRouter' | 'CraftActivatedRoute',
+  never,
+  typeof appRoutes
+>;
+type _CanRunApp = CanRun<_CheckApp>;
+```
+
+- **The route creates the state for its own URL** and provides it to the page it renders. There is
+  no abstract service to declare and no `.withProviders(...)` bridge to copy.
+- **`RouteCheckedDI` and `ValidateCascadeRoutesFile` know it.** A page that reads a definition its
+  route does not list is refused: `The ContactsQueryParams service is not provided in path:
+"contacts/:userId"`. For a hand-written per-route proof, `RouteProvidedNamesOf<typeof route>`
+  is the union of the names a route provides.
+- **The keys type the navigation.** `navigate({ to: 'contacts', queryParams: { page } })` is checked
+  against the keys of every definition of the route. Two definitions of one route cannot own the
+  same key: the compile error names the key and both definitions.
+- **A route's keys never replace the other keys of the URL**: `queryParamsHandling: ''` is refused
+  on a `routeQueryParams`.
+- **The service names** are derived from the name: `routeQueryParams('contacts', …)` provides
+  `ContactsQueryParams`, `pathParams('userId')` provides `UserIdPathParams`.
+
+A `queryParams(...)` outside a route stays for a URL state that belongs to no route;
+`craft-ts/no-query-params-outside-route` asks to declare it on its route.
+
+## Decode a path parameter with a codec {#path-param-codec}
+
+`pathParams('userId')` reads the segment as a `string`. Give it a `codec` and the route
+decodes it before any page runs: `decode` returns the typed value, or a `craftException` for a
+segment that is not valid (a `decode` that throws becomes a `PathParamDecodeError`). The failure
+reaches the route's `handleExceptions`, so the answer to an invalid id is a redirect, and the page
+never casts anything. `redirectTo({ to })` does the same for a route your app registers, with `to`
+checked against it; the snippet uses `redirectUrl` so that it stands alone.
+
+```ts
+import {
+  craftException,
+  craftExceptionHandler,
+  craftRoute,
+  craftRoutes,
+  pathParams,
+  type AnyCraftException,
+} from '@craft-ts/core';
+
+const userIdPathParam = pathParams('userId', {
+  codec: {
+    decode: (raw: string): number | AnyCraftException => {
+      const id = Number(raw);
+      return Number.isSafeInteger(id) && id > 0
+        ? id
+        : craftException({ _tag: 'INVALID_USER_ID', scope: 'parse' }, { raw });
+    },
+    encode: (id: number) => String(id),
+  },
+});
+
+export const { usersRoutes } = craftRoutes('users', [
+  craftRoute('not-found', {
+    ...loadCraftComponent(async () =>
+      craftComponent('NotFound', () => heading('Not found')),
+    ),
+  }),
+  craftRoute(
+    'users/:userId',
+    {
+      ...loadCraftComponent(async () =>
+        craftComponent('UserPage', () => heading('User')),
+      ),
+      pathParams: { userId: userIdPathParam },
+    },
+    {
+      // `/users/abc` never renders the page: it is sent to the not-found page.
+      INVALID_USER_ID: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/not-found');
+      }),
+    },
+  ),
+]);
+```
+
+The service the route provides then yields a `number`, not a `string`: reading it needs no
+`Number(...)`, and `craft-ts/prefer-route-param-codec` reports one that is written anyway. A
+`fallbackValue` in the config keeps the page open with a default instead, and leaves the failure on
+`hasException()` / `exception()`. The longer reference, with a `set` method on the segment, is in
+[URL state](/guide/state/url-state).
 
 ## Pairing with an abstract service
 

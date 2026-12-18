@@ -19,20 +19,6 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [10. Test what you wrote](https://craft-ts.github.io/craft/learn/10-testing.md): Goal: test TaskList and the Tasks component without guessing what to mock — the dependency graph tells you.
 - [Where to go next](https://craft-ts.github.io/craft/learn/next.md): You have the whole mental model: declare with a name, yield what you do not own, derive the rest.
 
-## Learn with Effect
-
-- [Effect users: start here](https://craft-ts.github.io/craft/learn-effect/00-start-here.md): This page is for teams that already use Effect and are evaluating CraftTS for the frontend.
-- [Learn CraftTS with Effect](https://craft-ts.github.io/craft/learn-effect.md): Effect This is the guided path for teams that already use Effect and want CraftTS to own the UI, reactivity and application graph.
-- [1. Start with a Craft component](https://craft-ts.github.io/craft/learn-effect/01-first-component.md): Goal: render a reactive task list before introducing Effect.
-- [2. Derive UI state](https://craft-ts.github.io/craft/learn-effect/02-derive.md): Goal: calculate UI state from the source of truth, and understand the yield* rule that Craft and Effect share.
-- [3. Put the domain in Effect](https://craft-ts.github.io/craft/learn-effect/03-effect-domain.md): Goal: define typed business failures and services without making the Craft component know how they are provided.
-- [4. Load data with Effect](https://craft-ts.github.io/craft/learn-effect/04-load-data.md): Goal: expose an Effect<A, E, R> as a Craft query.
-- [5. Write data with Effect](https://craft-ts.github.io/craft/learn-effect/05-write-data.md): Goal: model writes and explicit processes as Effects while retaining Craft's mutation lifecycle.
-- [6. Provide Layers and route the app](https://craft-ts.github.io/craft/learn-effect/06-layers-routing.md): Goal: make Effect requirements explicit at the same scopes as your Craft injectors.
-- [7. Build forms and validate boundaries](https://craft-ts.github.io/craft/learn-effect/07-forms-validation.md): Goal: use Craft forms for interaction and Effect Schema for data that crosses a boundary.
-- [8. Test the graph](https://craft-ts.github.io/craft/learn-effect/08-testing.md): Goal: test Effect programs, their Layers and the Craft boundary without mocking the whole application.
-- [9. Call server functions — proof of concept](https://craft-ts.github.io/craft/learn-effect/09-server-functions.md): Not a final contract The server-function integration is currently a proof of concept.
-
 ## AI agents
 
 - [AI agents](https://craft-ts.github.io/craft/guide/ai.md): This section gathers everything that gives an AI agent access to CraftTS knowledge, application state, runtime behavior, or debugging context.
@@ -97,7 +83,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [Routing setup](https://craft-ts.github.io/craft/guide/routing/setup.md): Four steps turn route definitions into routes the compiler checks: a missing provider, a misspelled input or a route pointing at nothing becomes a build error instead of a blank screen.
 - [CLI automation](https://craft-ts.github.io/craft/guide/routing/automation.md): Writing a typed route by hand means the route, its lazy component loader and the DI check must agree.
 - [ESLint rules](https://craft-ts.github.io/craft/guide/routing/eslint-rules.md): The rule set is not decoration: several checks in this documentation only work because a rule generated or maintained the code they read.
-- [Route providers](https://craft-ts.github.io/craft/guide/routing/route-providers.md): A route can provide services built from its own URL — raw :userId path segments, decoded pathParams, its data, query params, or the value its guard resolved — with full type-safe dependency tracking.
+- [Route providers](https://craft-ts.github.io/craft/guide/routing/route-providers.md): A route can provide services built from its own URL — raw :userId path segments, its data, or the value its guard resolved — and, read straight from the definitions it lists, its decoded pathParams…
 - [Route guards](https://craft-ts.github.io/craft/guide/routing/guards.md): A guard is a bare function* on canActivate / canMatch.
 - [Route exception handling](https://craft-ts.github.io/craft/guide/routing/exception-handling.md): When a guard, a matcher or a held query (holdUntil) raises a declared exception, this page is where you say what happens next: redirect, render a dedicated component, stay put, or carry on.
 - [Non-blocking navigation](https://craft-ts.github.io/craft/guide/routing/pending-ui.md): By default, a slow guard or a slow held query (holdUntil) can leave the current screen unchanged with no feedback.
@@ -127,8 +113,9 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [Fine-grained reactivity](https://craft-ts.github.io/craft/guide/components/fine-grained-reactivity.md): Craft templates are reactive at the binding level.
 - [Progressive rendering with scheduleFor](https://craft-ts.github.io/craft/guide/components/schedule-for.md): forNode renders synchronously by default.
 - [Directives and .pipe(...)](https://craft-ts.github.io/craft/guide/components/directives.md): A Craft directive declares transformations: it can change the service a component takes, and it can wrap the template the component returns — so behaviour and markup travel together, and compose.
-- [settledValue & pendingNode](https://craft-ts.github.io/craft/guide/components/pending-node.md): Reading an async value in a template without ever handling undefined — and being told at compile time when the loading state has nowhere to go.
-- [Accessibility](https://craft-ts.github.io/craft/guide/components/accessibility.md): Craft already enforces exhaustive exceptions, pendingNode, and reactive templates.
+- [settledValue & pendingNode](https://craft-ts.github.io/craft/guide/components/pending-node.md): Reading an async value in a template without ever handling undefined, and keeping the data out of the document while it loads.
+- [asyncStateNode](https://craft-ts.github.io/craft/guide/components/async-state-node.md): Answering the states of an async source — idle, loading, reloading, exception — once per component, wherever the indicator belongs, and being told at compile time when a state has nobody to answer it.
+- [Accessibility](https://craft-ts.github.io/craft/guide/components/accessibility.md): Craft already enforces exhaustive exceptions, asyncStateNode, and reactive templates.
 - [Customizing components and directives](https://craft-ts.github.io/craft/guide/components/customization.md): Craft splits customization into three layers, and which one you reach for depends on how far the change should travel: Layer Changes Root element The component's own root defaults A *.style.ts shee…
 - [Content projection](https://craft-ts.github.io/craft/guide/components/content-projection.md): Projection is a rendering context, not a category of component.
 - [Portals](https://craft-ts.github.io/craft/guide/components/portals.md): Use portalNode(target, children) for a menu, tooltip, dialog or toast that must escape its component's DOM ancestors.
@@ -192,7 +179,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [on$](https://craft-ts.github.io/craft/guide/reactivity/on.md): Binds a callback to a source$, with automatic cleanup.
 - [fromEventToSource$](https://craft-ts.github.io/craft/guide/reactivity/from-event-to-source.md): Turns a DOM event into a readonly source$, with automatic cleanup.
 - [sourceFromEvent](https://craft-ts.github.io/craft/guide/reactivity/source-from-event.md): Creates a source$ from DOM events or event emitters.
-- [afterRecomputation](https://craft-ts.github.io/craft/guide/reactivity/after-recomputation.md): Runs a callback after a recomputation has settled, rather than in the middle of one.
+- [Typed streams](https://craft-ts.github.io/craft/guide/reactivity/streams.md): @craft-ts/stream is a small, typed stream library built on the same ideas as the rest of craft-ts: every operator adds its dependencies and its exceptions to the type of the stream, so you can read…
 
 ## Internationalisation
 
@@ -200,7 +187,6 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [The catalogue](https://craft-ts.github.io/craft/guide/i18n/catalog.md): A catalogue is a plain nested object.
 - [Tokens](https://craft-ts.github.io/craft/guide/i18n/tokens.md): A token is the unit that makes a message parameter typed.
 - [The runtime](https://craft-ts.github.io/craft/guide/i18n/runtime.md): createI18nRuntime turns a set of locales into the object the application translates through.
-- [i18n with Effect](https://craft-ts.github.io/craft/guide/i18n/effect.md): @craft-ts/i18n-effect is an adapter, and only an adapter.
 
 ## Deployment (experimental)
 
@@ -213,12 +199,12 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 ## Going further
 
 - [SSR and hydration](https://craft-ts.github.io/craft/guide/advanced/ssr-hydration.md): Craft can render a complete application to deterministic HTML on the server, transfer its serializable state, and then attach the browser runtime to the existing DOM.
-- [Using Effect with CraftTS](https://craft-ts.github.io/craft/guide/advanced/effect.md): Effect belongs in CraftTS when the problem is a domain program: composing services, modelling typed failures, controlling resources, or running an operation that crosses an I/O boundary.
 - [Program operators](https://craft-ts.github.io/craft/guide/advanced/program-operators.md): .pipe(...) composes, recovers and retries a craftGen program with Effect-inspired operators — without leaving the generator model.
 - [Pattern matching](https://craft-ts.github.io/craft/guide/advanced/pattern-matching.md): craftMatch is type-safe pattern matching over a bare literal union (a string / number / enum union).
 - [Observability](https://craft-ts.github.io/craft/guide/advanced/observability.md): Because every dependency is resolved through one system, that system is also the place to cross-cut them all — logging, timing, correlation ids, snapshots — with no change to the business code.
 - [Browser DevTools](https://craft-ts.github.io/craft/guide/advanced/devtools-extension.md): A CraftTS panel in the browser's DevTools shows the services, components and primitives of the page you are looking at, with their current values, as they change.
 - [Temporal runtime](https://craft-ts.github.io/craft/guide/advanced/temporal-runtime.md): Craft treats time as a runtime capability rather than as a direct call to the browser or Node timer APIs.
+- [Dependency-injection diagnostics](https://craft-ts.github.io/craft/guide/diagnostics/dependency-injection.md): This page covers dependency-injection errors only: the four codes the Craft injector puts on the errors it throws.
 
 ## Reference
 
@@ -231,15 +217,12 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [Migrating an existing application](https://craft-ts.github.io/craft/resources/migration.md): Already using CraftTS 0.13?
 - [Migrating to _tag and providedIn](https://craft-ts.github.io/craft/guide/migration/wave-1-tag-and-provided-in.md): Two renames on the public API: // exceptions craftException({ code: 'UserNotFound' }, payload) craftException({ _tag: 'UserNotFound' }, payload) // after // services craftService({ name: 'UserApi',…
 - [Migrating insertions to yields](https://craft-ts.github.io/craft/guide/migration/insertions-yield.md): Insertions used to return an object, in several syntaxes: an arrow function returning an object literal, a generator returning one, or a craftPipe call.
-- [Effect compatibility and maturity](https://craft-ts.github.io/craft/resources/effect-compatibility.md): This page describes the current repository contract.
-- [Adopting CraftTS progressively](https://craft-ts.github.io/craft/resources/effect-adoption.md): You do not need to rewrite an Effect application before evaluating CraftTS.
 - [Benchmarks](https://craft-ts.github.io/craft/resources/benchmarks.md): How fast CraftTS mounts, updates and tears down a page, measured against SolidJS and plain DOM code, how the numbers were taken, and how to take them again.
 - [Press Kit](https://craft-ts.github.io/craft/resources/press-kit.md): Resources and information about @craft-ts/core for articles, presentations, and sharing.
 - [Backlog](https://craft-ts.github.io/craft/resources/backlog.md): [ ] For query/mutation/AsyncProcess insertions, expose a set and state similar to other primitive states that will simplify creating reusable insertions.
 
 ## Other
 
-- [Typed streams](https://craft-ts.github.io/craft/guide/reactivity/streams.md): @craft-ts/stream is a small, typed stream library built on the same ideas as the rest of craft-ts: every operator adds its dependencies and its exceptions to the type of the stream, so you can read…
 - [Fixed URL routing with hashes](https://craft-ts.github.io/craft/guide/routing/hash-location.md): Use withHashLocation() when a client application must stay at the same browser path and the static host only serves /: import { provideCraftRouter, withHashLocation } from '@craft-ts/core'; provide…
 - [Primitive method usage](https://craft-ts.github.io/craft/guide/testing/architecture/primitive-method-usage.md): assertPrimitiveMethodsUsedOnce requires every method exposed by a primitive insertion to have one source-level call site.
 - [Resource params should prefer URL-backed state](https://craft-ts.github.io/craft/guide/testing/architecture/resource-params-query-state.md): assertResourceParamsPreferQueryParams rejects query and asyncProcess params that depend on a local state.

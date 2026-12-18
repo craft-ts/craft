@@ -142,6 +142,61 @@ runs inside the host's craft context (a returned generator is driven), and a
 stream that ends with a defect or a typed exception is reported to the
 `CraftErrorHandler` — the same path a resource `method` stream uses.
 
+## Reactive values as streams
+
+A `state`, a `queryParams` or a resource reader (`status`, `isLoading`, `value`)
+holds a value. To react when it changes, turn it into a stream and give it to
+`on$`: the listener is released with its host, so there is nothing to close.
+
+| Function            | Emits                                              | Reach for it when…                            |
+| ------------------- | -------------------------------------------------- | --------------------------------------------- |
+| `toChanges(reader)` | each change, **not** the value held when it starts | "the value became X" is the event             |
+| `toStream(reader)`  | the value held when it starts, then each change    | the value it opens with counts as one of them |
+
+```ts
+import { craftMethod, craftService, on$, state } from '@craft-ts/core';
+import { toChanges, toStream } from '@craft-ts/stream';
+
+const { Counter } = craftService(
+  { name: 'Counter', providedIn: 'global' },
+  function* () {
+    const count = yield* state('count', 0, function* ({ update }) {
+      yield* craftMethod('increment', () => update((n) => n + 1));
+    });
+
+    // Starts at 0: the 0 `count` holds when the listener starts is not an event.
+    yield* state('changes', 0, function* ({ update }) {
+      yield* on$(toChanges(count), () => update((n) => n + 1));
+    });
+
+    // Starts at 1: `toStream` also delivers the value `count` holds now.
+    yield* state('seen', 0, function* ({ update }) {
+      yield* on$(toStream(count), () => update((n) => n + 1));
+    });
+  },
+);
+```
+
+Both streams are **cold**: each subscription starts its own watch and sees the
+value as it is at that moment. A write of the value the reader already holds,
+and several writes in one batch, emit once at most: a batch that ends where it
+began emits nothing.
+
+A resource's `value` empties when a new run starts, so `toChanges(process.value)`
+also emits that `undefined`. To react to "the run ended", read `status` and keep
+the resolution:
+
+```typescript
+yield* on$(
+  toChanges(delayedReset.status).pipe(filter((status) => status === 'resolved')),
+  () => set(0),
+);
+```
+
+A mutation's or a process's `method` takes a stream too:
+`method: toStream(searchInput.currentTerm)` runs the process with the term the
+page opens with, where `toChanges` would wait for the first edit.
+
 ## Operators
 
 Operators go in `.pipe(...)`, up to **14** per call (nest `.pipe(...).pipe(...)`
@@ -585,28 +640,6 @@ suspend cannot be consumed in place by a synchronous host.
 `timestamp()` reads the runtime's civil time and `timeInterval()` its monotonic time, so both are
 deterministic under the virtual clock.
 
-### Effect's clock
-
-Effect has its own `Clock`: an `Effect.sleep`, a `Schedule` or a `Stream.schedule` inside an Effect
-program keeps real time unless told otherwise, and would need real waiting (or Effect's
-`TestClock`) in a test. `@craft-ts/stream-effect` provides a Layer that points it at the temporal
-runtime:
-
-```ts
-import { provideLayer } from '@craft-ts/effect';
-import { craftTemporalClock } from '@craft-ts/stream-effect';
-
-provideLayer(craftTemporalClock());
-```
-
-It is opt-in, so apply it where Effect time and craft time should be the same time (an app, or a
-route). `Effect.sleep` then runs as a cancellable task on the runtime — interrupting the fiber
-cancels it — and a `VirtualCraftTemporalRuntime` drives it. Effect resumes its fibers on its own
-scheduler, so a test lets a few macrotasks pass after each `advanceBy`.
-
-`fromEffectSchedule` does not need the Layer: it only asks a `Schedule` for its next delay and
-waits on the temporal runtime itself.
-
 ## Interop with RxJS
 
 `Subscribable` is structural: an RxJS `Observable` is assignable to it, so
@@ -619,32 +652,6 @@ const observable$ = new Observable((subscriber) =>
   exposed.subscribe(subscriber),
 );
 ```
-
-## Effect interop
-
-`@craft-ts/stream-effect` adapts between a craft stream and Effect's `Stream`, `Queue`,
-`PubSub`, `SubscriptionRef` and `Schedule`. It is a separate package, so using
-`@craft-ts/effect` never forces `@craft-ts/stream` on you.
-
-```typescript
-import { fromStream, toStream } from '@craft-ts/stream-effect';
-
-const prices$ = fromStream(priceStream); // Stream -> CraftStream
-const effectStream = toStream(prices$); // CraftStream -> Stream
-```
-
-- A typed Effect failure becomes a craft **exception** tagged with the error's `_tag`
-  (so `catchTag` works on it); a defect (`die`) stays a defect; an interruption is neither.
-- `fromStream` resolves the Effect injector level (`provideLayer`) **at subscription**,
-  flattens chunks, and interrupts the fiber when unsubscribed or when the owner is
-  destroyed. A stream with requirements the type cannot see provided does not compile.
-- `toStream` has a **bounded** buffer (64, sliding by default): a craft stream pushes and
-  cannot be told to wait, so back-pressure is lost at this boundary by nature.
-- `fromQueue`, `fromPubSub` and `fromSubscriptionRef` read Effect's primitives. There is
-  deliberately no automatic two-way bridge between a subject and a queue: it would echo.
-- `toEffectSchedule(craftSchedule)` and `fromEffectSchedule(effectSchedule)` convert
-  schedules; the latter only accepts **pure** ones (it steps them synchronously) and
-  raises `CraftScheduleNotPure` otherwise.
 
 ## Migrating from RxJS
 

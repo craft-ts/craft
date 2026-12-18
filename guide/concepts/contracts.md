@@ -11,7 +11,7 @@ component, a route — answers the same four questions to whoever uses it:
 | What does it give?      | **success**         | nobody: it is what you get                                   |
 | How can it fail?        | **exceptions**      | `catchTag`, `catchNode`, a route's `handleExceptions`        |
 | What does it need?      | **requirements**    | `withProviders`, a route's providers, the application config |
-| What is it waiting for? | **pending sources** | `pendingNode`                                                |
+| What is it waiting for? | **pending sources** | `asyncStateNode`                                             |
 
 The first is a value. The other three are **obligations**: each one travels up,
 from what you wrote to whatever uses it, until a **boundary** takes it. An
@@ -97,7 +97,7 @@ each boundary takes.
 | -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | exception      | returning a `craftException`, delegating to a program that can fail   | `catchTag` on a program or a stream; `catchNode` in a template; `handleExceptions` on a route                 | by `craftComponent` for a template; by `craftRoute` and `assertExhaustiveRouteExceptions` for a route |
 | requirement    | yielding a service declared `providedIn: 'toProvide'` or `'abstract'` | `.pipe(withProviders(...))` on a component, a primitive or `craftAppConfig`; `.withProviders(...)` on a route | where you ask: `RouteCheckedDI` with `CanRun`, next to the route                                      |
-| pending source | reading `settledValue`, or `settled(resource)` in a `craftComputed`   | `pendingNode` around the template that renders it                                                             | by `craftComponent`                                                                                   |
+| pending source | reading `settledValue`, or `settled(resource)` in a `craftComputed`   | `asyncStateNode` in the template that renders it                                                              | by `craftComponent`                                                                                   |
 
 A service that is `providedIn: 'global'` is nobody's to provide: yielding it
 adds a dependency, not a requirement.
@@ -165,29 +165,34 @@ A resource also has requirements: the services its `params`, `method` and
 ## A component is where obligations are met
 
 A template that renders `Profile.welcome` inherits its two obligations, and
-`craftComponent` refuses it until a `pendingNode` covers the source and a
+`craftComponent` refuses it until an `asyncStateNode` answers the source and a
 `catchNode` covers the codes. What is left on the component is what only
 something above it can answer — its requirements:
 
 ```ts
 import {
+  asyncStateNode,
   catchNode,
   craftComponent,
   p,
   pendingNode,
+  div,
   span,
 } from '@craft-ts/component';
 import type { ExceptionCodesOf, RequirementsOf } from '@craft-ts/core';
 
 const ProfileCard = craftComponent('ProfileCard', function* () {
-  return span(Profile.welcome)
-    .pipe(pendingNode({ fallback: () => p('Loading…') })) // covers 'user'
-    .pipe(
-      catchNode.exhaustive({
-        NOT_AUTHENTICATED: () => p('Sign in first'),
-        NOT_FOUND: () => p('Nobody here'),
-      }),
-    );
+  return div([
+    asyncStateNode(Profile.user, { loading: () => p('Loading…') }), // answers 'user'
+    span(Profile.welcome)
+      .pipe(pendingNode())
+      .pipe(
+        catchNode.exhaustive({
+          NOT_AUTHENTICATED: () => p('Sign in first'),
+          NOT_FOUND: () => p('Nobody here'),
+        }),
+      ),
+  ]);
 });
 
 type Bare = RequirementsOf<typeof ProfileCard>;
@@ -297,9 +302,7 @@ The same words are used across the documentation and the error messages.
 ## Coming from Effect
 
 `ContractOf` reads like `Effect<A, E, R>`: success is `A`, exceptions are `E`,
-requirements are `R`. `AsEffect`, from `@craft-ts/effect`, projects a program
-onto `Effect<A, E>` when you want that exact notation — see
-[Effect](/guide/advanced/effect) for the integration. Four things differ:
+requirements are `R`. Four things differ:
 
 - **There is no wrapper type.** You write a plain `function*`; the contract is
   read off its type instead of being the type you write.

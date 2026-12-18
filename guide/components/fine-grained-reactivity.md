@@ -241,7 +241,7 @@ the DOM they served.
 1. Move comparisons, formatting, and display decisions into named derived
    primitive values such as `items.isEmpty`.
 2. Pass yieldable readers to text bindings (`p(counter)`), or use a generator
-   when the binding must format: `p(function* () { return \`Count: ${yield* counter()}\`; })`.
+   when the binding must format: `p(function* () { return \`Count: ${yield\* counter()}\`; })`.
 3. Pass yieldable readers to DOM properties such as `value`, `disabled`, and
    `title`.
 4. Return complete reactive class and style readers from the primitive.
@@ -253,7 +253,6 @@ the DOM they served.
 Continue with [Components](/guide/components/) for the complete
 `craftComponent` model or [Observability](/guide/advanced/observability) to
 inspect rendering and correlated interactions.
-
 
 ### List index dependencies
 

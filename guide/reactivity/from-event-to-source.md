@@ -443,7 +443,7 @@ export const SubmitDemo = craftComponent('SubmitDemo', () =>
 | Modification  | Read-only, no `emit` method                                 | Writable via `set` method                        |
 | Use case      | Event observation and subscription                          | Event-driven source with manual control          |
 | Signal access | ✅ via `value` property                                     | ✅ as direct signal                              |
-| Subscription  | ✅ via `subscribe` method                                   | ❌ (uses `afterRecomputation()`)                 |
+| Subscription  | ✅ via `subscribe` method                                   | ❌ (uses `computedSource()`)                     |
 
 ## Best Practices
 

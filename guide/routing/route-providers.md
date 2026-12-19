@@ -133,11 +133,9 @@ parameters participate in Craft's normal yieldable DI graph.
 
 ## Query and path params: read the definition {#route-params}
 
-`routeQueryParams(name, config)` is `queryParams` made for a route, and `pathParams(name)` is the
-primitive of one path segment. Each returns a **definition**. List it on the route that owns it
-(`queryParams: [definition]`, an array: a route may declare several sets of keys;
-`pathParams: { userId: definition }`), then read it where the page needs it with
-`yield* definition()`, importing it from its own file.
+`queryParams(name, config)` can be yielded directly for local URL state or listed inline in a route's `queryParams` array. A listed definition is created lazily by the route and read with the typed
+helper returned by `craftRoutes`, such as `ContactsQueryParams()`. `pathParams(name)` remains a
+definition in `pathParams: { userId: definition }`, read with `yield* definition()`.
 
 ```ts
 import {
@@ -153,7 +151,7 @@ import {
   craftService,
   pathParams,
   provideCraftRouter,
-  routeQueryParams,
+  queryParams,
   withProviders,
   type CanRun,
   type ValidateCascadeRoutesFile,
@@ -164,35 +162,49 @@ const pageCodec = {
   encode: (page: number) => String(page),
 };
 
+function _contactsQueryParamsDefinitionType() {
+  return queryParams('contacts', {
+    state: { page: { fallbackValue: 1, codec: pageCodec } },
+  });
+}
+type ContactsQueryParamsDefinition = ReturnType<
+  typeof _contactsQueryParamsDefinitionType
+>;
+
 // The route owns these keys: `navigate({ to: 'contacts', queryParams: { page } })` is typed by them.
-export const contactsQueryParams = routeQueryParams('contacts', {
-  state: { page: { fallbackValue: 1, codec: pageCodec } },
-});
 export const userIdPathParam = pathParams('userId');
-
-// A service of the page reads what its route provides: no abstract service, no bridge.
-export const { Directory, provideDirectory } = craftService(
-  { name: 'Directory', providedIn: 'toProvide' },
-  function* () {
-    const address = yield* contactsQueryParams();
-    const userId = yield* userIdPathParam();
-    yield* craftComputed('title', function* () {
-      return `Page ${String(yield* address.page())} of ${yield* userId()}`;
-    });
-  },
-);
-
-export const { appRoutes } = craftRoutes('app', [
+const appRouteResult = craftRoutes('app', [
   craftRoute('contacts/:userId', {
     ...loadCraftComponent(async () =>
       craftComponent('ContactsPage', () => heading(Directory.title)).pipe(
         withProviders(() => [provideDirectory()]),
       ),
     ),
-    queryParams: [contactsQueryParams],
+    queryParams: [
+      queryParams('contacts', {
+        state: { page: { fallbackValue: 1, codec: pageCodec } },
+      }),
+    ],
     pathParams: { userId: userIdPathParam },
   }),
 ]);
+export const appRoutes = appRouteResult.appRoutes;
+export const ContactsQueryParams: ContactsQueryParamsDefinition =
+  appRouteResult.ContactsQueryParams;
+
+// A service of the page reads what its route provides: no abstract service, no bridge.
+export const { Directory, provideDirectory } = craftService(
+  { name: 'Directory', providedIn: 'toProvide' },
+  function* () {
+    // Resolving route providers can instantiate their declared state, so keep
+    // this outside craftComputed even though its reader is only used there.
+    const address = yield* ContactsQueryParams();
+    const userId = yield* userIdPathParam();
+    yield* craftComputed('title', function* () {
+      return `Page ${String(yield* address.page())} of ${yield* userId()}`;
+    });
+  },
+);
 
 // A page reading a definition its route does not list is a compile error here.
 type _CheckApp = ValidateCascadeRoutesFile<
@@ -212,13 +224,12 @@ type _CanRunApp = CanRun<_CheckApp>;
 - **The keys type the navigation.** `navigate({ to: 'contacts', queryParams: { page } })` is checked
   against the keys of every definition of the route. Two definitions of one route cannot own the
   same key: the compile error names the key and both definitions.
-- **A route's keys never replace the other keys of the URL**: `queryParamsHandling: ''` is refused
-  on a `routeQueryParams`.
-- **The service names** are derived from the name: `routeQueryParams('contacts', …)` provides
+- **A route's keys never replace the other keys of the URL**: `queryParamsHandling: ''` is refused when a definition is listed on a route.
+- **The service names** are derived from the name: `queryParams('contacts', …)` provides
   `ContactsQueryParams`, `pathParams('userId')` provides `UserIdPathParams`.
 
-A `queryParams(...)` outside a route stays for a URL state that belongs to no route;
-`craft-ts/no-query-params-outside-route` asks to declare it on its route.
+Use direct `yield* queryParams(...)` for state owned by a service. List route-owned URL keys in the
+route and read them through the generated helper.
 
 ## Decode a path parameter with a codec {#path-param-codec}
 

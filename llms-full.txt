@@ -14,24 +14,24 @@ If you are looking for a specific answer instead, go to the
 A task list. It starts as three lines in a component and ends up with server
 data, optimistic updates, URL state, a validated form, a typed route and tests.
 
-| Step                                                    | What you add                                |
-| ------------------------------------------------------- | ------------------------------------------- |
-| [1. Your first state](/learn/01-first-state)            | `craftComponent`, `state`                   |
-| [2. Derive instead of duplicate](/learn/02-derive)      | computed + methods                          |
-| [3. Move logic out of the component](/learn/03-service) | `craftService`                              |
-| [4. Compose services](/learn/04-compose)                | generators, `yield*`                        |
-| [5. Load server data](/learn/05-load-data)              | `query`                                     |
-| [6. Write server data](/learn/06-mutate-data)           | `mutation`, optimistic updates              |
-| [7. Put state in the URL](/learn/07-url-state)          | `queryParams`                               |
-| [8. Build a form](/learn/08-forms)                      | `insertForm`, validators                    |
-| [9. Wire up routing](/learn/09-routing)                 | `craftRoute`, compile-time DI check         |
-| [10. Test what you wrote](/learn/10-testing)            | testing by register, architecture rules     |
+| Step                                                    | What you add                            |
+| ------------------------------------------------------- | --------------------------------------- |
+| [1. Your first state](/learn/01-first-state)            | `craftComponent`, `state`               |
+| [2. Derive instead of duplicate](/learn/02-derive)      | computed + methods                      |
+| [3. Move logic out of the component](/learn/03-service) | `craftService`                          |
+| [4. Compose services](/learn/04-compose)                | generators, `yield*`                    |
+| [5. Load server data](/learn/05-load-data)              | `query`                                 |
+| [6. Write server data](/learn/06-mutate-data)           | `mutation`, optimistic updates          |
+| [7. Put state in the URL](/learn/07-url-state)          | `queryParams`                           |
+| [8. Build a form](/learn/08-forms)                      | `insertForm`, validators                |
+| [9. Wire up routing](/learn/09-routing)                 | `craftRoute`, compile-time DI check     |
+| [10. Test what you wrote](/learn/10-testing)            | testing by register, architecture rules |
 
 Then: [Where to go next](/learn/next).
 
 ## Before you start
 
-You need a TypeScript application and Node.js 20.19+ (or 22.12+). No prior
+You need a TypeScript application and Node.js 24.11+ (current LTS). No prior
 knowledge of generators, RxJS or signals internals is required — each is
 introduced when it first earns its place.
 
@@ -1011,7 +1011,7 @@ is nothing to yield.
 ```typescript
 tasksQuery.value(); // Task[] | undefined — never throws
 tasksQuery.isLoading(); // boolean
-tasksQuery.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
+tasksQuery.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
 tasksQuery.exception(); // craftException | undefined
 ```
 
@@ -3895,7 +3895,7 @@ contract already wired up.
 
 ## Prerequisites
 
-The beta toolchain requires Node.js 20.19 or newer. The `craft` executable is
+The beta toolchain requires Node.js 24.11 (current LTS) or newer. The `craft` executable is
 published by `@craft-ts/dev-tools`; it is not provided by the unrelated npm
 package named `craft`.
 
@@ -6047,10 +6047,13 @@ import {
   span,
 } from '@craft-ts/component';
 import type { ExceptionCodesOf, RequirementsOf } from '@craft-ts/core';
+import { ui } from './contract.style';
 
 const ProfileCard = craftComponent('ProfileCard', function* () {
   return div([
-    asyncStateNode(Profile.user, { loading: () => p('Loading…') }), // answers 'user'
+    div({ class: ui.status }, [
+      asyncStateNode(Profile.user, { loading: () => p('Loading…') }), // answers 'user'
+    ]),
     span(Profile.welcome)
       .pipe(pendingNode())
       .pipe(
@@ -6987,9 +6990,14 @@ result carries the full async state:
 ```typescript
 userQuery.value(); // User | undefined — never throws
 userQuery.isLoading(); // boolean
-userQuery.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
+userQuery.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
 userQuery.exception(); // craftException | undefined
 ```
+
+`status()` is `'loading'` while a run starts with no value to show (first load,
+or `preservePreviousValue: () => false`) and `'reloading'` when a new run
+(`params` changed, `method` called again, or `reload()`) starts while the
+previous value stays on screen. `isLoading()` is `true` in both cases.
 
 ::: tip
 `value()` is safe to read in templates and computed signals: it returns
@@ -8447,7 +8455,7 @@ const { delay } =
 // In a tracked generator, consume the trigger with yield*.
 yield* delay.method('success');
 
-delay.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
+delay.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
 delay.isLoading();
 delay.hasValue();
 delay.value(); // never throws
@@ -10472,7 +10480,7 @@ const { userQuery } = query(
 
 // On page load:
 // - If cache is < 1 min old  → status: 'local', no reload
-// - If cache is 1–10 min old → status: 'loading', value still visible (SWR)
+// - If cache is 1–10 min old → status: 'reloading', value still visible (SWR)
 // - If cache is > 10 min old → entry deleted, loads fresh
 ```
 
@@ -10760,12 +10768,12 @@ const identifier = userQuery.currentIdentifier();
 
 ## Returned Properties
 
-| Property            | Type                     | Description                                                                                                                                 |
-| ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `currentPageData`   | `Signal<T>`              | The data for the current page, or placeholder data from the previous page during loading. Falls back to `initialValue` (never `undefined`). |
-| `currentPageStatus` | `Signal<ResourceStatus>` | The loading status of the current page (`'idle'`, `'loading'`, `'resolved'`, `'error'`)                                                     |
-| `isPlaceHolderData` | `Signal<boolean>`        | `true` when showing previous page data as a placeholder                                                                                     |
-| `currentIdentifier` | `Signal<string>`         | The identifier of the current page                                                                                                          |
+| Property            | Type                          | Description                                                                                                                                 |
+| ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `currentPageData`   | `Signal<T>`                   | The data for the current page, or placeholder data from the previous page during loading. Falls back to `initialValue` (never `undefined`). |
+| `currentPageStatus` | `Signal<CraftResourceStatus>` | The status of the current page (`'idle'`, `'loading'`, `'reloading'`, `'resolved'`, `'local'`, `'exception'`). Never suspends               |
+| `isPlaceHolderData` | `Signal<boolean>`             | `true` when showing previous page data as a placeholder                                                                                     |
+| `currentIdentifier` | `Signal<string>`              | The identifier of the current page                                                                                                          |
 
 ## Prefetch the next page without selecting it
 
@@ -15434,6 +15442,7 @@ checks exported arrow functions.
   ```ts
   const pendingStatusMessage = (message: string) => p(message);
 
+  // Fragments omit the `asyncSlot` ancestor that `asyncStateNode` requires.
   // ❌ The annotation erases the concrete node/dependency information.
   asyncStateNode(users, {
     loading: (): CraftNodeChildren => pendingStatusMessage('Loading…'),
@@ -16861,6 +16870,7 @@ return forNode(users.settledValue, { track: (user) => user.id }, renderRow);
 
 // Correct: both a pending request and a successful empty list are covered.
 return div([
+  // (inside an element whose class carries an `asyncSlot`)
   asyncStateNode(users, { loading: () => UsersSkeleton() }),
   forNode(users.settledValue, { track: (user) => user.id, empty: () => p('No users') }, renderRow)
     .pipe(pendingNode())
@@ -20518,6 +20528,18 @@ disagree:
 Set the attribute for accessibility; the sheet follows it. A second `data-*`
 attribute for the same state would be one more thing to keep in sync.
 
+`asyncPhase` (`idle`, `loading`, `reloading`, `resolved`, `local`, `exception`,
+and the `slow` tier) follows the state of a query, a mutation or an
+asyncProcess bound to the element (`div({ class, asyncPhase: quote })`). It is a
+**paint-only** axis: it accepts opacity, colour, background, transform, filter,
+outline, shadow, cursor and visibility, and refuses anything that moves the
+layout (`ERROR_this_state_must_not_move_the_layout_but_it_sets_<property>`;
+`shiftsLayout(reason, …)` is the way out). Room for a feedback is reserved by an
+`asyncSlot` (`overlay`, `stack`, `reserved({ block })`, `shift(reason)`), a
+[context obligation](./obligations.md#an-obligation-that-crosses-to-the-component-asyncslot)
+that an `asyncStateNode` demands from its ancestors. See
+[asyncPhase](../components/async-state-node.md#asyncphase-animate-an-existing-element-in-css).
+
 ### `axisPoint` — the escape hatch
 
 `axisPoint(axis, point, open, driver, extra)` builds a point by hand, for a
@@ -21411,6 +21433,17 @@ import { extractionGaps, undischargedObligations } from '@craft-ts/dev-tools';
 extractionGaps(graph); // components no sheet is known to style
 undischargedObligations(graph); // required somewhere, discharged nowhere
 ```
+
+## An obligation that crosses to the component: `asyncSlot`
+
+`asyncSlot.overlay`, `stack`, `reserved({ block })` and `shift(reason)` use this
+channel: the strategy lays the CSS and discharges the obligation in one
+declaration, so they cannot be separated. `asyncStateNode` demands one from its
+parent; `craftComponent` checks the demand (`ComponentSlotErrors`), because
+context obligations are not verified by default. The strategy also says how the
+feedback sits (`overlay` lies over the data, the others replace it): the
+renderer reads it from the class, so `asyncStateNode` has no option for it. See
+[asyncStateNode](../components/async-state-node.md).
 
 ## The marked way out
 
@@ -23737,11 +23770,22 @@ Piped onto a node, `pendingNode()` detaches the subtree from the document while
 a source read below it is loading, and puts it back when the data arrives:
 
 ```typescript
+// `page.status` is an `asyncSlot.reserved({ block: unit.rem(1.5) })`.
 div([
-  asyncStateNode(users, { loading: () => p('Chargement…') }),
+  div({ class: page.status }, [
+    asyncStateNode(users, { loading: () => p('Chargement…') }),
+  ]),
   div([span(teams), span(total)]).pipe(pendingNode()),
 ]);
 ```
+
+A `loading`, `reloading` or `busy` feedback appears and disappears, so it must
+sit under an ancestor that declares what it takes from the layout
+(`asyncSlot.*`); without one `craftComponent` reports
+`ERROR_async_feedback_without_a_slot`. The other fragments of this page leave the
+slot out to stay short: see [A feedback needs a slot](./async-state-node.md#a-feedback-needs-a-slot-asyncslot).
+Whether that indicator replaces the data (held back for its minimum time) or
+lies over it is read from the slot: `overlay` lies over, the others replace.
 
 The subtree stays **mounted** (its nodes live in a DocumentFragment, not
 hidden by CSS), so its state survives the wait. The indicator is the
@@ -23862,7 +23906,9 @@ asyncStateNode(users, {
 ::: warning Do not silence the check with an empty handler
 `reloading: () => []` compiles, because the compiler checks that a handler
 exists, not what it displays. The user then gets no feedback while stale data is
-shown. If the refresh really needs no indicator, remove the reload trigger.
+shown. If the refresh really needs no indicator, say so with
+`reloading: noFeedback('Why the previous value stays valid.')` (see
+[asyncStateNode](./async-state-node.md)) — or remove the reload trigger.
 :::
 
 A source needs a `reloading` handler when its insertions declare a trigger
@@ -23915,12 +23961,16 @@ snapshot.
 
 ## Current limits
 
-- A parameter change or arbitrary side effect can trigger another load without
-  a declared reload marker. Its indicator works at runtime but is not required
+- A side effect that is not a reactive `params` read (a `method` called again,
+  or a `params` that is a plain function) can trigger another load without a
+  declared reload marker. Its indicator works at runtime but is not required
   statically. Keep literal source names: widened `string` cannot identify a
   particular source.
 - The compiler checks that a handler exists, not that it returns visible
-  content. Raw `value` reads do not participate. The [ESLint rule](../routing/eslint-rules.md#keep-async-results-visible-to-the-template-checker)
+  content. Raw `value`, `status` and `isLoading` reads do participate (see
+  [Raw reads carry the same obligations](./async-state-node.md#raw-reads-carry-the-same-obligations)),
+  but `hasValue()` and a function-form `craftComputed` (which cannot read a
+  yieldable ref) do not. The [ESLint rule](../routing/eslint-rules.md#keep-async-results-visible-to-the-template-checker)
   catches common unguarded bindings, not arbitrary data flow.
 - A component cannot yet delegate its answers to its caller: the checks are
   enforced on each `craftComponent` template. Delegation to the caller is
@@ -23958,6 +24008,17 @@ import { asyncStateNode } from '@craft-ts/component';
 
 ## A state, a handler
 
+The container pays for the room the feedback takes, with a sheet from a `*.style` module:
+
+```ts
+import { asyncSlot, craftStyles, unit } from '@craft-ts/style';
+
+export const ui = craftStyles('users', {
+  // The room the feedback takes, paid by the container.
+  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
+});
+```
+
 ```ts
 const Users = craftComponent('users', function* () {
   const users = yield* query('users', {
@@ -23966,7 +24027,7 @@ const Users = craftComponent('users', function* () {
   });
 
   return div([
-    header([
+    header({ class: ui.status }, [
       asyncStateNode(users, {
         loading: () => p('Loading…'),
         reloading: () => p('Refreshing…'),
@@ -24008,6 +24069,41 @@ A group shares one activity indicator (`loading` before `reloading`, then `idle`
 Each failed source still gets its own alert. Even an intentionally silent idle
 handler cannot hide a sibling's failure.
 
+## `busy`: one indicator for both
+
+When `loading` and `reloading` show the same thing, `busy` answers both:
+
+```ts
+asyncStateNode(users, { busy: () => Spinner() });
+asyncStateNode([users, teams], { busy: () => Spinner() }); // shared by the group
+```
+
+An explicit `loading` or `reloading` wins over `busy` for its own phase:
+`{ busy: () => Spinner(), loading: () => Skeleton() }` shows the skeleton on the
+first load and the spinner on every reload. `busy` does not answer `idle` or
+exceptions.
+
+## `noFeedback(reason)`: no feedback, on purpose
+
+Silence is a UX decision too. `noFeedback` assumes it explicitly, with the
+reason, and lifts the obligation exactly like a handler:
+
+```ts
+import { noFeedback } from '@craft-ts/component';
+
+asyncStateNode(price, {
+  loading: () => Skeleton(),
+  reloading: noFeedback('Le prix précédent reste valable pendant le recalcul.'),
+});
+```
+
+It works wherever a handler is accepted (`loading`, `reloading`, `idle`,
+`busy`). The `reason` must be a non-empty string literal — `noFeedback('')` does
+not compile — and it stays readable on the handler (`handler.reason`) and in its
+type. At runtime nothing is rendered for the phase, as with `() => []`; a mutation
+without `reloading` still reuses `loading` for a new attempt, but an explicit
+`reloading: noFeedback(...)` keeps that retry silent.
+
 ## Forms
 
 ```typescript
@@ -24030,6 +24126,10 @@ header([
 // Shows a state without answering anything
 asyncStateNode.observe(save, { loading: () => p('Saving…') });
 ```
+
+The fragments of this page leave out the `asyncSlot` of the container to stay
+short; any of them that answers `loading`, `reloading` or `busy` needs one on an
+ancestor, see [below](#a-feedback-needs-a-slot-asyncslot).
 
 `asyncStateNode.observe` raises and lifts **no** obligation, and the source need
 not be rendered in the component: it is purely informative. Any subset of
@@ -24074,7 +24174,7 @@ div([
 
 `idle: () => []` is legitimate: it says « nothing to show until the user acts »
 and is **not** the same as `reloading: () => []`, which hides a refresh while
-the old value stays on screen.
+the old value stays on screen. Prefer `noFeedback(reason)` for that silence.
 
 Idle is distinct from loading at runtime: `CraftNotSettled` carries
 `reason: 'idle' | 'loading'`. A `pendingNode` holds nothing back for an idle
@@ -24124,6 +24224,51 @@ asyncStateNode.observe(save, { loading: () => p('Saving…') }),
 A component that does render `save.settledValue` answers `idle` (never
 triggered), `loading` and its exceptions with `asyncStateNode(save, …)`.
 
+## A feedback needs a slot: `asyncSlot`
+
+A loading feedback that arrives without room pushes the page. The compiler now
+asks the container to say what the feedback takes from the layout. An
+`asyncStateNode` with a `loading`, `reloading`, `busy` or `observe` handler
+(not `noFeedback`) must sit under an ancestor, in the same template, that
+declares a slot. Without one, `craftComponent` reports
+`ERROR_async_feedback_without_a_slot`.
+
+```ts
+import { asyncSlot, craftStyles, unit } from '@craft-ts/style';
+
+const ui = craftStyles('orders', {
+  // Before: minBlockSize(unit.rem(1.5)), a number copied from the content.
+  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
+  // The skeleton and the list share one cell.
+  body: [asyncSlot.stack],
+  cell: [asyncSlot.cell],
+});
+
+div({ class: ui.status }, [
+  asyncStateNode(orders, { loading: () => span('Chargement…') }),
+]);
+```
+
+| Slot                                    | What the feedback takes from the layout                                            |
+| --------------------------------------- | ---------------------------------------------------------------------------------- |
+| `asyncSlot.overlay`                     | nothing: it lies over the container (`position: relative` + inset 0)               |
+| `asyncSlot.reserved({ block, inline })` | a fixed room, paid by the container; the feedback is clamped to it                 |
+| `asyncSlot.stack`                       | the cell of a grid it shares with the content (the content takes `asyncSlot.cell`) |
+| `asyncSlot.shift('reason')`             | something, on purpose: the reason is mandatory and counted as debt                 |
+
+The slot also tells the renderer how the feedback sits, so a site declares
+nothing about it: under `overlay` the feedback lies **over** the data, which
+shows at once; under `stack`, `reserved` and `shift` it **replaces** the data
+for its minimum time (see [smart loading](#smart-loading-when-the-indicator-shows)).
+The nearest slot above wins.
+
+The renderer marks the element that holds a feedback in flight with
+`data-craft-async-slot`, and only then; the CSS of the slot reads it. The mark
+disappears once the source has settled.
+
+`shift` is named after the container, not `layoutShift`, because the
+obligation lives in the style channel of the container that answers it.
+
 ## What the compiler enforces
 
 Each message is an `ERROR_…` key on the template argument of `craftComponent`:
@@ -24142,6 +24287,7 @@ Each message is an `ERROR_…` key on the template argument of `craftComponent`:
 | `ERROR_async_state_handles_exceptions_not_raised_here`           | an exception handler for a code the sources never raise                   |
 | `ERROR_async_state_exception_handled_twice`                      | an exception code answered by a node **and** a `catchNode`                |
 | `ERROR_async_state_answered_inside_a_pendingNode`                | an answer placed under a boundary that hides it, e.g. `users:loading`     |
+| `ERROR_async_feedback_without_a_slot`                            | a loading feedback with no `asyncSlot` on an ancestor                     |
 
 ## Runtime behaviour
 
@@ -24189,6 +24335,199 @@ Two things stay as they are:
   `catchNode` (or an `exception` handler) must cover its codes.
 - `isPlaceHolderData` tells that the rows shown are stale, if you want to say so.
 
+## Raw reads carry the same obligations
+
+Reading `users.value`, `users.status`, `users.isLoading` (or the same members of
+`users.resource`) in a template binding or in a generator `craftComputed` is
+not a way around the check: the read carries the same `loading` obligation as
+`settled()`, plus `reloading` when the source can reload. It propagates through
+every computed derived from it, so a value derived twice still asks for an
+answer.
+
+```typescript
+// ❌ ERROR_async_source_loading_without_a_handler: 'users'
+div([span(function* () { return (yield* users.value())?.length; })]);
+
+// ✅
+div([
+  asyncStateNode(users, { busy: noFeedback('The count is cosmetic.') }),
+  span(function* () { return (yield* users.value())?.length; }),
+]);
+```
+
+Raw reads carry no `idle` obligation (a source that never started shows its
+empty value, as before) and no exception obligation.
+
+### Showing the phase answers it
+
+`.value()` (and any read of data) keeps the obligations. A read of **`isLoading`
+or `status`** — of the resource, or of a computed derived from it — discharges
+`loading` (and `reloading`, when the source can reload) as soon as it sits in a
+**visible property**. The list is closed:
+
+| Visible property             | Example                                              |
+| ---------------------------- | ---------------------------------------------------- |
+| `disabled`                   | `button({ disabled: save.isLoading }, 'Save')`       |
+| `aria-busy`                  | `div({ 'aria-busy': save.isLoading }, [...])`        |
+| a rendered text child        | `p(save.status)`, `span(function* () { ... })`       |
+| `class` (and class variants) | `div({ class: tone })` with `tone` reading the phase |
+| `data-*` attributes          | `div({ 'data-busy': save.status })`                  |
+
+```typescript
+// ✅ the button shows the phase: nothing else to write
+button({ type: 'submit', disabled: save.isLoading }, 'Save');
+
+// ❌ read but shown nowhere (ifNode condition, title, ...): nothing is discharged
+div({ title: users.status });
+```
+
+Displayed **data** from the same source still owes its answer unless a
+visible phase read of that source sits somewhere in the component:
+`span(users.value…)` plus `button({ disabled: users.isLoading })` is accepted.
+
+`asyncStateNode(save, { loading })` **and** `disabled: save.isLoading` on the
+same source are both accepted: showing the phase is a discharge, not a
+handler, so it never raises `ERROR_async_state_handled_twice`. That error
+stays for two nodes answering the same state.
+
+### A computed as a source
+
+A `craftComputed` that reads resources (through `settled()` or a raw read in a
+generator) keeps a runtime link to them. `asyncStateNode` and the `asyncPhase`
+option accept it and follow the aggregated phase of its sources (`loading`
+before `reloading` before `idle`), as they do for an array of sources. This
+lets you drop a `craftExpose` that only existed to give the template something
+to answer.
+
+```typescript
+const userName = yield* craftComputed('userName', function* () {
+  return (yield* user.value())?.name ?? '';
+});
+div([
+  // `card.status` is an `asyncSlot.reserved({ block: unit.rem(1.5) })`.
+  div({ class: card.status }, asyncStateNode(userName, { loading: () => p('Loading…') })),
+  p(userName),
+]);
+```
+
+Limits: a function-form computed (`() => user.hasValue()`) has no link, and a
+source read only in a branch not yet taken is linked once that branch runs.
+
+### A second run that keeps the old value
+
+- A **query**'s `preservePreviousValue` defaults to `true`; a query whose
+  `params` read reactive values asks for `reloading` (or `busy`), also for the
+  `craftComputed`s of its insertions.
+- An **asyncProcess** that declares `preservePreviousValue` (any function:
+  TypeScript widens `() => false` to `() => boolean`, so the return value is not
+  read) asks for `reloading`, `busy` or `noFeedback`, because the second run
+  keeps the previous result on screen. Without the option, the second run
+  empties the value and a plain `loading` is enough.
+- A **mutation** keeps accepting `loading` alone, even with
+  `preservePreviousValue`: the renderer reuses the `loading` handler for a
+  repeated mutation run when no `reloading` handler exists. A mutation that was
+  never triggered stays silent (`idle` is not demanded).
+
+## `asyncPhase`: animate an existing element in CSS
+
+`asyncStateNode` inserts a new element. To give feedback on an element that is
+already there (a price that fades while it reloads), bind the resource to it and
+style the phase in the class. CSS costs no DOM write per frame. The phase
+axis only takes paint properties (`opacity`, colour, `filter`, `transform`,
+shadow…): a layout property such as `display` or `padding` is a type error
+(`ERROR_this_state_must_not_move_the_layout_but_it_sets_<property>`). To move
+the layout on purpose, wrap it: `shiftsLayout('reason', display.none)`.
+
+```ts
+import { asyncPhase, craftStyles, opacity, num, transitions, prop, unit, when } from '@craft-ts/style';
+
+const timing = craftStyles('timing', {
+  price: [
+    ...transitions([prop.opacity], { duration: unit.ms(160) }),
+    when(asyncPhase.reloading, [opacity(num(0.55))]),
+  ],
+});
+
+strong({ class: timing.price, asyncPhase: quote }, quote.label);
+// several sources: asyncPhase: [quote, delivery] (the most urgent phase wins)
+```
+
+The element carries `data-async-phase="idle | loading | reloading | resolved |
+local | exception"`, following the resource.
+
+**Discharge.** The binding answers `loading` only if the class styles
+`asyncPhase.loading`, and `reloading` only if it styles `asyncPhase.reloading`
+(even nested under another condition). Otherwise the usual
+`ERROR_async_source_*` stays. With a union of classes, every branch must style
+the phase. `idle` and `exception` are never discharged: keep an `asyncStateNode`.
+
+**`observePhase`.** Same attribute, answers nothing. Use it when an
+`asyncStateNode` already answers the phase, otherwise the compiler reports
+`ERROR_async_state_handled_twice`.
+
+**Reduced motion.** The global foundation neutralises animations and transitions
+under `prefers-reduced-motion`, so static declarations (opacity, colour) stay as
+the static feedback. A class can also give `motion.reduced` an explicit look.
+
+Limits: the class is checked by its type brand only (a dynamic class is not
+seen); the runtime answers both phases whatever the class; `asyncPhase` and
+`observePhase` cannot be combined on one element.
+
+## Smart loading: when the indicator shows
+
+An indicator that flashes for 80 ms is noise. The **displayed** phase (what
+`asyncStateNode` renders and what `data-async-phase` carries) follows three
+tiers, set once for the app:
+
+```ts
+provideAsyncTimings({ after: 300, minimum: 400, slow: 3000 }); // the defaults
+```
+
+- **`after`** – a source answering sooner shows no indicator at all: the data is
+  there directly. Aligned with the router's `stayMs`.
+- **`minimum`** – once shown, an indicator stays at least this long, so an
+  answer landing just after it does not make it blink.
+- **`slow`** – this long after the request started, the `slow` handler and
+  `asyncPhase.slow` step in, laid over `loading` / `reloading`.
+
+Only the display is delayed. `status()`, `isLoading()` and `aria-busy` stay the
+immediate truth; an empty live region is busy at once, even before the
+indicator exists. On the server, and while hydrating, there is no timer: the
+indicator is rendered as before.
+
+Two options at the site, with no new obligation:
+
+```ts
+asyncStateNode(rows, {
+  loading: () => Skeleton(),
+  slow: () => p('Still working…'),   // past `slow` ms
+});
+asyncStateNode(save, {
+  loading: () => p('Saving…'),
+  timing: 'immediate',               // no `after`: an acknowledged action
+});
+```
+
+- `timing: 'smart' | 'immediate'`. A **mutation** or an **asyncProcess** is a
+  user action: `immediate` by default, since an unacknowledged click feels
+  broken. A **query** follows its params: `smart`. `minimum` applies to both.
+- **Replace or over** is not an option: the nearest `asyncSlot` above says it.
+  Under `asyncSlot.overlay` the indicator lies **over** the content, so data
+  shows at once and only the indicator lingers. Under `stack`, `reserved` or
+  `shift` it **replaces** the content (a skeleton): data is held back until
+  `minimum` has elapsed. A mutation or an asyncProcess never holds its own
+  result. A site therefore cannot contradict its container. The slot is read
+  from the container's class when it mounts; a class that is not a Craft style
+  carries no slot, and a query then replaces.
+- `slow: () => …`, see above.
+
+On an element: `div({ asyncPhase: rows, asyncTiming: 'immediate' })`, and
+`when(asyncPhase.slow, [...])` in CSS (`data-async-slow`, paint only).
+
+Tests: the shared vitest setup `instant-async-timings.vitest-setup` provides
+`{ after: 0, minimum: 0 }`; a spec about the tiers provides its own
+`provideAsyncTimings` and drives them with fake timers.
+
 ## Current limits
 
 - A handler inside a conditional branch or row covers that branch or row only.
@@ -24204,6 +24543,22 @@ Two things stay as they are:
 - `selectOrCreate` can return an idle resource. For grouped writes, expose
   the relevant selected instance: a group is not itself a settled reader.
 - A `reloading` handler for a source that cannot reload is not rejected.
+- A query run again (a `method` with an argument, or a plain `params` function
+  that may read a signal) keeps its previous value, so it owes `reloading`
+  (or `busy` / `noFeedback`). Only a generator `params` without reactive read,
+  or a function returning a literal typed as such (`() => true as const`), is
+  seen as constant: a bare `() => true` is widened to `boolean`. A `method`
+  with no argument is not a method (no `call`). The public `status()` reads
+  `'reloading'` on that second run, as for an explicit `reload()`: a run that
+  starts while a previous value is kept is a reload (`isLoading()` stays
+  `true`). Without a kept value (first load, `defaultValue` only, or
+  `preservePreviousValue: () => false`) it stays `'loading'`.
+- An insertion that does not know what precedes it accepts any reload source of
+  the query it joins: that check is not strict there.
+- `hasValue()` and `resource.snapshot` are not tracked. A function-form
+  `craftComputed` cannot read a yieldable ref, so it has nothing to carry.
+- The `preservePreviousValue` rule covers the main `asyncProcess` overloads;
+  the specialised stream and schema ones are not covered yet.
 - Server rendering follows the route's suspension policy for loading, not idle.
   Unexpected technical errors propagate to the host, not a business-code handler.
 
@@ -24390,6 +24745,17 @@ nodes stay mounted, they aren't CSS `hidden`). The `asyncStateNode` indicator is
 `aria-live="polite"` `aria-atomic="true"` `aria-busy="true"`. On reload, the
 source stays visible; `aria-busy` signals the refresh. Focus in the source is
 restored when it resumes.
+
+With smart loading (`provideAsyncTimings`, defaults `after: 300`, `minimum: 400`,
+`slow: 3000` ms) only the _displayed_ indicator is delayed: the live region is
+`aria-busy="true"` from the start of the request, empty until the indicator
+shows, and `status()` / `isLoading()` stay immediate. Server rendering and
+hydration have no timer. The box that holds a feedback in flight carries
+`data-craft-async-slot`; the `asyncSlot` of the container decides what it takes
+from the layout, never what is announced. `asyncPhase` on an element only paints
+(`data-async-phase`), so it is a visual cue on top of `aria-busy`, not a
+substitute for it. `noFeedback('reason')` shows and announces nothing: the
+reason is the justification to review.
 
 `catchNode` wraps the error message in `role="alert"` if the fallback isn't
 already a live region.
@@ -25738,16 +26104,18 @@ const UploadCard = craftComponent('UploadCard', function* () {
 
 ## Where each thing goes
 
-| You want                                 | Write                                                                                                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| the component's own look                 | `craftStyles('name', { root: [...] })` in `name.style.ts`                                                                                  |
-| a variant (tone, size, selected)         | `defineStateAxis(...)`, then `when(axis.point, [...])`; the template sets `data-*`                                                         |
-| a state the platform already announces   | `ariaCurrent`, `ariaPressed`, `ariaInvalid`, `ariaChecked`, `ariaSelected`, `interaction.hover` / `.focus` / `.focusVisible` / `.disabled` |
-| a value known only at runtime            | `cssVars(...)` in the sheet, `assign(...)` in the template                                                                                 |
-| a child that follows its parent's state  | a variable declared with `{ inherits: true }`, set by the parent, read by the child                                                        |
-| page defaults (`body`, links, the theme) | [`craftGlobalStyles`](/guide/style/foundation)                                                                                             |
-| a web font                               | [`defineFont`](/guide/style/foundation)                                                                                                    |
-| `::before`, `@keyframes`, transitions    | [`pseudo.*`, `keyframes`, `animate`](/guide/style/pseudo-elements)                                                                         |
+| You want                                 | Write                                                                                                                                                                                                             |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the component's own look                 | `craftStyles('name', { root: [...] })` in `name.style.ts`                                                                                                                                                         |
+| a variant (tone, size, selected)         | `defineStateAxis(...)`, then `when(axis.point, [...])`; the template sets `data-*`                                                                                                                                |
+| a state the platform already announces   | `ariaCurrent`, `ariaPressed`, `ariaInvalid`, `ariaChecked`, `ariaSelected`, `interaction.hover` / `.focus` / `.focusVisible` / `.disabled`                                                                        |
+| a value known only at runtime            | `cssVars(...)` in the sheet, `assign(...)` in the template                                                                                                                                                        |
+| room for a loading feedback              | `asyncSlot.overlay` / `stack` / `reserved({ block })` / `shift(reason)` on the container; [`asyncStateNode`](/guide/components/async-state-node#a-feedback-needs-a-slot-asyncslot) refuses to compile without one |
+| an element that follows its source       | `when(asyncPhase.loading, [...])` (paint only), `asyncPhase: source` on the element                                                                                                                               |
+| a child that follows its parent's state  | a variable declared with `{ inherits: true }`, set by the parent, read by the child                                                                                                                               |
+| page defaults (`body`, links, the theme) | [`craftGlobalStyles`](/guide/style/foundation)                                                                                                                                                                    |
+| a web font                               | [`defineFont`](/guide/style/foundation)                                                                                                                                                                           |
+| `::before`, `@keyframes`, transitions    | [`pseudo.*`, `keyframes`, `animate`](/guide/style/pseudo-elements)                                                                                                                                                |
 
 The reset and the good defaults — focus ring, reduced motion, colour scheme —
 come from `@craft-ts/style` itself. An app has no `styles.css` to write.
@@ -25777,7 +26145,11 @@ Across the application, in the base architecture rules
   linking a stylesheet;
 - `style-obligations-discharged`, `no-dangling-css-vars` — a `requires` nobody
   provides, a variable read and never declared (a host page's variable is
-  read through its [style contract](/guide/style/tokens#host-variables)).
+  read through its [style contract](/guide/style/tokens#host-variables));
+- `layout-stable` (a behaviour of the catalog, opt-in) — a loading feedback
+  under `asyncSlot.stack`, or in a class the scanner cannot read, owes a browser
+  test that measures its layout shift
+  ([page stability](/guide/testing/page-stability#a-loading-feedback-must-not-move-the-page)).
 
 A component carries no CSS: `craftComponent` takes no configuration object, so
 there is no `styles`, `stylesUrl` or `cssVars` option.
@@ -29391,6 +29763,81 @@ it('GET /api/sessions answers within its budget on a realistic data set', async 
 
 A project created with `craft new` carries this reminder in its testing guide.
 
+## A loading feedback must not move the page
+
+A spinner, a skeleton or a progress bar that arrives without room reserved for
+it pushes the content below it: a layout shift. The behaviour catalog of the
+architecture suite lists one obligation per feedback site, and each needs a
+browser test that proves the layout stays put.
+
+The cheap way to stay put is a slot: `asyncSlot.overlay`, `reserved` or
+`shift(reason)` on the container (see [asyncStateNode](../components/async-state-node.md)).
+The compiler checks that a slot exists, and the library builds the element that
+holds the feedback, so `overlay`, `reserved` and `shift` need no browser proof:
+the architecture suite owes no `layout-stable` site for them. A feedback under
+`asyncSlot.stack` still owes one, because the content must take `asyncSlot.cell`
+and a type cannot see it; so does a feedback whose class the scanner cannot read
+(a dynamic class), the safe default. `asyncPhase` and `observePhase` owe
+nothing: that axis only accepts paint properties.
+
+An obligation is `layout-stable:<component>.<sources>#<phase>`, for example
+`layout-stable:loadingLab.dailySales+dailyVolume#reloading`. Every
+`asyncStateNode` that answers `loading`, `reloading` or `busy` outside such a
+slot owes one per phase. `noFeedback(reason)` owes
+nothing. The catalog turns it on with `buildBehaviorCatalog(graph, { layoutFeedback: true })`.
+
+```typescript
+import { expectStableLayout } from '@craft-ts/dev-tools/layout-proof';
+
+test('the sales bar does not move the page', async ({ page }) => {
+  await page.goto('/loading-lab');
+  await expectStableLayout(
+    page,
+    async () => {
+      await page.getByRole('button', { name: 'Actualiser' }).click();
+    },
+    { shows: ['layout-stable:loadingLab.dailySales+dailyVolume#reloading'] },
+  );
+});
+```
+
+`expectStableLayout` records the browser's `layout-shift` entries while the
+scenario runs and fails when their sum exceeds `maxCls` (default `0`). Unlike
+the Core Web Vitals score, it also counts a shift that follows a click, which
+is the case of a feedback the user just triggered (`ignoreRecentInput: true`
+opts out). It writes a proof, under `.craft/layout-proofs/` (out of git), only
+for the sites the page really displayed during the scenario, through a marker
+the runtime reports and that does nothing outside a test. `shows` makes the
+test fail if a site never appeared, so a scenario cannot pass by showing
+nothing.
+
+A site without a proof is a violation of the architecture test, as any other
+behaviour. Excuse it with a reasoned `behavior-unproven` entry in
+`architecture/behavior-waivers.ts`; the entry fails once the site is proven or
+gone. To remove the shift rather than excuse it, use a slot. A proof also
+catches what the slot does not own: the content that appears when the load ends
+(give it its line in advance) or a number that gains digits (a fixed width and
+`tabularNums`).
+
+### Producing the proofs
+
+The proofs come from the browser, so the architecture suite needs them on disk.
+In an app that opts in, `nx architecture` depends on a `layout-proofs` target
+that deletes `.craft/layout-proofs/`, then runs only the Playwright specs that
+call `expectStableLayout` (chromium, against the Vite dev server Playwright
+starts itself). Nothing to run by hand:
+
+```bash
+npx nx run demo:architecture     # runs demo:test and demo:layout-proofs first
+npx nx run demo:layout-proofs    # the proofs alone (about 40 s)
+```
+
+Nx caches `layout-proofs` on the sources and the e2e files, so an unchanged
+tree replays the proofs instead of starting a browser. In CI, install chromium
+before the architecture step (`npx playwright install --with-deps chromium`).
+Running `vitest` on the architecture suite directly, without this target,
+fails with `has no proof`; the message names the command to run.
+
 ---
 
 ---
@@ -30861,6 +31308,22 @@ warn by default; raise them with `severity`, or waive one route
 (`target: 'route:app:sessions'`) or primitive
 (`target: 'primitive:asyncProcess:follow'`). See
 [page stability](/guide/testing/page-stability).
+
+### `layout-stable`: a loading feedback owes a measured proof
+
+A feedback that appears and disappears must not move the page. The behaviour
+catalog (`buildBehaviorCatalog(graph, { layoutFeedback: true })`) lists one
+obligation per site, `layout-stable:<component>.<sources>#<phase>`, and the
+architecture suite fails a site that has no proof written by a browser test
+(`expectStableLayout`, which sums the page's `layout-shift` entries and requires
+none). The scanner reads each `asyncStateNode` that answers `loading`,
+`reloading` or `busy`: a slot that is stable by construction (`asyncSlot.overlay`,
+`reserved`, `shift(reason)`), `noFeedback(reason)`, and the paint-only
+`asyncPhase` / `observePhase` owe nothing; `asyncSlot.stack` and a class the
+scanner cannot read do. Excuse a site with a reasoned `behavior-unproven`
+waiver, which fails once the site is proven or gone. See
+[page stability](/guide/testing/page-stability#a-loading-feedback-must-not-move-the-page)
+for the proof, the `layout-proofs` Nx target and the CI step.
 
 ### `folder-layout-placement` and `folder-layout-layers`: warnings
 
@@ -38284,7 +38747,10 @@ describes data and its loader.
 
 ```ts
 div([
-  asyncStateNode(users, { loading: () => UserListSkeleton() }),
+  // `page.status` is an `asyncSlot.reserved({ block: unit.rem(12) })`.
+  div({ class: page.status }, [
+    asyncStateNode(users, { loading: () => UserListSkeleton() }),
+  ]),
   div(UserList()).pipe(pendingNode({ ssr: 'block' })),
 ]);
 ```
@@ -38299,7 +38765,11 @@ The three modes are:
 
 The shell sent for `fallback` and `client` is the `loading` handler of the
 `asyncStateNode` that answers the source: it sits outside the boundary, so the
-server renders it while the subtree waits.
+server renders it while the subtree waits. It sits under an `asyncSlot` like any
+loading feedback, and the smart-loading tiers (`provideAsyncTimings`: 300 / 400 /
+3000 ms) do not apply on the server nor while hydrating: the indicator is
+rendered at once, as the page was, and what the browser hydrates is what the
+server sent.
 
 A route can provide the page default:
 
@@ -39806,15 +40276,19 @@ route gives, fails with, needs and waits for.
 
 ### Async state types
 
-| Symbol                                                                    | What it does                                                                                                                  | Page                                                                                                      |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `asyncStateNode` (`@craft-ts/component`)                                  | Answers async states for one or more sources, including writes linked to displayed queries. `.observe` is informational only. | [asyncStateNode](/guide/components/async-state-node)                                                      |
-| `AsyncStateSource` (`@craft-ts/component`)                                | Anything exposing a `settledValue`: a `query`, a `mutation` or an `asyncProcess`.                                             | [asyncStateNode](/guide/components/async-state-node#forms)                                                |
-| `AsyncStateHandlers`, `AsyncStateObserveHandlers` (`@craft-ts/component`) | The handler set of `asyncStateNode`, and the one of `.observe` where exception codes are optional.                            | [asyncStateNode](/guide/components/async-state-node#a-state-a-handler)                                    |
-| `CraftSettledIdleSourcesOf` (`@craft-ts/core`)                            | Reads the source names that can be idle from a settled reader or computed.                                                    | [asyncStateNode](/guide/components/async-state-node#idle-is-an-obligation)                                |
-| `CraftSettledReplacedSourcesOf` (`@craft-ts/core`)                        | Reads the source names that keep showing replacement data while they load.                                                    | [Replacement data answers `loading`](/guide/components/async-state-node#replacement-data-answers-loading) |
-| `CraftSettledLoadingSourcesOf` (`@craft-ts/core`)                         | Reads the source names that still demand a `loading` answer: the replaced ones are left out.                                  | [Replacement data answers `loading`](/guide/components/async-state-node#replacement-data-answers-loading) |
-| `ExtractCraftIdleSources` (`@craft-ts/core`)                              | Extracts those names from the yielded type of a generator. Returns `never` when no source can be idle.                        | [asyncStateNode](/guide/components/async-state-node#idle-is-an-obligation)                                |
+| Symbol                                                                    | What it does                                                                                                                                                                                           | Page                                                                                                      |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `asyncStateNode` (`@craft-ts/component`)                                  | Answers async states for one or more sources, including writes linked to displayed queries. `.observe` is informational only.                                                                          | [asyncStateNode](/guide/components/async-state-node)                                                      |
+| `AsyncStateSource`, `AsyncStateTimingOptions` (`@craft-ts/component`)     | Anything exposing a `settledValue`: a `query`, a `mutation` or an `asyncProcess`.                                                                                                                      | [asyncStateNode](/guide/components/async-state-node#forms)                                                |
+| `noFeedback`, `NoFeedback` (`@craft-ts/component`)                        | Answers a phase with nothing, on purpose: `noFeedback('reason')`, the reason is mandatory.                                                                                                             | [asyncStateNode](/guide/components/async-state-node#nofeedback-reason-no-feedback-on-purpose)             |
+| `provideAsyncTimings`, `AsyncTimings` (`@craft-ts/core`)                  | Smart loading for the app: `{ after: 300, minimum: 400, slow: 3000 }` ms. `AsyncTiming` (`'smart' \| 'immediate'`) is the site option.                                                                 | [asyncStateNode](/guide/components/async-state-node#smart-loading-when-the-indicator-shows)               |
+| `asyncSlot` (`@craft-ts/style`)                                           | Where a loading feedback goes: `overlay`, `stack` (+ `cell`), `reserved({ block })`, `shift(reason)`. Also tells the renderer whether it lies over the data or replaces it.                            | [asyncStateNode](/guide/components/async-state-node#a-feedback-needs-a-slot-asyncslot)                    |
+| `asyncPhase` (`@craft-ts/style`)                                          | Paint-only style axis following a source (`idle`, `loading`, `reloading`, `resolved`, `local`, `exception`, `slow`) and the `asyncPhase`, `observePhase` and `asyncTiming` element props that bind it. | [asyncStateNode](/guide/components/async-state-node#asyncphase-animate-an-existing-element-in-css)        |
+| `AsyncStateHandlers`, `AsyncStateObserveHandlers` (`@craft-ts/component`) | The handler set of `asyncStateNode`, and the one of `.observe` where exception codes are optional.                                                                                                     | [asyncStateNode](/guide/components/async-state-node#a-state-a-handler)                                    |
+| `CraftSettledIdleSourcesOf` (`@craft-ts/core`)                            | Reads the source names that can be idle from a settled reader or computed.                                                                                                                             | [asyncStateNode](/guide/components/async-state-node#idle-is-an-obligation)                                |
+| `CraftSettledReplacedSourcesOf` (`@craft-ts/core`)                        | Reads the source names that keep showing replacement data while they load.                                                                                                                             | [Replacement data answers `loading`](/guide/components/async-state-node#replacement-data-answers-loading) |
+| `CraftSettledLoadingSourcesOf` (`@craft-ts/core`)                         | Reads the source names that still demand a `loading` answer: the replaced ones are left out.                                                                                                           | [Replacement data answers `loading`](/guide/components/async-state-node#replacement-data-answers-loading) |
+| `ExtractCraftIdleSources` (`@craft-ts/core`)                              | Extracts those names from the yielded type of a generator. Returns `never` when no source can be idle.                                                                                                 | [asyncStateNode](/guide/components/async-state-node#idle-is-an-obligation)                                |
 
 ## Exceptions
 

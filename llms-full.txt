@@ -244,8 +244,8 @@ import { appConfig } from './app/app.config';
 bootstrapCraft({ config: appConfig });
 ```
 
-`bootstrapCraft` builds the root injector, runs the app-start hooks, then
-mounts the root component into `<craft-root>`.
+`bootstrapCraft` builds the root injector, runs the app-start hooks, waits
+for them, then mounts the root component into `<craft-root>`.
 
 ## The two rules of a primitive
 
@@ -929,7 +929,7 @@ promise instead of a declared failure. [Step 5](/learn/05-load-data) uses
 `CraftHttpClient` for real, and [step 6](/learn/06-mutate-data) shows the
 exceptions it produces.
 
-The `craft-ts/prefer-craft-http-client` ESLint rule flags direct `HttpClient`
+The `craft-ts/prefer-craft-http-client` Oxlint rule flags direct `HttpClient`
 usage for the same reason.
 :::
 
@@ -1396,8 +1396,21 @@ A URL only holds strings. Every parameter must declare how it converts both ways
 
 `fallbackValue` is what you get when the parameter is absent — so the state type
 is never `undefined`. The decoded type is your application type; the encoded one
-is what appears in the URL. It works the same for dates, enums, arrays
-(`value.split(',')`) and JSON blobs.
+is what appears in the URL.
+
+You rarely write one by hand: `queryParamCodec` ships the common ones —
+`integer()`, `boolean()`, `literal([...])`, dates, `index()` for page numbers,
+arrays and validated JSON.
+
+```typescript
+import { queryParamCodec } from '@craft-ts/core';
+
+{ fallbackValue: 1, codec: queryParamCodec.integer() }
+```
+
+A write replaces the current history entry, so a filter you type into doesn't
+fill the back button. See [queryParams](/guide/state/url-state) for every codec
+and for debouncing URL writes.
 
 Codecs are synchronous, because they run inside the reactive URL computation.
 
@@ -1828,7 +1841,7 @@ handler exists for a code nothing produces:
 assertExhaustiveRouteExceptions(appRoutes);
 ```
 
-The ESLint rule `craft-ts/require-assert-exhaustive-route-exceptions` adds it
+The Oxlint rule `craft-ts/require-assert-exhaustive-route-exceptions` adds it
 for you.
 
 A component can also handle its own codes with `.pipe(catchTag.exhaustive(...))`,
@@ -1952,7 +1965,7 @@ npx craft route add /tasks --create-component tasks/tasks
 ```
 
 It picks the right collection, creates a lazy routes file per feature, adds the
-loader, the check block and the registry entry, then runs ESLint and `tsc`. Use
+loader, the check block and the registry entry, then runs Oxlint and `tsc`. Use
 `--dry-run` first.
 
 ## What you gained
@@ -3614,7 +3627,7 @@ plugs a real agent in its place.
    still goes through, and the checkout screen of the replay now shows
    4,80 € — the amount the server charged.
 
-The bug itself is one line of `src/client/store-pages.ts`: the cart total
+The bug itself is one line of `src/client/pricing.ts`: the cart total
 discounts again a line whose unit price was already discounted, but only for a
 promoted product taken more than once.
 
@@ -3627,7 +3640,7 @@ promoted product taken more than once.
 | Recompute from the recorded state | `session.target`, `session.recordedCall`        | Just before the click: route `/paiement`, cart `2 × croissant`, promotion −20 % on pastries. Applied once: 4,80 €. Applied twice: 3,84 €.                 |
 | Locate the primitive              | `graph.search`, `graph.neighbors`, `graph.node` | From the route `ecommerce:paiement`, the computed total of the page is `checkoutPageView / craftComputed:totalLabel`; its source calls `pricing.total()`. |
 | Measure the impact                | `graph.search`, `graph.node`                    | `cartPageView / craftComputed:subtotalLabel` calls the same helper: the cart shows the same wrong amount.                                                 |
-| Read the cause                    | (the file at the graph's location)              | `pricingOf().total` in `src/client/store-pages.ts`, and in it the line that gives `promotedPrice` a value it already produced.                            |
+| Read the cause                    | (the file at the graph's location, its import)  | `pricingOf().total` in `src/client/pricing.ts`, and in it the line that gives `promotedPrice` a value it already produced.                                |
 | Answer in the session's thread    | `resume.say`                                    | The diagnosis appears beside the replay in the dashboard.                                                                                                 |
 | Check the fix on her recording    | `sessions.replay` (+ the suite's runner)        | The journey replays with every click proven; the replayed checkout screen shows 4,80 €, never 3,84 €.                                                     |
 
@@ -3817,7 +3830,7 @@ non-interactive starters, configuration options, and first checks
 
 [Setup](/guide/routing/setup) ·
 [CLI automation](/guide/routing/automation) ·
-[ESLint rules](/guide/routing/eslint-rules) ·
+[Oxlint rules](/guide/routing/oxlint-rules) ·
 [Route providers](/guide/routing/route-providers) ·
 [Guards](/guide/routing/guards) ·
 [Exception handling](/guide/routing/exception-handling) ·
@@ -4136,7 +4149,7 @@ proven, what comes back as `indeterminate`, and how to close a gap honestly.
 
 ### Generated architecture rules
 
-The generated `eslint.config.mjs` imports `@craft-ts/dev-tools/eslint-rules`
+The generated `oxlint.config.mts` imports `@craft-ts/dev-tools/oxlint-rules`
 and activates the `plainFrontend` preset. This preset
 enforces the same architecture as the generated project guide:
 
@@ -4835,8 +4848,8 @@ instead of the whole service, which is what keeps test registers small. See
 
 The `craft-ts/require-yieldable-reactive-read`,
 `craft-ts/require-yieldable-insertion-write` and
-`craft-ts/require-yieldable-template-method` ESLint rules enforce this. See
-[ESLint rules](/guide/routing/eslint-rules).
+`craft-ts/require-yieldable-template-method` Oxlint rules enforce this. See
+[Oxlint rules](/guide/routing/oxlint-rules).
 
 ## `craftGen` — a tracked generator outside a service
 
@@ -4920,7 +4933,7 @@ consumed exactly once — don't store one and `yield*` it twice.
 ## See Also
 
 - [Route guards](/guide/routing/guards)
-- [ESLint rules](/guide/routing/eslint-rules) — `require-yieldable-reactive-read` and siblings
+- [Oxlint rules](/guide/routing/oxlint-rules) — `require-yieldable-reactive-read` and siblings
 - [Program operators](/guide/advanced/program-operators) — `catchTag` and `retry`
 - [Exceptions as values](/guide/concepts/exceptions)
 
@@ -5130,7 +5143,7 @@ forNode(
 `insertDeepYieldable('products')` leaves `catalog.products` unchanged and adds
 `catalog.deepYieldableProducts`. `forNode` applies the item projection only to
 the named deep reader; ordinary lists keep their existing `yield* item()`
-contract. The `craft-ts/prefer-deep-yieldable-for-item` ESLint rule warns when
+contract. The `craft-ts/prefer-deep-yieldable-for-item` Oxlint rule warns when
 the before pattern is repeated in a component template.
 
 ### Derived collections with multiple owners
@@ -5263,7 +5276,7 @@ const board = yield* state(
 
 **Returning an object.** An insertion cannot return: `return { … }` throws,
 and so does an arrow function returning an object. Yield what you expose. The
-`craft-ts/no-insertion-return` ESLint rule reports both, and
+`craft-ts/no-insertion-return` Oxlint rule reports both, and
 `craft-migrate-insertions` rewrites the old syntax (see
 [Migrating insertions to yields](/guide/migration/insertions-yield)).
 
@@ -5746,7 +5759,7 @@ catchTag.exhaustive({
 
 Every handler must do that work. An empty generator or a bare `return;` only
 removes the exception from the component/route contract; it does not show the
-user what failed. The `craft-ts/require-catch-tag-exhaustive-reaction` ESLint
+user what failed. The `craft-ts/require-catch-tag-exhaustive-reaction` Oxlint
 rule rejects both patterns. If a primitive exposes the error through
 `exceptions()`, `matchNode.exhaustive` can render each case directly. If the
 component must handle its initialization exception with `catchTag`, make the
@@ -6322,7 +6335,7 @@ const todos =
 yield* todos.move(todoId, 'up');
 ```
 
-The recommended and Effect ESLint presets enable
+The recommended and Effect Oxlint presets enable
 `craft-ts/no-external-state-transition`. It flags calls such as
 `todos.replace(nextTodos)` or `todos.update(transition)` outside the state
 insertion. Named state commands remain available to callers; simple values
@@ -6354,7 +6367,7 @@ reset.emit(); // after yield* / craftUse, myState is 0
 ```
 
 Like every craft primitive, a source is **named**, and the name must match the
-variable it is assigned to — the `craft-ts/craft-source-name-match` ESLint rule
+variable it is assigned to — the `craft-ts/craft-source-name-match` Oxlint rule
 enforces it and autofixes it.
 
 Note that `onIncrement` and `onReset` are **not** exposed on `myState`. Methods
@@ -6908,7 +6921,7 @@ sent.
 `event.params` is the past. Feeding it to `mutate`, `call`, `method` or an
 `emit`, or letting it decide a `reload()`, replays the attempt by hand. The
 `craft-ts/no-attempt-params-replay` rule reports it (see
-[ESLint rules](/guide/routing/eslint-rules#no-attempt-params-replay)). Types
+[Oxlint rules](/guide/routing/oxlint-rules#no-attempt-params-replay)). Types
 cannot forbid it: the params must stay usable as a key or a label. To run again,
 declare what the resource depends on, or retry with a new gesture.
 :::
@@ -6928,7 +6941,33 @@ restored or previously available value is suitable for the child. Do not treat
 `hasValue()` as proof of a new network result. A fresh persisted
 entry can feed the child without producing a parent `events$` notification. If
 inputs can change under the same ID, compare the effective child parameters
-with `equalParams` (only valid on a query that declares an `identifier`; without one it is refused) so only the changed branch reloads.
+with `equalParams` so only the changed branch reloads.
+
+Without `identifier`, a query driven by `params` compares them by content: an
+object rebuilt with the same fields does not reload. Arrays, plain objects and
+dates are compared in depth; class instances, `Map`, `Set` and functions by
+reference. `equalParams` replaces this comparison with your own function, whose
+arguments are typed from `params`:
+
+```typescript
+query('user', {
+  params: () => ({ id: userId(), openedFrom: page() }),
+  equalParams: (a, b) => a.id === b.id,
+  loader: async ({ params }) => fetchUser(params.id),
+});
+```
+
+Three cases need a word:
+
+- to load again with the same params, call `reload()` or use
+  `insertReloadInterval`. Reading a counter in `params` without returning it
+  does nothing; return it, or pass `equalParams: Object.is` to load at each
+  recomputation;
+- an object changed in place is the same object: write a new one;
+- equal params do not retry a failed load: call `reload()`.
+
+A `method` query reloads on each call and refuses it, and the text modes
+(`'default'`, `'useIdentifier'`) need an `identifier`.
 
 ## The common case
 
@@ -6946,6 +6985,81 @@ const { userQuery } =
     },
   });
 ```
+
+## One client per API
+
+An API that wants a token, a locale or a tenant on each request gets its own
+client. Declare it once, with its base URL and its headers, and name it in the
+calls:
+
+```typescript
+import { craftHttpClient } from '@craft-ts/core';
+
+export const { ShopHttp } = craftHttpClient(
+  { name: 'ShopHttp', baseUrl: 'https://api.example.com/v1' },
+  function* () {
+    const token = yield* AuthSession.session.token();
+    return {
+      'X-Locale': currentLocale(),
+      Authorization: token ? `Bearer ${token}` : undefined,
+    };
+  },
+);
+
+yield* ShopHttp.get(({ response }) => ({
+  url: '/products',
+  success: response<Product[]>(),
+}));
+```
+
+`ShopHttp` has the methods, the options and the typed exceptions of
+`CraftHttpClient`. The services its headers read are dependencies of whoever
+calls it: here the caller depends on `ShopHttp` and on `AuthSession`, and
+dependency checking reports a session that nobody provides.
+
+Without the generator, a client only carries the base URL. Use such a client for
+the calls that must not send the token, such as signing in. A session cannot use
+the client that reads it:
+
+```typescript
+export const { ShopPublicHttp } = craftHttpClient({
+  name: 'ShopPublicHttp',
+  baseUrl: 'https://api.example.com/v1',
+});
+```
+
+**When the headers are read.** Before each request is sent, so a token renewed
+elsewhere is on the next request. They are not tracked: a new token does not run
+a query again. The generator is synchronous: `craftAwait` is refused. A value
+left `undefined` or `null` is not sent. A header written on the request wins,
+whatever its case.
+
+**Which URLs.** A path that starts with one `/`, added to `baseUrl`. A complete
+URL is accepted on the origin of `baseUrl` only, for a next page announced by the
+API. Anything else, `//other.example` included, is not sent and answers an
+`HttpError` of status 0. `baseUrl` is fixed when the client is declared; a path
+such as `/api` stands for the origin of the page.
+
+**Redirects.** A request that carries headers of its client refuses every
+redirect, even to the same origin, and answers an `HttpError`: following it could
+hand the headers to another origin. Call the final URL instead. A service worker
+or a proxy still sees the request it handles.
+
+**When the headers throw**, the request is not sent. It answers an `HttpError`
+whose response has status 0 and a `CraftHttpHeadersError`.
+
+**What is recorded.** The HTTP traces, the debug sessions and the
+[SSR snapshot](/guide/advanced/ssr-hydration) never hold these headers. The state
+the token is read from follows its own rules.
+
+**In a test**, replace the client by its name, as any service. Its headers are
+then not read, and the session does not have to be provided. A route mock names
+the complete URL: `'GET https://api.example.com/v1/products'`.
+
+On the server, the headers are read with the services of the current request.
+Renewing a token after a 401 is not covered: do it in the service that owns the
+session. A direct `fetch` and the server functions client do not receive these
+headers.
 
 ## Uploading a raw binary body
 
@@ -6977,14 +7091,15 @@ const { uploadFile } =
 
 The request remains owned by the mutation: loading state, cancellation,
 response decoding, typed exceptions, tracing, and dependency tracking work the
-same way as with `CraftHttpClient`. `CraftBinaryHttpClient` currently exposes
+same way as with `CraftHttpClient`. A [client of your own](#one-client-per-api)
+sends a raw body with `putBinary(...)`. `CraftBinaryHttpClient` currently exposes
 `PUT` for raw bodies; use `CraftHttpClient.post(...)`, `.put(...)`, or
 `.patch(...)` when the server expects a JSON payload.
 
 Do not replace this with `fetch(...)` in the loader. Direct transport loses the
 Craft request lifecycle and is rejected by `prefer-craft-http-transport`.
 
-`params` is reactive: when what it returns changes, the loader runs again. The
+`params` is reactive: when the content it returns changes, the loader runs again. The
 result carries the full async state:
 
 ```typescript
@@ -7804,8 +7919,8 @@ loader: function* () {
   after `yield*` does work. Destroying the owner still drops it while it is
   suspended on `craftSleep` or on `craftAwait(…, { cancel })`.
 
-The [`no-dead-abort-check-in-query-loader`](/guide/routing/eslint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)
-ESLint rule reports both ❌ forms.
+The [`no-dead-abort-check-in-query-loader`](/guide/routing/oxlint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)
+Oxlint rule reports both ❌ forms.
 
 ---
 
@@ -8061,24 +8176,15 @@ yourself syncing a `state` with the URL, you want this primitive instead.
 ## The common case
 
 ```typescript
-import { queryParams, craftExpose } from '@craft-ts/core';
-
-const numberCodec = {
-  decode: (value: string) => parseInt(value, 10),
-  encode: (value: number) => String(value),
-};
-const booleanCodec = {
-  decode: (value: string) => value === 'true',
-  encode: (value: boolean) => String(value),
-};
+import { queryParams, queryParamCodec, craftExpose } from '@craft-ts/core';
 
 const pagination =
   yield* queryParams(
     'pagination',
     {
       state: {
-        page: { fallbackValue: 1, codec: numberCodec },
-        showArchived: { fallbackValue: false, codec: booleanCodec },
+        page: { fallbackValue: 1, codec: queryParamCodec.integer() },
+        showArchived: { fallbackValue: false, codec: queryParamCodec.boolean() },
       },
     },
     function* ({ set, update, patch, reset }) {
@@ -8120,6 +8226,58 @@ search.set({ q: '' }); //       /?tab=visual
 | `'merge'` (default) | Writes the own keys, keeps the others.             |
 | `'preserve'`        | Leaves the query string untouched.                 |
 | `''`                | Replaces the whole query string with the own keys. |
+
+## History and write frequency
+
+A write **replaces** the current history entry by default, so typing in a
+filter does not fill the back button. The local state always changes at once;
+only the URL write follows these options, on the declaration or on one call:
+
+| Option                    | Effect                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `history: 'replace'`      | Default. Rewrites the current entry.                                                    |
+| `history: 'push'`         | Adds an entry per write (`replaceUrl: false` is an alias).                              |
+| `limitUrlUpdates`         | `queryParamsDebounce(ms)` or `queryParamsThrottle(ms)`: rate-limits the URL write only. |
+| `skipLocationChange`      | Updates the router without touching the address bar.                                    |
+| `preserveFragment: false` | Drops the `#fragment` on write.                                                         |
+
+```typescript
+import { queryParams, queryParamCodec, queryParamsDebounce } from '@craft-ts/core';
+
+const search =
+  yield* queryParams('search', {
+    state: { q: { fallbackValue: '', codec: queryParamCodec.string() } },
+    limitUrlUpdates: queryParamsDebounce(300), // the URL follows 300 ms after the last keystroke
+  });
+
+search.set({ q: 'craft' }, { history: 'push' }); // this one gets its own entry
+```
+
+The last state wins. A pending debounced or throttled write is dropped when the
+owner of the `queryParams` is destroyed, so it never lands on the next route.
+
+### App-wide defaults
+
+`withQueryParamsDefaults` sets these options for every `queryParams` of the app.
+A declaration overrides it, and a call overrides the declaration.
+
+```typescript
+import { provideCraftRouter, queryParamsThrottle, withQueryParamsDefaults } from '@craft-ts/core';
+
+provideCraftRouter(
+  routes,
+  withQueryParamsDefaults({
+    history: 'replace',
+    limitUrlUpdates: queryParamsThrottle(100),
+    // Last hook before the URL is written: sorted keys give canonical URLs.
+    processUrlSearchParams: (params) =>
+      Object.fromEntries(Object.entries(params).sort(([a], [b]) => a.localeCompare(b))),
+  }),
+);
+```
+
+It accepts `history`, `limitUrlUpdates`, `queryParamsHandling`,
+`preserveFragment` and `processUrlSearchParams`.
 
 ## Path parameters
 
@@ -8177,8 +8335,8 @@ use the existing raw parameter helpers; `pathParams` does not bind optional
 segments yet.
 
 `set` and `update` replace only the selected segment and preserve the other path
-segments, query string, and fragment. They add a history entry by default;
-`{ replaceUrl: true }` replaces the current entry. `skipLocationChange` is also
+segments, query string, and fragment. Unlike `queryParams`, they add a history
+entry by default; `{ replaceUrl: true }` replaces the current entry. `skipLocationChange` is also
 available in the same options object.
 
 When `fallbackValue` is present, a decode failure uses that value and remains
@@ -8215,28 +8373,72 @@ The decoded type is your application type; the encoded one is what appears in th
 address bar.
 
 `fallbackValue` is what you get when the parameter is absent — which is why the
-state type is never `undefined`.
+state type is never `undefined`. A value equal to its fallback leaves the URL.
 
-Codecs stay synchronous because they run inside the reactive URL computation.
-`@craft-ts/core` deliberately doesn't depend on a validation library: supply a
-small `{ decode, encode }` pair directly, or adapt one from the library you
-already use.
+### Built-in codecs
+
+`queryParamCodec` covers the usual cases. An invalid value never throws: it
+returns a `QueryParamDecodeError`, so the state keeps its fallback and the
+failure shows in `exceptions()`.
+
+| Codec                             | State type        | In the URL                     |
+| --------------------------------- | ----------------- | ------------------------------ |
+| `string()`                        | `string`          | as is                          |
+| `integer()`                       | `number`          | `?page=3`                      |
+| `float()`                         | `number`          | `?ratio=0.5`                   |
+| `boolean()`                       | `boolean`         | `true` / `false`               |
+| `literal(['asc', 'desc'])`        | `'asc' \| 'desc'` | one of the listed strings      |
+| `numberLiteral([10, 25, 50])`     | `10 \| 25 \| 50`  | one of the listed numbers      |
+| `isoDate()`                       | `Date`            | `2026-12-22`                   |
+| `isoDateTime()`                   | `Date`            | `2026-12-22T08:00:00.000Z`     |
+| `timestamp()`                     | `Date`            | milliseconds since the epoch   |
+| `index()`                         | `number`, from 0  | from 1: state `0` is `?page=1` |
+| `arrayOf(codec, separator = ',')` | `T[]`             | `?tags=a,b`                    |
+| `nativeArrayOf(codec)`            | `T[]`             | repeated key: `?tag=a&tag=b`   |
+| `json(validate)`                  | `T`               | `JSON.stringify` of the value  |
 
 ```typescript
-// arrays
-tags: {
-  fallbackValue: [],
-  codec: {
-    decode: (value) => value.split(',').filter(Boolean),
-    encode: (value) => value.join(','),
-  },
-},
+import { queryParamCodec as c } from '@craft-ts/core';
 
-// plain strings
-q: { fallbackValue: '', codec: { decode: String, encode: String } },
+const filters =
+  yield* queryParams('filters', {
+    state: {
+      page: { fallbackValue: 0, codec: c.index() }, // offset = page * pageSize
+      sort: { fallbackValue: 'asc', codec: c.literal(['asc', 'desc']) },
+      tags: { fallbackValue: [], codec: c.nativeArrayOf(c.string()) },
+      since: { fallbackValue: new Date(0), codec: c.isoDate() },
+    },
+  });
 ```
 
-The same pattern covers dates, enums and JSON-encoded objects.
+`index()` lets the business code count pages from 0 (`items.slice(page * size)`)
+while the address bar shows `?page=1` for the first one. Use `integer()` when
+your API already expects the first page to be `1`.
+
+`json(validate)` takes a function returning the value (or a `craftException`),
+or any synchronous [Standard Schema](https://standardschema.dev) such as a Zod
+or Valibot schema. An asynchronous schema is refused as a decode error.
+
+### Custom codecs
+
+A codec is a `{ decode, encode, eq? }` object. Codecs stay synchronous because
+they run inside the reactive URL computation. `decode` receives a `string`, or a
+`string[]` when the key is repeated in the URL; `encode` may return a
+`string[]` to write a repeated key.
+
+```typescript
+const csv = {
+  decode: (raw: string | string[]) =>
+    (Array.isArray(raw) ? raw.join(',') : raw).split(',').filter(Boolean),
+  encode: (value: string[]) => value.join(','),
+  // Without eq, a fallback is compared with ===: an array or a Date equal to
+  // its fallback would still be written to the URL.
+  eq: (a: string[], b: string[]) =>
+    a.length === b.length && a.every((v, i) => v === b[i]),
+};
+```
+
+The built-in codecs for dates and arrays already provide `eq`.
 
 ## Effect Schema adapter
 
@@ -8278,7 +8480,7 @@ Craft, while an Effect query or loader reacts to the resulting typed state.
 yield* queryParams(
     'pagination',
     {
-      state: { page: { fallbackValue: 1, codec: numberCodec } },
+      state: { page: { fallbackValue: 1, codec: queryParamCodec.integer() } },
     },
     function* ({ state, patch }) {
       yield* craftMethod('nextPage', function* () {
@@ -8347,8 +8549,8 @@ export const { demoRoutes, PaginationQueryParams } = craftRoutes('demo', [
     queryParams: [
       queryParams('pagination', {
         state: {
-          page: { fallbackValue: 1, codec: numberCodec },
-          pageSize: { fallbackValue: 4, codec: numberCodec },
+          page: { fallbackValue: 1, codec: queryParamCodec.integer() },
+          pageSize: { fallbackValue: 4, codec: queryParamCodec.integer() },
         },
       }, function* ({ patch, state }) {
         yield* craftMethod('nextPage', function* () {
@@ -8380,7 +8582,16 @@ reads a definition its route does not list. A route can list several
 definitions, one set of keys each; two definitions of one route cannot own the
 same key (a compile error naming the key and both definitions), and none can use
 `queryParamsHandling: ''`, which would erase the keys of the others. The keys
-type `navigate({ to, queryParams })` for that route. Use direct `yield* queryParams(...)` for URL state owned by a service rather than by a route.
+type `navigate({ to, queryParams })` for that route, with their decoded values:
+the definition's codec encodes them and a value equal to its fallback is left
+out of the URL.
+
+```typescript
+yield* CraftRouter.navigate({ to: 'query-params', queryParams: { page: 2 } });
+// → /query-params?page=2 ; { page: 1 } gives /query-params
+```
+
+A raw string is still accepted, as is, for a key whose fallback is not a string. Use direct `yield* queryParams(...)` for URL state owned by a service rather than by a route.
 Read more in [route providers](/guide/routing/route-providers#route-params).
 
 Working source:
@@ -8393,7 +8604,7 @@ The insertion can be a generator, so a rule can come from a service:
 ```typescript
 yield* queryParams(
     'pagination',
-    { state: { page: { fallbackValue: 1, codec: numberCodec } } },
+    { state: { page: { fallbackValue: 1, codec: queryParamCodec.integer() } } },
     function* ({ patch, state }) {
       yield* craftMethod('nextPage', function* () {
         const current = yield* state();
@@ -12574,7 +12785,7 @@ export const appConfig = craftAppConfig({
 ```
 
 ::: tip The registry augmentation is generated
-The `declare module` block is written for you by the craft-ts ESLint plugin —
+The `declare module` block is written for you by the craft-ts Oxlint plugin —
 you rarely type it by hand.
 :::
 
@@ -12605,6 +12816,36 @@ export const appConfig = craftAppConfig().pipe(
 
 Prefer `onAppStart` when the work belongs to a service: its dependencies are
 then tracked and visible in the service graph.
+
+## Waiting for the first render
+
+When a start function or an `onAppStart` callback returns a promise or a stream,
+`bootstrapCraft` returns at once and mounts the root component only after all of
+them are done. When none does, the mount is synchronous. `app.ready` tells when
+the component is there:
+
+```typescript
+const app = bootstrapCraft({ config: appConfig });
+await app.ready;
+```
+
+- The screen stays empty during the wait. On a server-rendered page, the server
+  HTML stays visible but inert.
+- A stream must complete: its values alone do not end the wait.
+- A rejection mounts nothing: what had started is cleaned up and `app.ready`
+  rejects with the same error. Without a handler it surfaces as an unhandled
+  rejection.
+- `app.destroy()` during the wait cleans up at once: nothing is mounted, a late
+  result is ignored and `app.ready` resolves.
+- There is no timeout. In development, a warning is logged after 10 s.
+
+Do not return background work from a start function: start it and return nothing.
+
+```typescript
+provideAppStart(() => {
+  void warmCache(); // does not delay the first render
+});
+```
 
 ## Dependency Tracking
 
@@ -13787,7 +14028,7 @@ npx craft route add /users/:userId --component src/app/users/user-detail.ts#User
 
 By default it detects the project and `craftRoutes` collections, creates one lazy routes file
 per feature, adds the lazy loader, `.withParent`, the parent mount assertion and the same-file DI
-check, then runs ESLint and TypeScript diagnostics. Use `--dry-run` to inspect the plan,
+check, then runs Oxlint and TypeScript diagnostics. Use `--dry-run` to inspect the plan,
 `--yes` for non-interactive scripts and `--json` for machine-readable output. Route targets must
 already be Craft components.
 
@@ -13840,7 +14081,7 @@ Notes:
   a navigation error handler and an internal recovery route. See
   [Non-blocking navigation & pending UI](/guide/routing/pending-ui) and
   [Route Load Errors](/guide/routing/route-load-errors).
-- For lazy routes, `loadChildren` should return the named route tree exported by the child collection, for example `childRoutes.childRoutes`.
+- For lazy routes, `loadChildren` should return the named route tree exported by the child collection, for example `childRoutes.childRoutes`. It can also be a generator, which reads services and waits for a query: see [Routes known only at run time](/resources/migration#routes-known-only-at-run-time).
 
 ### When a routes file gets big
 
@@ -13849,13 +14090,13 @@ the number of sibling routes. Split routes with `loadChildren` when code
 splitting or ownership boundaries make that useful — each child still needs
 its own per-route checks. See **[Scaling routes](/guide/routing/scaling)**.
 
-## 3. Install the ESLint rules
+## 3. Install the Oxlint rules
 
 Several checks in this guide enforce the same-file DI proof, the exhaustiveness
 assert and the architecture itself.
 
 Installing the plugin and the rule list is its own page:
-**[ESLint rules](/guide/routing/eslint-rules)**.
+**[Oxlint rules](/guide/routing/oxlint-rules)**.
 
 ## 4. Make the DI contract enforceable
 
@@ -13954,8 +14195,8 @@ npx craft-migrate \
 4. `craft-migrate-components`
 5. `craft-migrate-architecture`
 
-The `--write` command also runs ESLint fixes on the touched files. Use
-`--no-eslint` only when your project runs this step separately.
+The `--write` command also runs Oxlint fixes on the touched files. Use
+`--no-oxlint` only when your project runs this step separately.
 
 ## Run a targeted migration
 
@@ -14056,7 +14297,7 @@ expected to fail, and their diagnostics are matched with the expected `path`,
 `pending component` or `exception component` context.
 
 Use it when you need to regression-test the type machinery itself — not as the
-app's proof that *your* routes still carry `CanRun`. Architecture tests cover
+app's proof that _your_ routes still carry `CanRun`. Architecture tests cover
 that.
 
 ```json
@@ -14077,7 +14318,7 @@ automatically, and `--keep-fixtures` only while diagnosing a failed
 verification. `--project` and `--tsconfig` are aliases for selecting the app
 tsconfig.
 
-This validates compile-time and ESLint bookkeeping guarantees. Runtime
+This validates compile-time and Oxlint bookkeeping guarantees. Runtime
 chunk-loading scenarios remain covered by the browser tests.
 
 ## See Also
@@ -14089,9 +14330,9 @@ chunk-loading scenarios remain covered by the browser tests.
 ---
 
 ---
-url: https://craft-ts.github.io/craft/guide/routing/eslint-rules.md
+url: https://craft-ts.github.io/craft/guide/routing/oxlint-rules.md
 ---
-# ESLint rules
+# Oxlint rules
 
 The rule set is not decoration: several checks in this documentation only work
 because a rule generated or maintained the code they read. Others enforce the
@@ -14101,13 +14342,13 @@ architecture — no hidden runtime dependencies or direct transport calls — an
 **Install them once** when you set up routing and type-safe DI.
 **Then lean on the quick fixes** rather than writing the boilerplate by hand.
 
-::: warning An ESLint error is not a compile error
+::: warning An Oxlint error is not a compile error
 A missing autofix does not break the build. If you skip the quick fix after
 changing route metadata, the same-file DI proof or exhaustiveness check may be
-missing. Run `eslint --fix` in CI so those proofs stay armed.
+missing. Run `oxlint --fix` in CI so those proofs stay armed.
 :::
 
-The plugin is exposed from `@craft-ts/dev-tools/eslint-rules`.
+The plugin is exposed from `@craft-ts/dev-tools/oxlint-rules`.
 
 ## Route app-local links through Craft
 
@@ -14145,7 +14386,7 @@ a(
 Static app-relative paths such as `'/catalogue'`, `'catalogue'`, `'./catalogue'`
 and `'../catalogue'` are rejected. Absolute URLs, protocol-relative URLs,
 fragment links, downloads, and `_blank` links are allowed. A dynamic `href` is
-reported because ESLint cannot tell whether it points inside or outside the
+reported because Oxlint cannot tell whether it points inside or outside the
 app; mark a deliberately native URL with `data-navigation: 'external'`.
 
 There is no autofix: the author must map the destination to a declared Craft
@@ -14587,7 +14828,7 @@ right owner and lifetime are application decisions.
 `craft-ts/no-state-facade` rejects a custom callable type that combines a
 synchronous state reader with mutation methods such as `set` or `update`. That
 shape hides the state's Craft owner and makes writes look like ordinary signal
-mutations. ESLint cannot choose the correct owner or execution boundary, so
+mutations. Oxlint cannot choose the correct owner or execution boundary, so
 there is no automatic fix; replace the facade manually.
 
 Before — rejected: a local facade invents a second state API:
@@ -14650,7 +14891,7 @@ yield* query('sessions', {
 
 Import `timer` from `@craft-ts/stream`. Its first value triggers the initial
 load, and subsequent values trigger refreshes. The stream is stopped with the
-resource owner. There is no autofix: ESLint cannot infer whether the first run
+resource owner. There is no autofix: Oxlint cannot infer whether the first run
 is immediate or delayed, which value should be emitted as a request parameter,
 or which resource should own the recurring work. See
 [trigger a resource from a stream](/guide/reactivity/streams#trigger-a-resource-from-a-stream).
@@ -14818,7 +15059,7 @@ proof now fails closed with a message, and the rule reports the annotation in
 the editor first. An assertion (`… as CraftComponent<…>`) is reported the same
 way.
 
-`eslint --fix` does not change a `CraftComponent<…>` annotation: removing it
+`oxlint --fix` does not change a `CraftComponent<…>` annotation: removing it
 is offered as a suggestion, because the developer chooses between the
 inferred type and `sealComponent(...)`. An annotation written directly on a
 `craftComponent(...)` call (piped or sealed) is still removed by `--fix`. See
@@ -14856,7 +15097,7 @@ parent's DI proof (`RouteCheckedDI` now fails on it instead of answering
 contract reaches the parent, `'lazyMessage'` must be an export that is a Craft
 component, and `props` must match its inputs.
 
-`eslint --fix` rewrites the call when the selection is `(m) => m.X`,
+`oxlint --fix` rewrites the call when the selection is `(m) => m.X`,
 `(m) => m['X']` or `({ X }) => X` and the options are an object literal
 without `resolve`. Otherwise the rule only reports: `resolve` needs the
 loaded value itself, and `.pick` does not accept it.
@@ -14920,8 +15161,7 @@ and `.cjs` to `.cts`/`.d.cts`, as in TypeScript.
 The `.js` suffix alone proves nothing. If the import lands on a plain
 `tokens.style.js`, the values the sheet imports lose their CraftTS token types:
 TypeScript types them `any`, or infers whatever the JavaScript happens to
-produce, so a sheet can spend a value the design system never declared. With typed linting (`projectService` or `project`)
-the rule asks TypeScript which file the import resolved to; without type
+produce, so a sheet can spend a value the design system never declared. The rule asks TypeScript which file the import resolved to; without type
 information it looks for the typed file TypeScript would substitute beside the
 importing sheet.
 
@@ -15078,90 +15318,91 @@ The recommended preset bans every TypeScript assertion in authored Craft code,
 including `as const`:
 
 ```ts
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
 
-export default [{ files: ['**/*.ts'], ...craftRules.configs.recommended }];
+export default defineConfig({
+  extends: [craftRules.configs.recommended],
+});
 ```
 
-Add it to your ESLint flat config:
+A preset names the plugin and its rules, so `extends` needs nothing else. To
+choose the rules one by one, load the plugin and list them:
 
 ```ts
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
 
-export default [
-  // keep your existing ESLint config entries
-  {
-    files: ['**/*.ts'],
-    plugins: {
-      'craft-ts': craftRules,
-    },
-    rules: {
-      'craft-ts/prefer-craft-template-blocks': 'error',
-      'craft-ts/no-render-writes': 'error',
-      'craft-ts/require-reactive-template-bindings': 'error',
-      'craft-ts/require-settled-template-read': 'error',
-      'craft-ts/no-craft-use': 'warn',
-      'craft-ts/no-craft-service-return': 'error',
-      'craft-ts/no-insertion-return': 'error',
-      'craft-ts/no-mutable-craft-service-closure-state': 'error',
-      'craft-ts/require-craft-service-input-scope': 'error',
-      'craft-ts/no-craft-component-return-type': 'error',
-      'craft-ts/prefer-defer-node-pick': 'error',
-      'craft-ts/no-reserved-component-input-name': 'error',
-      'craft-ts/require-craft-component-for-exported-node-factory': 'error',
-      'craft-ts/no-raw-craft-router-url': 'error',
-      'craft-ts/no-type-assertions-in-template': 'error',
-      'craft-ts/no-explicit-craft-template-return-type': 'error',
-      'craft-ts/no-extracted-craft-component-parts': 'error',
-      'craft-ts/require-direct-craft-component-template': 'error',
-      'craft-ts/no-ephemeral-template-form-state': 'error',
-      'craft-ts/require-form-for-input-action': 'error',
-      'craft-ts/require-craft-fields-in-submitted-forms': 'error',
-      'craft-ts/template-element-name-unique': 'error',
-      'craft-ts/no-craft-computed-side-effects': 'error',
-      'craft-ts/no-external-state-transition': 'error',
-      'craft-ts/require-craft-method-for-yieldable-callback': 'error',
-      'craft-ts/prefer-direct-yieldable-callback': 'error',
-      'craft-ts/prefer-deep-yieldable-for-item': 'warn',
-      'craft-ts/require-yieldable-reactive-read': 'error',
-      'craft-ts/require-yieldable-template-method': 'error',
-      'craft-ts/require-yieldable-insertion-write': 'error',
-      'craft-ts/no-craft-service-component-same-file': 'error',
-      'craft-ts/max-craft-declarations-per-file': 'error',
-      'craft-ts/max-craft-component-lines': 'warn',
-      'craft-ts/prefer-craft-http-transport': 'error',
-      'craft-ts/no-injection-token': 'error',
-      'craft-ts/require-primitive-derived-property': 'error',
-      'craft-ts/no-reused-primitive-method': 'error',
-      'craft-ts/no-async-await': 'error',
-      'craft-ts/no-throw': 'error',
-      'craft-ts/no-recursive-craft-schedule': 'error',
-      'craft-ts/no-imperative-craft-resource-trigger': 'error',
-      'craft-ts/no-attempt-params-replay': 'error',
-      'craft-ts/no-imperative-craft-method-actions': 'error',
-      'craft-ts/no-remote-work-in-craft-method': 'error',
-      'craft-ts/no-type-assertions-in-resource-loader': 'error',
-      'craft-ts/no-explicit-resource-loader-type': 'error',
-      'craft-ts/no-explicit-craft-insertion-type': 'error',
-      'craft-ts/no-craft-primitive-type-assertion': 'error',
-      'craft-ts/prefer-insert-deep-yieldable': 'error',
-      'craft-ts/no-imperative-template-action-chain': 'error',
-      'craft-ts/no-dom-closest-in-template-handler': 'error',
-      'craft-ts/prefer-query-params-for-filter-state': 'warn',
-      'craft-ts/no-imperative-storage-in-craft-method': 'error',
-      'craft-ts/no-transition-actions': 'error',
-      'craft-ts/require-craft-resource-trigger-yield': 'error',
-      'craft-ts/require-assert-exhaustive-route-exceptions': 'error',
-      'craft-ts/require-craft-exception-handler': 'error',
-      'craft-ts/require-catch-tag-exhaustive-reaction': 'error',
-      'craft-ts/require-exception-component-di-check': 'error',
-      'craft-ts/require-pending-component-di-check': 'error',
-      'craft-ts/require-child-route-mount-check': 'error',
-      'craft-ts/require-lazy-load-with-retry': 'error',
-      'craft-ts/global-exception-registry-match': 'error',
-    },
+export default defineConfig({
+  jsPlugins: craftRules.configs.recommended.jsPlugins,
+  rules: {
+    'craft-ts/prefer-craft-template-blocks': 'error',
+    'craft-ts/no-render-writes': 'error',
+    'craft-ts/require-reactive-template-bindings': 'error',
+    'craft-ts/require-settled-template-read': 'error',
+    'craft-ts/no-craft-use': 'warn',
+    'craft-ts/no-craft-service-return': 'error',
+    'craft-ts/no-insertion-return': 'error',
+    'craft-ts/no-mutable-craft-service-closure-state': 'error',
+    'craft-ts/require-craft-service-input-scope': 'error',
+    'craft-ts/no-craft-component-return-type': 'error',
+    'craft-ts/prefer-defer-node-pick': 'error',
+    'craft-ts/no-reserved-component-input-name': 'error',
+    'craft-ts/require-craft-component-for-exported-node-factory': 'error',
+    'craft-ts/no-raw-craft-router-url': 'error',
+    'craft-ts/no-type-assertions-in-template': 'error',
+    'craft-ts/no-explicit-craft-template-return-type': 'error',
+    'craft-ts/no-extracted-craft-component-parts': 'error',
+    'craft-ts/require-direct-craft-component-template': 'error',
+    'craft-ts/no-ephemeral-template-form-state': 'error',
+    'craft-ts/require-form-for-input-action': 'error',
+    'craft-ts/require-craft-fields-in-submitted-forms': 'error',
+    'craft-ts/template-element-name-unique': 'error',
+    'craft-ts/no-craft-computed-side-effects': 'error',
+    'craft-ts/no-external-state-transition': 'error',
+    'craft-ts/require-craft-method-for-yieldable-callback': 'error',
+    'craft-ts/prefer-direct-yieldable-callback': 'error',
+    'craft-ts/prefer-deep-yieldable-for-item': 'warn',
+    'craft-ts/require-yieldable-reactive-read': 'error',
+    'craft-ts/require-yieldable-template-method': 'error',
+    'craft-ts/require-yieldable-insertion-write': 'error',
+    'craft-ts/no-craft-service-component-same-file': 'error',
+    'craft-ts/max-craft-declarations-per-file': 'error',
+    'craft-ts/max-craft-component-lines': 'warn',
+    'craft-ts/prefer-craft-http-transport': 'error',
+    'craft-ts/no-injection-token': 'error',
+    'craft-ts/require-primitive-derived-property': 'error',
+    'craft-ts/no-reused-primitive-method': 'error',
+    'craft-ts/no-async-await': 'error',
+    'craft-ts/no-throw': 'error',
+    'craft-ts/no-recursive-craft-schedule': 'error',
+    'craft-ts/no-imperative-craft-resource-trigger': 'error',
+    'craft-ts/no-attempt-params-replay': 'error',
+    'craft-ts/no-imperative-craft-method-actions': 'error',
+    'craft-ts/no-remote-work-in-craft-method': 'error',
+    'craft-ts/no-type-assertions-in-resource-loader': 'error',
+    'craft-ts/no-explicit-resource-loader-type': 'error',
+    'craft-ts/no-explicit-craft-insertion-type': 'error',
+    'craft-ts/no-craft-primitive-type-assertion': 'error',
+    'craft-ts/prefer-insert-deep-yieldable': 'error',
+    'craft-ts/no-imperative-template-action-chain': 'error',
+    'craft-ts/no-dom-closest-in-template-handler': 'error',
+    'craft-ts/prefer-query-params-for-filter-state': 'warn',
+    'craft-ts/no-imperative-storage-in-craft-method': 'error',
+    'craft-ts/no-transition-actions': 'error',
+    'craft-ts/require-craft-resource-trigger-yield': 'error',
+    'craft-ts/require-assert-exhaustive-route-exceptions': 'error',
+    'craft-ts/require-craft-exception-handler': 'error',
+    'craft-ts/require-catch-tag-exhaustive-reaction': 'error',
+    'craft-ts/require-exception-component-di-check': 'error',
+    'craft-ts/require-pending-component-di-check': 'error',
+    'craft-ts/require-child-route-mount-check': 'error',
+    'craft-ts/require-lazy-load-with-retry': 'error',
+    'craft-ts/global-exception-registry-match': 'error',
   },
-];
+});
 ```
 
 What each rule does:
@@ -15253,7 +15494,7 @@ state('loggedIn', false, function* ({ set }) {
 });
 ```
 
-Calling a mutator from an internal listener or named method remains valid; returning the raw capability from a published wrapper does not. The rule follows writes to statically known local containers when they later escape, and writes such as `push`, `unshift`, and insertion via `splice` to known external arrays. It keeps an alias when an overwrite might not run and analyzes nested function bodies separately from declaration order. It does not infer retention by arbitrary calls or prove values across module boundaries. `eslint --fix` does not rewrite these violations.
+Calling a mutator from an internal listener or named method remains valid; returning the raw capability from a published wrapper does not. The rule follows writes to statically known local containers when they later escape, and writes such as `push`, `unshift`, and insertion via `splice` to known external arrays. It keeps an alias when an overwrite might not run and analyzes nested function bodies separately from declaration order. It does not infer retention by arbitrary calls or prove values across module boundaries. `oxlint --fix` does not rewrite these violations.
 
 ### Insertions expose what they yield
 
@@ -15295,7 +15536,7 @@ state('counter', 0, function* ({ update, set }) {
 });
 ```
 
-`eslint --fix` removes a final `return { x, y }` when each property is the
+`oxlint --fix` removes a final `return { x, y }` when each property is the
 shorthand of a binding `const x = yield* <primitive named 'x'>`, and wraps the
 named primitives that were not returned in `craftPrivate(...)`. Any other
 return (a renamed key, a member flattened from another primitive, a value that
@@ -15365,7 +15606,7 @@ After — keep the primitive's public `language` key:
 yield* state('language', 'en');
 ```
 
-Neither rule offers `eslint --fix`: removing or renaming a key can change the
+Neither rule offers `oxlint --fix`: removing or renaming a key can change the
 service API, so the author must choose the intended public name and update its
 consumers.
 
@@ -15401,7 +15642,7 @@ The rule catches these members even when the first `craftExpose` argument
 renames them. It also catches methods and properties returned by `query`,
 `mutation`, `asyncProcess`, and `queryParams`. It only reports when the
 matching member is yielded by the primitive's insertion and the
-primitive is publicly yielded. `eslint --fix` does not rewrite this: update
+primitive is publicly yielded. `oxlint --fix` does not rewrite this: update
 consumers to the nested path, then remove the redundant `craftExpose` call.
 
 Small node factories are valid when they stay private to the file:
@@ -15456,7 +15697,7 @@ checks exported arrow functions.
   });
   ```
 
-  The rule is autofixable with `eslint --fix`. Return annotations on DOM event
+  The rule is autofixable with `oxlint --fix`. Return annotations on DOM event
   and output callbacks remain allowed because those callbacks do not produce
   rendered children.
 
@@ -15675,7 +15916,7 @@ yield* state('count', 0, function* ({ update }) {
 ```
 
 The rules report the module variable mutation and the `scan` inside a Craft
-entity. `eslint --fix` cannot choose the state owner or its transitions.
+entity. `oxlint --fix` cannot choose the state owner or its transitions.
 `on$` used with `transitionStep(...)` remains valid because the machine step
 owns that registration.
 
@@ -15713,7 +15954,7 @@ constraint to direct `set` / `update` calls on a state binding. When several
 states must respond to one operation, use a shared `source$` and `on$(...)`.
 
 - `craft-ts/no-event-only-craft-method`: errors by default when a `craftMethod` only calls `preventDefault()`, `stopPropagation()`, or `stopImmediatePropagation()` and then delegates to one action. Bind the action with [`eventAction(...)`](/guide/components/directives#event-actions-and-dom-modifiers) on the element. The default architecture check enforces the same rule across files.
-- `craft-ts/no-remote-work-in-craft-method`: forbids `CraftHttpClient.*(...)` inside `craftMethod` because that action boundary does not own request loading, cancellation, exceptions, or graph dependencies; define the request directly in the `query` or `mutation` loader.
+- `craft-ts/no-remote-work-in-craft-method`: forbids `CraftHttpClient.*(...)`, and the requests of a client made by `craftHttpClient`, inside `craftMethod` because that action boundary does not own request loading, cancellation, exceptions, or graph dependencies; define the request directly in the `query` or `mutation` loader.
 - `craft-ts/no-type-assertions-in-resource-loader`: forbids `as ...` and angle-bracket assertions inside `query`, `mutation`, and `asyncProcess` loaders because assertions only silence TypeScript and can hide Promise, response, or transport mismatches; repair the request or adapter typing instead.
 - `craft-ts/no-type-assertions-in-craft-code`: forbids TypeScript type assertions in authored Craft code, including `as const` and angle-bracket assertions; the narrow empty seed is allowed where an initial value is declared (`state('draft', undefined as Draft | undefined)`, `state('status', null as Status | null)`): the literal is `undefined` or `null`, the asserted union contains that same empty member, and the assertion is a variable initializer, class field, call argument, or a member of an object/array literal in one of those positions. A return value, an assignment, an operand, `null as T`, or a chained `as unknown as T` is still refused. Use correct API typing or `satisfies` for shape validation. Low-level technical adapters may disable this rule locally when an explicit runtime boundary cast is unavoidable.
 - `craft-ts/no-explicit-resource-loader-type`: forbids explicit parameter and return annotations on `query`, `mutation`, and `asyncProcess` loaders; let the resource infer its contract from `params`, `method`, and the yielded operations instead of writing `Generator<...>` or `{ params: string }`
@@ -15723,7 +15964,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action. To act on a list item, read the item and call one action with its data: see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/no-dom-closest-in-template-handler`: forbids `.closest(...)` inside a template event handler (a DOM event property, `onXxx`, or a generator prop such as `trigger: function* () {}`). It is the symptom of an item's data written into the DOM (`value`, `data-id`) and read back from `event.target`; read the item in the handler instead, see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/prefer-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
-- `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertQueryCache(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `eslint --fix` does not decide which replacement matches the intent.
+- `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertQueryCache(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `oxlint --fix` does not decide which replacement matches the intent.
 - `craft-ts/no-transition-actions`: forbids `query.call(...)`, `mutation.mutate(...)`, `asyncProcess.method(...)`, `state.restore(...)`, and `source$.emit(...)` inside `transitionStep(...)`. Trace the event's producer first: emit external events at their real boundary and consume them with `on$(source$, ...)`; for values derived by `on$(toChanges(...), ...)`, keep the value in the machine, register the reaction under its destination `transitionStep(...)`, and pass it to `transit(value)` with a `transitionGuard(({ from, event }) => ...)`. `transit()` targets the step that declares it. If this requires an insertion-level `currentStep()` router or state changes after acceptance, treat it as an API gap. See [Recomputations as transition triggers](/guide/state/state-machines#recomputations-as-transition-triggers).
 - `craft-ts/require-craft-resource-trigger-yield`: requires those triggers to use `yield*` inside generator functions, while ordinary UI callbacks may keep imperative calls
 - `craft-ts/require-craft-method-for-yieldable-callback`: requires an event callback in a `craftComponent` template — a DOM event prop (`click`, `change`, `onClick`, …) or a component `Output` — to wrap yieldable Craft method calls in `craftMethod(...)`; render callbacks such as `matchNode` handlers, `forNode` renders or slots are not checked. See [Wrap event callbacks that call yieldable methods](#wrap-event-callbacks-that-call-yieldable-methods)
@@ -15746,7 +15987,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-raw-class`: requires every `class:` binding — on an element, in `attrs`, on a component `host` — to trace back to a sheet imported from a `*.style` module: `sheet.key`, a `const` bound to one, an array of them, a typed input (a parameter or a member of one), or a function that only returns one. A string, a template literal, a conditional or an object of booleans is refused. A class assembled at render time is a visual state nothing recorded, so the [visual matrix](/guide/style/testing) would enumerate what the sheets declare while the DOM shows something else; and a sheet declared outside a `*.style.ts` is never evaluated by the build, so its class has no CSS. Make the variation an axis and set a `data-*` attribute. A class from the `/style` entry of a package outside `@craft-ts` (`@acme/kit/style`) is refused with its own message: wrap what you need in a [local CraftTS adapter](#external-style-entries)
 - `craft-ts/no-inline-style`: restricts `style:` to `assign(...)` from `@craft-ts/style` — or an array of them, an object spreading only them, a conditional whose branches are all of them, or a function that only returns them. What varies at runtime is a typed variable (`cssVars` + `assign`), read by a sheet; `attrs.style` is always refused
 - `craft-ts/no-component-css`: forbids every `.css` import except `virtual:craft-style.css`. Global rules go in [`craftGlobalStyles`](/guide/style/foundation), fonts in `defineFont`
-- `craft-ts/no-forbidden-eslint-disable`: requires a reason on every directive that disables a design-system rule — `// eslint-disable-next-line craft-ts/no-raw-class -- markdown output carries its own classes`. The reason is what the reviewer decides on in Review Attest. It also forbids disabling the rules listed in `.craft/eslint-disable-policy.json`. A blanket `eslint-disable` silences this rule too, so it cannot be reported here; Review Attest lists it
+- `craft-ts/no-forbidden-oxlint-disable`: requires a reason on every directive that disables a design-system rule — `// oxlint-disable-next-line craft-ts/no-raw-class -- markdown output carries its own classes`. The reason is what the reviewer decides on in Review Attest. It also forbids disabling the rules listed in `.craft/oxlint-disable-policy.json`. A blanket `oxlint-disable` silences this rule too, so it cannot be reported here; Review Attest lists it
 - `craft-ts/no-raw-css-value`: forbids a string or number literal as an argument to a `@craft-ts/style` helper — `p('12px')`, `bg('red')`. If the scale is missing the step, add it to the scale; if the value genuinely cannot be proven, `unsafeLength('13px', reason)` compiles and makes the debt countable in the [graph](/guide/style/testing#what-the-graph-adds). A variable read written as a string — `color('var(--host-accent)')` — is reported as `rawVar`: declare the variable with `cssVars(...)` when the view owns it; when the host page owns it, import the host's CraftTS style contract, or write an adapter that provides one ([variables owned by the host page](/guide/style/tokens#host-variables))
 - `craft-ts/no-free-has`: forbids a hand-written `:has()` in styles. It reaches across the component boundary, so what a component looks like depends on markup it does not own — a state the matrix cannot enumerate. Use the `descendant` axis, which is a closed set and carries its own test driver
 - `craft-ts/style-file-boundary`: restricts a `*.style.ts` to style-vocabulary imports. The [build plugin](/guide/style/setup) imports the file in Node to read what it registered, so an application import would run application code at build time. A relative import of another style module may use the NodeNext spelling (`./tokens.style.js`) only when it reaches a typed `*.style.ts` source or `*.style.d.ts` declaration; see [Style modules imported with NodeNext](#style-modules-imported-with-nodenext)
@@ -15779,13 +16020,13 @@ const items = (yield* todos.value()) ?? [];
 
 ## Avoid nested ternaries in application code
 
-New apps generated by `craft create` enable ESLint's built-in
-[`no-nested-ternary`](https://eslint.org/docs/latest/rules/no-nested-ternary)
+New apps generated by `craft create` enable Oxlint's built-in
+[`no-nested-ternary`](https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-nested-ternary.html)
 at `error` for TypeScript application sources (not tests). Existing apps and
 users of the Craft plugin presets alone are unaffected. A single ternary is
 fine in ordinary code; templates still follow `prefer-craft-template-blocks`.
 Rewrite multi-way expressions as named decisions, guard clauses, or an
-exhaustive match. There is no `eslint --fix` for this rule.
+exhaustive match. There is no `oxlint --fix` for this rule.
 
 ```ts
 // Before: rejected in generated app code.
@@ -15959,25 +16200,29 @@ contains worked examples. A clean lint run does not justify making these
 rules blocking: for example, a keyed row can intentionally snapshot its input
 for a stable persistence identity.
 
-If the app has not enabled the preset, create a temporary flat-config overlay
-beside its ESLint config. Keep its existing parser, options and rules:
+If the app has not enabled the preset, create a temporary config
+beside its Oxlint config, which keeps the existing rules:
 
-```js
-// eslint.review.config.mjs
-import base from './eslint.config.mjs';
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+```ts
+// oxlint.review.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
+import base from './oxlint.config.mts';
 
-export default [
-  ...base,
-  {
-    files: ['src/**/*.ts'],
-    ignores: ['**/*.spec.ts', '**/*.test.ts'],
-    ...craftRules.configs.declarative,
-  },
-];
+export default defineConfig({
+  extends: [base],
+  overrides: [
+    {
+      files: ['src/**/*.ts'],
+      excludeFiles: ['**/*.spec.ts', '**/*.test.ts'],
+      jsPlugins: craftRules.configs.declarative.jsPlugins,
+      rules: craftRules.configs.declarative.rules,
+    },
+  ],
+});
 ```
 
-Run `npx eslint --config eslint.review.config.mjs 'src/**/*.ts'` from the app
+Run `npx oxlint --config oxlint.review.config.mts src` from the app
 without `--fix`, adapt the paths to the review scope, and remove the temporary
 config afterwards. A zero exit code only means there are no blocking errors;
 read the warnings before finishing the review.
@@ -16084,16 +16329,16 @@ yield* query(
 with a directive that says why:
 
 ```typescript
-// eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: no page reads one of its results
+// oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: no page reads one of its results
 yield* query('search', { params: term, loader: findProducts });
 ```
 
-The reason is required: `no-forbidden-eslint-disable` reports a
+The reason is required: `no-forbidden-oxlint-disable` reports a
 `craft-ts/prefer-insert-entity-cache` directive without `-- <why>`, as it does
-for the design-system rules. A blanket `/* eslint-disable */` is out of its
+for the design-system rules. A blanket `/* oxlint-disable */` is out of its
 reach, as for them.
 
-**Limit.** ESLint sees one file. The rule cannot know whether a reader of the
+**Limit.** Oxlint sees one file. The rule cannot know whether a reader of the
 same entity exists elsewhere, so it reports every list of entities, and the
 reason on a directive is what a reviewer reads. A check on the architecture
 graph (two queries of the same element type with no cache in common) would be
@@ -16325,7 +16570,7 @@ anew. The state goes back to its initial value, and a query loads, changes its
 status and runs the factory again, without end.
 
 `craft-ts/no-component-primitive-read` is an error in the `recommended` and
-`plainFrontend` presets. `eslint --fix` does not move the read: only you know which
+`plainFrontend` presets. `oxlint --fix` does not move the read: only you know which
 binding needs it.
 
 ```ts
@@ -16439,7 +16684,7 @@ dependency: in the request that needs it, not in the service's preamble.
 
 The rule leaves a read alone when anything else uses it, whether in the body
 (`craftExpose('server', server)`), in a `craftComputed` or `craftMethod`, in
-another property of the config, or through a destructuring. The editor offers the move as a **suggestion**, never as `eslint --fix`, because the read
+another property of the config, or through a destructuring. The editor offers the move as a **suggestion**, never as `oxlint --fix`, because the read
 moves from when the service is built to each evaluation. With several uses in one generator
 `params` or `loader`, it declares `const x = yield* Service()` once at the top of that
 callback. Otherwise, when each use is directly in a generator callback, it reads the service
@@ -16680,7 +16925,7 @@ extracted factories, `h('tag')`), not only `craftComponent` argument 3.
 
 See [Accessibility](/guide/components/accessibility).
 
-The two migration rules also expose a VS Code ESLint Quick Fix suggestion that inserts a temporary local disable comment with the intended migration note when you need to unblock a file before doing the full refactor.
+The two migration rules also expose a VS Code Oxlint Quick Fix suggestion that inserts a temporary local disable comment with the intended migration note when you need to unblock a file before doing the full refactor.
 
 The template and reactivity rules are intentionally diagnostic-only: replacing a
 resource or subscription can change lifecycle and error semantics, so the rule
@@ -16815,8 +17060,8 @@ div({ class: isActiveClass });
 ```
 
 Literal and otherwise static values are still allowed, as are reads performed
-from DOM events and `onXxx` output callbacks. Because the rule is type-aware,
-the ESLint parser must use `projectService: true` or a TypeScript `project`.
+from DOM events and `onXxx` output callbacks. The rule is type-aware: it
+reads the types from the `tsconfig.json` nearest to the file.
 
 The same rule rejects helper calls and data transformations inside a binding,
 even when the reactive value was first copied into a local variable. This keeps
@@ -16849,7 +17094,7 @@ span({ class: ui.listLinkTitle }, function* () {
 });
 ```
 
-There is no autofix: ESLint cannot choose the owning insertion, computed name,
+There is no autofix: Oxlint cannot choose the owning insertion, computed name,
 or view-model shape. Craft primitive reads and calls used to construct render
 nodes remain allowed, as do message-catalog interpolation helpers and DOM
 event/output callbacks.
@@ -16887,7 +17132,7 @@ the indicator belongs somewhere else than around the data, answer the states of
 the settled read with [`asyncStateNode`](../components/async-state-node.md) —
 the read stays `settledValue`, and the rule has nothing to say about it. A raw
 `value` stays flagged even when an `asyncStateNode` names the same resource.
-There is no `eslint --fix`: automatically switching to a suspending
+There is no `oxlint --fix`: automatically switching to a suspending
 read would change what the user sees. A direct `forNode` over a recognized
 resource's `settledValue` with literal options needs `empty`. Use `empty: () => []`
 for an intentionally silent result. Ordinary loops, computed aliases and spread
@@ -16931,7 +17176,7 @@ button(
   },
 );
 
-// After `eslint --fix`.
+// After `oxlint --fix`.
 button({ click: press }, label);
 ```
 
@@ -16992,8 +17237,8 @@ matchNode.exhaustive(Job.phase, {
 });
 ```
 
-The rule requires type information (`parserOptions.projectService` or
-`project`): it identifies yieldable methods and component outputs from their
+The rule requires type information, which it reads from the nearest
+`tsconfig.json`: it identifies yieldable methods and component outputs from their
 types. Without it, the rule reports a single `missingTypeInfo` diagnostic
 instead of checking callbacks.
 
@@ -17105,13 +17350,13 @@ declaration:
 const playback = yield* ReplayPlayback();
 const { send, updateReplayViewport } = playback;
 
-// After `eslint --fix`.
+// After `oxlint --fix`.
 const { send, updateReplayViewport } = yield* ReplayPlayback();
 ```
 
 The rule is enabled at `error` in the `recommended` and `plainFrontend` presets, so
 generated apps receive it automatically. It reports any temporary whose only
-use is an object destructuring. `eslint --fix` handles adjacent `const`
+use is an object destructuring. `oxlint --fix` handles adjacent `const`
 declarations; when statements separate them, move the destructuring beside its
 `yield*` call manually because that preserves the evaluation order. Cases with
 type annotations or additional uses are left alone.
@@ -17129,7 +17374,7 @@ method on it, once:
 const random = yield* CraftRandomRuntime();
 yield* craftSleep(latency(random.next()));
 
-// After `eslint --fix`.
+// After `oxlint --fix`.
 yield* craftSleep(latency(yield* CraftRandomRuntime.next()));
 ```
 
@@ -17145,7 +17390,7 @@ read more than once, passed to another function, captured by a closure or a
 nested generator, read in a loop, destructured, declared with `let`, or used
 for a member without a shortcut (`temporal.schedule(...)`): the named handle is
 then doing real work. For a service resolver such as `LocalStorageService()`,
-`eslint --fix` applies only when the matching boundary (`LocalStorage`) is
+`oxlint --fix` applies only when the matching boundary (`LocalStorage`) is
 already imported; otherwise the rule reports without a fix, so import the
 boundary and remove the unused service import by hand. `ConsoleService().log`
 is not covered: `Console.log` records call-site metadata that the service does
@@ -17244,7 +17489,7 @@ at `'error'`, in **every** file: none of them waits for a file to import
 `@craft-ts/style`.
 
 To migrate a project in steps, turn the three binding rules off in **its own**
-ESLint config, with a `TODO` comment the migration removes:
+Oxlint config, with a `TODO` comment the migration removes:
 
 ```js
 {
@@ -17260,7 +17505,7 @@ ESLint config, with a `TODO` comment the migration removes:
 
 A genuine bypass — a third-party widget that ships its own CSS, HTML rendered
 from markdown — stays possible, one line at a time, with a reason:
-`// eslint-disable-next-line craft-ts/no-component-css -- vendor date picker ships its stylesheet`.
+`// oxlint-disable-next-line craft-ts/no-component-css -- vendor date picker ships its stylesheet`.
 
 The two migration rules also expose a VS Code quick fix that inserts a temporary
 local disable comment with the intended migration note, so you can unblock a
@@ -17270,7 +17515,7 @@ file before doing the full refactor.
 
 - [Routing setup](/guide/routing/setup) — where these rules are installed
 - [CLI automation](/guide/routing/automation) — the codemods they complement
-- [Architecture rules](/guide/testing/architecture) — graph-wide constraints ESLint cannot see
+- [Architecture rules](/guide/testing/architecture) — graph-wide constraints Oxlint cannot see
 - [Activating the style system](/guide/style/setup) — what the four style rules are guarding
 
 ### Reactive `forNode` indexes
@@ -17644,6 +17889,25 @@ const { User, provideUser } = craftService(
 const user = yield* User(); // User
 ```
 
+## How long a route service lives {#lifetime}
+
+The services a route provides live as long as its page is on screen:
+
+- They are kept while the next route runs its guards or waits for its data, as long as the page
+  being left is still displayed, and until a View Transition has swapped the page.
+- They are released right after the page has been removed: their `onDestroy` callbacks run, their
+  effects stop, and their pending requests are aborted, including a `mutation` that has not
+  answered yet. Going back to the route builds new ones.
+- A change of the URL that keeps the page, such as another query parameter, keeps them too.
+- With nested routes, leaving a child releases the services of the child alone. Leaving the parent
+  releases the child first, then the parent.
+- A route whose guard refuses or redirects, or that another navigation replaces, releases the
+  services its steps had built once the next route takes over. A component shown by the refusal
+  keeps them as long as it is on screen.
+
+State that must outlive the page, or a save that must finish after the user has left, belongs to a
+service provided higher: by a parent route that stays on screen, or by the app.
+
 ## Dependency tracking & route DI
 
 Everything yielded inside a `withProviders` factory is tracked at the type level and folded into the
@@ -17722,6 +17986,7 @@ generator and hand-roll each rejection by returning a `createUrlTree(...)`:
 
 ```ts
 canActivate: function* () {
+  const { createUrlTree } = yield* CraftRouter();
   const { user } = yield* CraftAuth(undefined, ({ user }) => ({ user }));
   if (!user()) {
     return createUrlTree(['/auth/login']); // not authenticated
@@ -17738,7 +18003,30 @@ canActivate: function* () {
 ```
 
 The rules are not reusable, the redirect logic is tangled with the checks, and nothing forces you to
-handle every rejection — forget a branch and it silently falls through.
+handle every rejection.
+
+## What lets a visitor in {#what-lets-in}
+
+Craft lists the answers that let a visitor in. Any other answer keeps the page
+closed.
+
+| Step          | Lets in                     |
+| ------------- | --------------------------- |
+| `canMatch`    | `true`                      |
+| `canActivate` | `true`, or an object (data) |
+| `holdUntil`   | its queries have a value    |
+
+The other answers of a guard:
+
+| Answer                                                         | Effect                                                          |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| a `craftException`                                             | its handler in `handleExceptions` decides                       |
+| `false`                                                        | goes back to the address left, or shows nothing without one     |
+| the result of `createUrlTree(...)`                             | redirects there                                                 |
+| `undefined`, `null`, a string, a number, a function, a promise | shows the global error component, with an error naming the step |
+
+A guard that forgets a `return` on one branch therefore closes the page instead
+of opening it.
 
 ## The solution: `craftGen` + a composing generator guard
 
@@ -17914,20 +18202,20 @@ What this changes:
 - **No data helper is generated.** The route used to publish its result in a generated
   `injectXxxResolvedData()`; now the component reads the query it already has.
 - **`holdUntil` runs once**, when the route is entered. It is not re-run while the route stays
-  active, exactly like the old `resolve`.
+  active, exactly like the old `resolve`, unless [the address changes](#when-the-address-changes).
 
 ### Migration note — no backward compatibility
 
 `resolve`, `craftResolve` and the generated `injectXxxResolvedData()` helpers are **removed**: a
 route that still writes `resolve` no longer compiles. Migrate each one:
 
-| Before | After |
-| --- | --- |
-| `resolve: craftResolve(function* () { … yield* craftUntilSettled(ref) … })` | `holdUntil: function* () { return (yield* Service()).ref; }` |
-| a check on the value inside the resolver (`if (empty) return craftException(…)`) | the same check in the **loader** of the query |
-| `catchTag('X', …)` giving a fallback value to the resolver | remove it, and handle `X` in `handleExceptions` |
-| `yield* injectXxxResolvedData()` in the component | `yield* ref.settledValue()` on the query |
-| a resolver that computes something that is not a query | move it into a query (or a `craftComputed`) of a service the page reads |
+| Before                                                                           | After                                                                   |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `resolve: craftResolve(function* () { … yield* craftUntilSettled(ref) … })`      | `holdUntil: function* () { return (yield* Service()).ref; }`            |
+| a check on the value inside the resolver (`if (empty) return craftException(…)`) | the same check in the **loader** of the query                           |
+| `catchTag('X', …)` giving a fallback value to the resolver                       | remove it, and handle `X` in `handleExceptions`                         |
+| `yield* injectXxxResolvedData()` in the component                                | `yield* ref.settledValue()` on the query                                |
+| a resolver that computes something that is not a query                           | move it into a query (or a `craftComputed`) of a service the page reads |
 
 ### `noop()` and a held query
 
@@ -17937,6 +18225,109 @@ query is already settled when the page mounts » is then gone, and the page's
 there. For a held query, prefer `redirectTo`, `renderComponent`, `stay()` or `globalError()`; use
 `noop()` only if the page reads the query without `settledValue()`.
 
+## Guards on several routes {#guards-on-several-routes}
+
+Every step declared on a route of the address runs, from the root to the leaf,
+before the page appears. It does not matter which of these routes has a
+`component`, `children`, `loadChildren` or only `data`:
+
+```ts
+craftRoute(
+  'admin',
+  {
+    canActivate: function* () {
+      yield* roleGuard(ROLES.ADMIN); // 1. protects every page below
+      return true;
+    },
+    loadChildren: () => import('./admin-routes').then((m) => m.adminRoutes),
+  },
+  {
+    /* handlers of the group */
+  },
+);
+
+// admin-routes.ts
+craftRoute(
+  'users/:userId',
+  {
+    component: UserPage,
+    canActivate: function* () {
+      yield* permissionGuard('users'); // 2. runs once the group let in
+      return true;
+    },
+  },
+  {
+    /* handlers of the page */
+  },
+);
+```
+
+- `canMatch` then `canActivate` of a route run before those of the route below. The first refusal
+  stops the rest.
+- `holdUntil` starts once the guards of its route have let in. The steps of the routes below do not
+  wait for its query, but the page does.
+- Each route answers its own exceptions, with its own handlers and its own providers.
+- A route without `component` has no place of its own: `renderComponent` and `globalError` draw in
+  the outlet that would have shown the page, instead of the page.
+- A route with `redirectTo` cannot have `canMatch`, `canActivate` or `holdUntil`: Craft throws when
+  the routes are created. Guard the route it leads to.
+- A route written without `craftRoute(...)` cannot have them either: the router throws when it
+  receives it.
+- A [preload](#preloading) runs these steps ahead. When a group gives guarded data and the page
+  below has steps of its own, they wait for the navigation.
+
+## A preload never lets a visitor in {#preloading}
+
+`router.preload(url)`, and a link with `preload: 'intent'` or `'render'`, prepare a route: they
+load the code of the page, create the injector and the services of the route, and run its steps so
+that the queries they read are loaded.
+
+Their answers are thrown away. At the navigation, `canMatch`, `canActivate` and `holdUntil` run
+again, so a visitor who signed out after hovering a link does not see the page, and one who signed
+in meanwhile does.
+
+- A guard runs at the preload **and** at the navigation: keep it free of side effects. The same is
+  true of an exception handler, which also runs at the preload when its step refuses.
+- A query already loaded answers at once, so `holdUntil` costs nothing more. A `holdUntil` that
+  calls the network itself, without a query, calls it twice.
+- A preload does not reload what it loaded. A query that says who is signed in must reload when
+  that changes (put it in its `params`), or the guard reads the old answer, with or without a
+  preload.
+
+The same rule holds during a navigation. A page with `holdUntil` starts the steps of the route
+below before it appears. Their answers are for an outlet the page mounts as it first renders. An
+outlet it mounts later, behind a button or inside content loaded afterwards, runs every step again.
+
+## When the address changes {#when-the-address-changes}
+
+An answer is about one address. When the address changes, the steps of a route run again if:
+
+- a **path param** of this route, or of a route above it, has changed;
+- or a step has **read** something that has changed: `route.params`, `route.queryParams`, or
+  `state.url`.
+
+```ts
+canActivate: function* (route) {
+  yield* shopAccess(route.params['shopId'], route.queryParams['preview']);
+  return true;
+},
+```
+
+Here `?preview=1` checks the access again, and `?page=2` does not.
+
+- While the check runs, the page left stays in place with its own params and guarded data. The new
+  page is then created with its own.
+- An answer about an address that has been left is ignored.
+- A change of fragment (`#part`) never checks again. A route that only decodes its params with
+  `pathParams` keeps its page.
+- A guard that redirects to the address it refuses stops there, and shows nothing.
+
+::: warning Read the query params from the arguments of the guard
+Craft follows what a step reads from `route` and `state`. It does not follow a query param read
+through `CraftRouter` or another service in `canMatch`, in `holdUntil`, in a guard that waits, or
+with `reactiveGuards: false`.
+:::
+
 ## Reactive guards
 
 While a route is active, its `canActivate` invariant stays **under observation** (live guards, on by
@@ -17944,6 +18335,11 @@ default). If a signal the guard reads changes — e.g. the user logs out and `Au
 the guard re-evaluates synchronously and applies [`handleExceptions`](/guide/concepts/exceptions) with
 `phase: 'active'`, so the target is never left rendered in an incoherent state. The reactive phase
 never re-runs `holdUntil` (no new pending). Opt out per route with `reactiveGuards: false`.
+
+[The same answers](#what-lets-in) let the visitor stay. `false`, the result of `createUrlTree(...)`
+and an error close the page too. A guard that has to **wait** when it runs again, with
+`craftUntilSettled` or `craftUntilDefined`, keeps the page meanwhile. A guard that waits for a
+request of its own is therefore checked on entry only: read a query of a service instead.
 
 ## How composition works
 
@@ -18036,9 +18432,10 @@ added. A typo'd code is caught the same way because the correctly-spelled key is
 
 ## Guarded data still flows through
 
-A `canActivate` guard's **success value** (anything other than `true`/`UrlTree`/…) becomes the
-route's [guarded data](/guide/routing/route-providers) — `craftException` returns are never
-treated as data:
+When a `canActivate` guard returns an **object**, it becomes the route's
+[guarded data](/guide/routing/route-providers). A `craftException` or the result of
+`createUrlTree(...)` is never treated as data, and a string or a number is
+[not an answer](#what-lets-in): put it in an object.
 
 ```ts
 const authGuard = craftGen(
@@ -18367,26 +18764,29 @@ that holds on a query is detailed in
 
 Every handler receives a `CraftExceptionHandlerContext` typed for its exception code:
 
-| Field             | Type / purpose                                                                                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `exception`       | The complete typed `craftException`, including `code`, `scope`, and `payload`.                                                                                            |
-| `payload`         | The typed payload passed as the second argument of `craftException(...)`.                                                                                                 |
-| `phase`           | `'enter'` during initial activation, `'active'` during a live guard re-check.                                                                                             |
-| `router`          | The active `Router` instance.                                                                                                                                             |
-| `createUrlTree`   | Bound `Router.createUrlTree`, useful for building a redirect with query params or fragments.                                                                              |
-| `navigate`        | Bound `Router.navigate`. Imperative; prefer returning `yield* redirectTo(...)`.                                                                                           |
-| `navigateByUrl`   | Bound `Router.navigateByUrl`. Imperative; prefer a redirect outcome.                                                                                                      |
-| `redirectTo`      | Typed internal redirect checked against `META_PATHS`; yields `CraftRouter`.                                                                                               |
-| `redirectUrl`     | Explicit escape hatch for an opaque string URL or `UrlTree`.                                                                                                              |
-| `renderComponent` | Builds an outcome that renders a dedicated component.                                                                                                                     |
-| `globalError`     | Delegates rendering to the application-wide error component.                                                                                                              |
-| `stay`            | Restores the previous URL and keeps the triggering page.                                                                                                                  |
-| `noop`            | Continues to the target despite the exception. Rare: reserve it for a page that prints the error itself. On a `holdUntil` route the query stays in exception (see below). |
+| Field             | Type / purpose                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `exception`       | The complete typed `craftException`, including `code`, `scope`, and `payload`.                                                                                           |
+| `payload`         | The typed payload passed as the second argument of `craftException(...)`.                                                                                                |
+| `phase`           | `'enter'` during initial activation, `'active'` during a live guard re-check.                                                                                            |
+| `router`          | The active `Router` instance.                                                                                                                                            |
+| `createUrlTree`   | Bound `Router.createUrlTree`, useful for building a redirect with query params or fragments.                                                                             |
+| `navigate`        | Bound `Router.navigate`. Imperative; prefer returning `yield* redirectTo(...)`.                                                                                          |
+| `navigateByUrl`   | Bound `Router.navigateByUrl`. Imperative; prefer a redirect outcome.                                                                                                     |
+| `redirectTo`      | Typed internal redirect checked against `META_PATHS`; yields `CraftRouter`.                                                                                              |
+| `redirectUrl`     | Explicit escape hatch for an opaque string URL or `UrlTree`.                                                                                                             |
+| `renderComponent` | Builds an outcome that renders a dedicated component.                                                                                                                    |
+| `globalError`     | Delegates rendering to the application-wide error component.                                                                                                             |
+| `stay`            | Restores the previous URL and keeps the triggering page.                                                                                                                 |
+| `noop`            | Skips the failed step; later steps still run. Rare: reserve it for a page that prints the error itself. On a `holdUntil` route the query stays in exception (see below). |
 
 **Redirect first, `noop()` last.** A handler can send the user away, so the usual answer to a
 failed route is a redirect (to a not-found page, a login) or a dedicated component, not "nothing
 happens". `noop()` is for a page that renders the exception itself, such as a user page that prints
 "No such user." from its own query; if the page cannot show the failure, redirect.
+
+`noop()` skips the step that failed and nothing else. After a `noop()` on `canMatch`, `canActivate`
+and `holdUntil` still run and can still refuse.
 
 ::: warning `noop()` on a held query
 A `noop()` handler mounts the target **while the query behind `holdUntil` is in exception**. The
@@ -18409,7 +18809,7 @@ Each handler receives a context and returns an outcome constructor:
 | `renderComponent(descriptor)` | Render a DI-checked `{ component \| loadComponent }` descriptor; the component carries its dependency contract. |
 | `globalError()`               | Render the application-wide error component (see [global error component](./global-error-component.md)).        |
 | `stay()`                      | Cancel the navigation; restore the previous URL (stay on the triggering page).                                  |
-| `noop()`                      | Render the target anyway. On a `holdUntil` route the held query is still in exception.                          |
+| `noop()`                      | Skip the failed step and go on. On a `holdUntil` route the held query is still in exception.                    |
 
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A
@@ -18808,7 +19208,7 @@ type _CanRunPending = CanRun<_CheckPendingDI>;
 
 A service the skeleton injects but nothing provides becomes a TypeScript error on `_CanRunPending`
 (`The X service is not provided in pending component: photos/:photoId`). The
-`craft-ts/require-pending-component-di-check` ESLint rule **generates and refreshes this whole block**
+`craft-ts/require-pending-component-di-check` Oxlint rule **generates and refreshes this whole block**
 from `pendingComponent` on `--fix` — resolving the skeleton's dependency metadata and deriving the
 auto-provided service names from the route's path params + payload.
 
@@ -18935,7 +19335,7 @@ route's handler is more precise. See
 When a route exception handler delegates to `globalError()`, the outlet renders one
 application-wide error component and feeds it the exception. That component can read **all** of its
 possible exceptions — typed and exhaustive — because the codes routed to it are mirrored in a global
-registry maintained automatically by ESLint.
+registry maintained automatically by Oxlint.
 
 ## Register the component
 
@@ -19005,7 +19405,7 @@ declare module '@craft-ts/core' {
 }
 ```
 
-**Do not edit this block by hand.** The `craft-ts/global-exception-registry-match` ESLint rule
+**Do not edit this block by hand.** The `craft-ts/global-exception-registry-match` Oxlint rule
 detects every `handleExceptions` handler that calls `globalError()` and keeps the registry in sync:
 
 ```bash
@@ -19294,13 +19694,13 @@ The local component receives the same `injectCraftRouteLoadError()` and
 ## DI checks
 
 Route-load error components participate in the same generated DI checks as other error surfaces.
-The ESLint rule `craft-ts/require-exception-component-di-check` generates
+The Oxlint rule `craft-ts/require-exception-component-di-check` generates
 `RouteExceptionComponentCheckedDI` checks for:
 
 - global `withRouteLoadError(...)` components;
 - route-local `provideRouteLoadErrorComponent(...)` components.
 
-Run ESLint with `--fix` after adding or changing a route-load error component:
+Run Oxlint with `--fix` after adding or changing a route-load error component:
 
 ```bash
 npx nx lint your-app --fix
@@ -19758,7 +20158,9 @@ const UserCard = craftComponent(
 ```
 
 An `Input<T>` **is a yieldable reader** — `yield* user()` reads the current
-value. An `Output<H>` is a plain callback: call it.
+value. An `Output<H>` is a plain callback: call it. From a generator, use
+`yield* emitOutput(inputs.pick, value)` (`@craft-ts/core`): it also runs a handler
+written as a generator, and accepts an output the caller left out.
 
 Rendering a child is a function call, so there is no binding layer to get wrong:
 
@@ -19886,8 +20288,8 @@ import { appConfig } from './app.config';
 bootstrapCraft({ config: appConfig });
 ```
 
-`bootstrapCraft` builds the root injector, runs the app-start hooks, then
-mounts the root component into `<craft-root>` (or the element you pass as
+`bootstrapCraft` builds the root injector, runs the app-start hooks, waits
+for them, then mounts the root component into `<craft-root>` (or the element you pass as
 `host`).
 
 ## Pitfalls
@@ -19951,7 +20353,7 @@ Use a stable item key such as `user.id` for reorderable lists. There is no
 numeric render-callback overload: replace `index + 1` with
 `(yield* index()) + 1` inside a generator binding. Interpolation of the reader
 (`String(index)` or `` `${index}` ``) is rejected by
-[`craft-ts/no-raw-for-index`](/guide/routing/eslint-rules#reactive-fornode-indexes).
+[`craft-ts/no-raw-for-index`](/guide/routing/oxlint-rules#reactive-fornode-indexes).
 
 ## Overlays outside the component DOM
 
@@ -19985,7 +20387,7 @@ npm install --save-dev @craft-ts/style-testing
 
 `@craft-ts/style` carries the vocabulary — tokens, kinds, typed custom
 properties, axes, sheets, obligations. `@craft-ts/dev-tools` carries the
-`craft-graph` contrast command and the ESLint guard rails.
+`craft-graph` contrast command and the Oxlint guard rails.
 `@craft-ts/style-testing` carries the optional scenario matrix and the drivers
 that reach each of its points; it never ships to the browser, so it belongs in
 `devDependencies` when visual scenarios or attestation are enabled.
@@ -21632,7 +22034,7 @@ required: 4.5:1
 Every line is there because a report missing it sends you to the wrong file:
 
 - **scenario** — the exact combination. Not "the warning button": the warning
-  button *under the pointer*, which is often the only failing one.
+  button _under the pointer_, which is often the only failing one.
 - **foreground / background** — the token name first, then the value, then the
   chain that produced it. `ui.accent.warning.dark` tells you which token to
   change; `dsButton-root → --dsButton-bg` tells you which rule put it there.
@@ -21645,11 +22047,11 @@ print five identical lines.
 
 ## The two halves, and why only one of them fails a build
 
-| | `--palette-contrast` | `--style-contrast` |
-|---|---|---|
-| reads | the dump alone | the dump **and** the templates |
+|         | `--palette-contrast`                | `--style-contrast`                           |
+| ------- | ----------------------------------- | -------------------------------------------- |
+| reads   | the dump alone                      | the dump **and** the templates               |
 | answers | every pair your palette can express | every pair an element is actually painted in |
-| verdict | informative | **blocking** |
+| verdict | informative                         | **blocking**                                 |
 
 A palette of twenty tokens has hundreds of pairs and an application renders a
 few dozen of them. Failing a build on `ui.text.onAccent` over
@@ -21670,7 +22072,7 @@ analysis looked and found nowhere" are different answers.
 
 Two consequences worth knowing before you argue with a report:
 
-- `text.lg` is `1.125rem` — **18px** — so a bold title at that size is *normal*
+- `text.lg` is `1.125rem` — **18px** — so a bold title at that size is _normal_
   text and needs `4.5:1`. It misses the large threshold by half a pixel.
 - `600` is not bold. WCAG says "bold" without a number and CSS says bold is
   700; reading `600` as bold would lower a threshold on an ambiguity, which is
@@ -21808,7 +22210,7 @@ with its reason — never a pass:
 External stylesheets, inline styles outside CraftTS, `canvas`, text inside SVG,
 generated pseudo-element content, filters and blend modes do not necessarily
 enter the typed style dump. The analyser cannot emit an `indeterminate` for a
-declaration it never receives. The `typedCss` ESLint preset refuses hand-written
+declaration it never receives. The `typedCss` Oxlint preset refuses hand-written
 `:hover`, but this is not a general CSS crawler.
 
 The large-text threshold is calculated from CSS pixels and weight. The analyser
@@ -21819,14 +22221,14 @@ been validated separately.
 
 ### What `indeterminate` means, and why it fails by default
 
-| reason | what happened |
-|---|---|
-| `unknown-foreground` | nothing readable sets the text colour |
-| `unknown-background` | nothing in the chain paints an opaque surface |
-| `unknown-font-size` | the size is not a length this can turn into pixels |
-| `unsupported-background` | an image, a gradient, a blend, or an alpha |
-| `dynamic-style` | the class is assembled at runtime |
-| `incomplete-render-context` | the component is rendered somewhere unanalysed |
+| reason                      | what happened                                      |
+| --------------------------- | -------------------------------------------------- |
+| `unknown-foreground`        | nothing readable sets the text colour              |
+| `unknown-background`        | nothing in the chain paints an opaque surface      |
+| `unknown-font-size`         | the size is not a length this can turn into pixels |
+| `unsupported-background`    | an image, a gradient, a blend, or an alpha         |
+| `dynamic-style`             | the class is assembled at runtime                  |
+| `incomplete-render-context` | the component is rendered somewhere unanalysed     |
 
 **Indeterminate results fail the run.** `--allow-indeterminate` downgrades them
 to warnings, and you have to type it. A check whose default treats "I could not
@@ -21882,7 +22284,7 @@ needed for visual scenarios and attestation.
 1. Name each palette: `definePalette('ui', spec)`. Nothing else changes.
 2. Turn hand-written `:hover` rules into `when(interaction.hover, …)` and add
    `interaction` to those sheets' budgets. `prefer-hover-axis` finds them.
-3. Enable `craftRules.configs.typedCss.rules` in ESLint. It refuses the raw hover
+3. Add `craftRules.configs.typedCss` to the `extends` of your Oxlint config. It refuses the raw hover
    that the analysis would otherwise not see.
 4. Add `dumpPath: '.craft/style-graph.json'` to `craftStyle()` in
    `vite.config.ts` and keep `virtual:craft-style.css` imported at app entry.
@@ -23119,31 +23521,33 @@ Perform writes from DOM events, outputs, mutations, or explicit business
 effects. Purity makes a binding safe to evaluate whenever one of its
 dependencies changes.
 
-## Enforce the model with ESLint
+## Enforce the model with Oxlint
 
-Enable both renderer rules with type-aware ESLint configuration:
+Both renderer rules are in the `recommended` preset. To enable them alone:
 
-```js
-export default [
-  {
-    files: ['**/*.ts'],
-    languageOptions: {
-      parserOptions: { projectService: true },
-    },
-    rules: {
-      'craft-ts/require-reactive-template-bindings': 'error',
-      'craft-ts/no-render-writes': 'error',
-    },
+```ts
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
+
+export default defineConfig({
+  jsPlugins: craftRules.configs.recommended.jsPlugins,
+  rules: {
+    'craft-ts/require-reactive-template-bindings': 'error',
+    'craft-ts/no-render-writes': 'error',
   },
-];
+});
 ```
+
+They read TypeScript types from the `tsconfig.json` nearest to each file, with
+nothing to configure.
 
 - `require-reactive-template-bindings` rejects direct reads of signals,
   Craft values, and component inputs during VNode construction.
 - `no-render-writes` rejects detectable `set`, `update`, and `mutate` calls from
   templates and binding callbacks while allowing event and output handlers.
 
-See the [ESLint rules reference](/guide/routing/eslint-rules) for the complete
+See the [Oxlint rules reference](/guide/routing/oxlint-rules) for the complete
 configuration.
 
 ## What you should observe
@@ -23176,7 +23580,7 @@ the DOM they served.
 5. Pass changing component inputs as yieldable readers.
 6. Express structural changes with `ifNode`, `forNode`,
    `matchNode.exhaustive`, or `deferNode`.
-7. Enable the two ESLint rules and remove every direct reactive template read.
+7. Enable the two Oxlint rules and remove every direct reactive template read.
 
 Continue with [Components](/guide/components/) for the complete
 `craftComponent` model or [Observability](/guide/advanced/observability) to
@@ -23385,7 +23789,7 @@ Set CSS `touch-action` to match the interaction: use `none` when the gesture
 must own touch movement, or preserve vertical page scrolling for horizontal
 swipes with `pan-y`.
 
-The `prefer-craft-pointer-gestures` ESLint rule flags files that combine native
+The `prefer-craft-pointer-gestures` Oxlint rule flags files that combine native
 pointer listeners, coordinate tracking, and gesture phases. It has no autofix:
 move the interaction to `drag` or `swipe`, or wrap durable Craft work in
 `runCraftReplayTrigger(...)` when the gesture is genuinely custom.
@@ -23420,7 +23824,7 @@ event pipeline, including event hooks and generator callbacks. Use the event
 name as the key, such as `click`, `submit`, or `keydown`. Do not also put that
 event in the element's props; `eventAction` rejects duplicate handlers.
 
-The recommended ESLint rule `craft-ts/no-event-only-craft-method` and the
+The recommended Oxlint rule `craft-ts/no-event-only-craft-method` and the
 default architecture rule `no-event-only-craft-method` report a `craftMethod`
 that only modifies an event and delegates to one action, even when that method
 is declared in a different file from the element.
@@ -23591,7 +23995,7 @@ import {
 } from '@craft-ts/component';
 import {
   // This snippet deliberately demonstrates a low-level imperative directive input.
-  // eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+  // oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
   craftSignal,
   craftUse,
 } from '@craft-ts/core';
@@ -23677,6 +24081,25 @@ input({ type: 'email' }).pipe(
   CraftFieldDirective(loginForm.form.selectEmail()),
 );
 ```
+
+## Reach the element: a node directive
+
+When a component needs the DOM element itself (focus, measure, a third-party
+widget), write a node directive with `craftNodeDirective`. Its function receives
+the element, already attached to the document, and may return a cleanup:
+
+```ts
+const autofocus = craftNodeDirective('autofocus', [], ({ element }) => {
+  const field = element as HTMLInputElement;
+  field.focus();
+  return () => field.blur();
+});
+
+input('query', { type: 'search' }).pipe(autofocus);
+```
+
+The cleanup runs when the element is removed. A node directive is piped onto an
+element, not onto a component call: `Search({}).pipe(autofocus)` throws.
 
 ## Composition rules
 
@@ -23970,7 +24393,7 @@ snapshot.
   content. Raw `value`, `status` and `isLoading` reads do participate (see
   [Raw reads carry the same obligations](./async-state-node.md#raw-reads-carry-the-same-obligations)),
   but `hasValue()` and a function-form `craftComputed` (which cannot read a
-  yieldable ref) do not. The [ESLint rule](../routing/eslint-rules.md#keep-async-results-visible-to-the-template-checker)
+  yieldable ref) do not. The [Oxlint rule](../routing/oxlint-rules.md#keep-async-results-visible-to-the-template-checker)
   catches common unguarded bindings, not arbitrary data flow.
 - A component cannot yet delegate its answers to its caller: the checks are
   enforced on each `craftComponent` template. Delegation to the caller is
@@ -24571,7 +24994,7 @@ url: https://craft-ts.github.io/craft/guide/components/accessibility.md
 
 Craft already enforces exhaustive exceptions, `asyncStateNode`, and reactive
 templates. Accessibility follows the same DNA: **an illegal state doesn't
-compile, an omission is an ESLint error, the block runtime doesn't wait for
+compile, an omission is an Oxlint error, the block runtime doesn't wait for
 the author to remember.**
 
 Target: **WCAG 2.2 level AA**.
@@ -24581,7 +25004,7 @@ Target: **WCAG 2.2 level AA**.
 1. **Types** — `img` and `area` require `alt` (including a decorative `''`).
    Semantic helpers (`dialog`, `fieldset`, `table`, `iframe`, `h4`–`h6`,
    `svg`…) exist so the lint applies without going through `h()`.
-2. **ESLint `craft-ts/a11y`** — accessible name, labels, ARIA, no click on a
+2. **Oxlint `craft-ts/a11y`** — accessible name, labels, ARIA, no click on a
    `div`, `button` with `type`, `h()` forbidden when a named helper exists.
 3. **Block runtime** — `asyncStateNode` announces its indicators (`aria-live`,
    `aria-busy`), `catchNode` sets `role="alert"`, `deferNode` renders a keyboard
@@ -24593,17 +25016,13 @@ Target: **WCAG 2.2 level AA**.
 5. **Tests** — `toBeAccessible()` on the template helper.
 
 ```ts
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
 
-export default [
-  {
-    files: ['**/*.ts'],
-    plugins: { 'craft-ts': craftRules },
-    rules: {
-      ...craftRules.configs.a11y.rules,
-    },
-  },
-];
+export default defineConfig({
+  extends: [craftRules.configs.a11y],
+});
 ```
 
 The rules are `error` in the preset. A disable is a documented deviation,
@@ -24665,7 +25084,7 @@ button({
 });
 ```
 
-The fix is manual (no `eslint --fix`): replace the role-only element with the
+The fix is manual (no `oxlint --fix`): replace the role-only element with the
 native labelable element, or give the label text. Following HTML, a label
 without `htmlFor` labels only its **first** labelable descendant, and a
 hidden input is never labelled. An `htmlFor` whose id is not declared
@@ -24965,7 +25384,7 @@ Because those names belong to the root element, a component cannot use them as
 input names: an input called `title`, `id`, `slot`, `data-*`, `aria-*`, `error`
 or `onClick` would never reach the component. Give the input a
 component-specific name such as `titleText`; the
-[`craft-ts/no-reserved-component-input-name`](/guide/routing/eslint-rules#component-inputs-with-reserved-names)
+[`craft-ts/no-reserved-component-input-name`](/guide/routing/oxlint-rules#component-inputs-with-reserved-names)
 rule reports the declaration.
 
 Values can be reactive. The class stays constant; what moves is an attribute the
@@ -25166,8 +25585,8 @@ passed in the service's `$provided` and consumed by a `craftComputed` or a
 query's `params`, or through [`withDynamicProviders`](#providers-that-depend-on-a-condition).
 A provider that reads a signal directly in its factory does not make the scope
 reactive. Do not conditionally add, remove, or reorder providers. The recommended
-ESLint preset enforces this with
-[`craft-ts/require-fixed-component-provider-list`](/guide/routing/eslint-rules#fixed-component-provider-lists).
+Oxlint preset enforces this with
+[`craft-ts/require-fixed-component-provider-list`](/guide/routing/oxlint-rules#fixed-component-provider-lists).
 The callback must be a concise arrow returning an array literal, without spreads
 or provider-selection branches. Helpers may contain their own implementation
 logic; the rule checks the declared list only.
@@ -25380,7 +25799,7 @@ a separate component, reads it. Nothing in the card knows how the title is
 built.
 
 Names passed to `craftComponent` and `craftDirective` must be unique and match
-their declaration names. The dedicated ESLint rules detect missing or
+their declaration names. The dedicated Oxlint rules detect missing or
 inconsistent names.
 
 ## See Also
@@ -25977,7 +26396,7 @@ Never write the `CraftComponent<…>` arguments yourself.
 - [Components](/guide/components/)
 - [Scaling routes](/guide/routing/scaling): DI proofs and when they fail closed
 - [Testing components](/guide/testing/components)
-- [ESLint rules](/guide/routing/eslint-rules)
+- [Oxlint rules](/guide/routing/oxlint-rules)
 
 ---
 
@@ -25997,7 +26416,7 @@ That is not a preference. A class built in the browser, or a rule shipped as a
 string, is a visual state nothing recorded: the [visual matrix](/guide/style/testing)
 enumerates what the sheets declare, the [static contrast check](/guide/style/contrast)
 measures what the sheets write, and anything outside them is invisible to both.
-ESLint and the architecture suite therefore refuse every other route, and the
+Oxlint and the architecture suite therefore refuse every other route, and the
 one real exception is written down, with its reason, for someone to decide on.
 
 ## The shape
@@ -26123,12 +26542,12 @@ come from `@craft-ts/style` itself. An app has no `styles.css` to write.
 ## What refuses the other routes
 
 Per file, in `craftRules.configs.recommended`
-([details](/guide/routing/eslint-rules)):
+([details](/guide/routing/oxlint-rules)):
 
 - `no-raw-class` — a `class` that does not trace back to a sheet imported from a
   `*.style` module. A class from another package's `/style` entry is refused
   too: re-express what you need in a
-  [local CraftTS adapter](/guide/routing/eslint-rules#external-style-entries)
+  [local CraftTS adapter](/guide/routing/oxlint-rules#external-style-entries)
   built on your tokens and axes;
 - `no-inline-style` — a `style` that is not `assign(...)`;
 - `no-component-css` — any `.css` import other than `virtual:craft-style.css`;
@@ -26162,11 +26581,11 @@ that ships its own stylesheet — cannot be styled through a sheet. It is the on
 case, and it takes an explicit, reasoned bypass:
 
 ```ts
-// eslint-disable-next-line craft-ts/no-component-css -- vendor date picker ships its stylesheet
+// oxlint-disable-next-line craft-ts/no-component-css -- vendor date picker ships its stylesheet
 import 'vendor-date-picker/dist/picker.css';
 ```
 
-`no-forbidden-eslint-disable` refuses the directive without its reason. On the
+`no-forbidden-oxlint-disable` refuses the directive without its reason. On the
 architecture side, the bypass is a waiver in `architecture/waivers.ts`:
 
 ```ts
@@ -26278,7 +26697,7 @@ insertSelectFormTree(
 
 ## When an input drives an action
 
-The recommended ESLint preset enables
+The recommended Oxlint preset enables
 `craft-ts/require-form-for-input-action`. It catches the common interaction
 where an input writes a local value and a button later reads that value to call
 an action such as `mutation.mutate(...)` or `asyncProcess.method(...)`. The
@@ -27463,7 +27882,7 @@ is not stored directly. The Mega Form example keeps one array state, renders
 with `forms()` and `items()`, and uses `CraftFieldDirective` on each text input.
 Add and remove remain separate collection actions.
 
-The `no-positional-form-binding-in-keyed-row` ESLint rule is an error without
+The `no-positional-form-binding-in-keyed-row` Oxlint rule is an error without
 autofix. It diagnoses only a directly property-keyed `forNode` track (for
 example `item.id`) with an inline renderer whose second argument is the index,
 when the row's index feeds `.item(...)` in a `CraftFieldDirective` argument,
@@ -28993,7 +29412,7 @@ that is incompatible with `when`.
 
 `forNode` adds `<listName>: 'nonEmpty'` for its item template and
 `<listName>: 'empty'` for its empty template. Interactive helpers must use the
-named form (`button('increment', {}, '+')`): ESLint
+named form (`button('increment', {}, '+')`): Oxlint
 `craft-ts/require-interactive-local-name` requires the literal first argument,
 and `assertInteractiveElementNamed` requires that `data-craft-name` to be unique
 in the app. `craft-ts/template-element-name-unique` still forbids two
@@ -29561,7 +29980,7 @@ Three tools make that visible, from development to CI:
 | ----------------------------------------------------------------- | ------------------------------------- |
 | [the loop guard](#the-loop-guard-in-development)                  | while you use the app                 |
 | [`expectRouteToSettle`](#testing-that-a-page-settles)             | in a unit or end-to-end test          |
-| [the rules](#rules-that-require-the-tests) (architecture, ESLint) | when the test or the sleep is missing |
+| [the rules](#rules-that-require-the-tests) (architecture, Oxlint) | when the test or the sleep is missing |
 
 ## The loop guard, in development
 
@@ -29651,6 +30070,27 @@ exposes the same information on three channels:
 A runtime bridge turns a suspicion into an incident by reading
 `__CRAFT_LOOP_GUARD__.reports()` where it reads its other events.
 
+### Reactive cycles, always on
+
+A component body or an effect that writes a state it also reads can wake itself
+forever, together with another reader of that state. This does not need the loop
+guard: after 100 re-runs for one update, the effect that writes is stopped and a
+`CraftReactiveCycleError` (code `CRAFT_REACTIVE_CYCLE`) names it, with its
+component, in development and in production.
+
+Write from an event handler, a method or a mutation, or derive the value with
+`craftComputed`. The guard covers synchronous cycles only: a loop that goes
+through a request or a timer is reported by the loop guard above.
+
+### A loader that restarts itself
+
+A loader that writes a state its own `params` read asks for itself again. A
+`query` compares its `params` by content, so it stops there when the content is
+the same. `mutation` and `asyncProcess` run at each new params object, and a
+query whose content really changes at each run goes on: the guard reports both
+as `loader-restart`. Keep the written state out of `params`, or return only the
+fields the loader needs.
+
 ## Testing that a page settles
 
 `expectRouteToSettle` mounts the router outlet on a url, watches the page for a
@@ -29726,7 +30166,7 @@ searched in the project's directory.
 
 ### `craft-ts/require-loop-sleep-or-stop`
 
-ESLint. A `while` / `do` / `for` driven by `yield*` or `true` must suspend on
+Oxlint. A `while` / `do` / `for` driven by `yield*` or `true` must suspend on
 `craftSleep` — the suspension the temporal runtime cancels when the owner is
 destroyed, so the loop ends with it — or have a `break`, `return` or `throw`.
 
@@ -29904,11 +30344,13 @@ instead of creating a kind for every local symbol.
 
 ## 2. Write a collector
 
-A collector receives the shared `ts-morph` project and the source files already
+A collector receives the shared TypeScript project and the source files already
 selected by the graph's tsconfig. It returns a contribution; it does not call
 architecture rules or mutate a renderer.
 
 ```typescript
+import { Node, SyntaxKind } from '@craft-ts/dev-tools/graph-ast';
+
 const repositoryCollector: DependencyGraphCollector = {
   name: 'repository-backend',
 
@@ -29917,16 +30359,29 @@ const repositoryCollector: DependencyGraphCollector = {
     const edges = [];
 
     for (const sourceFile of sourceFiles) {
-      // Inspect declarations and calls with ts-morph here.
+      for (const call of sourceFile.getDescendantsOfKind(
+        SyntaxKind.CallExpression,
+      )) {
+        if (!Node.isIdentifier(call.getExpression())) continue;
+        // Inspect the call here.
+      }
       // Add a node or relation only when the syntax/type evidence is clear.
       void rootDir;
-      void sourceFile;
     }
 
     return { nodes, edges };
   },
 };
 ```
+
+The project runs on TypeScript 7.1 and is read-only. Its nodes, symbols and
+types keep the method names of ts-morph, but `Node` and `SyntaxKind` must come
+from `@craft-ts/dev-tools/graph-ast`: importing them from `ts-morph` compares
+the numbers of another TypeScript version and silently finds nothing. Read what
+you need during `collect`; symbols and types are gone once the graph is built.
+
+To test a collector without files on disk, use
+`new Project({ files: { '/a.ts': '…' } })` and close it with `project.close()`.
 
 Every contributed node needs a stable `id`, a `kind`, and a human-readable
 `label`. Every relation must point to nodes in the contribution or to nodes
@@ -30285,13 +30740,13 @@ replace Nx; it adds a graph Nx cannot see.
 
 ## Two graphs, two altitudes
 
-| | Nx | Craft |
-| --- | --- | --- |
-| Node | an app or a lib | a route, a service, a `GET users`, a `craftUnique` identity |
-| Edge | a TypeScript import (`static` / `dynamic` / `implicit`) | `depends-on`, `provides`, `calls`, `writes`, `checks`, … |
-| Question | who may import whom, and what should rerun? | who may yield whom, and who owns this endpoint? |
-| Enforcement | ESLint `@nx/enforce-module-boundaries` | Vitest on the graph (`assert*`, `noExclusiveLink`) |
-| Visualisation | `nx graph` — projects and tasks, `--affected` | `npx craft-graph --format html` — a route expanding into services and HTTP |
+|               | Nx                                                      | Craft                                                                      |
+| ------------- | ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Node          | an app or a lib                                         | a route, a service, a `GET users`, a `craftUnique` identity                |
+| Edge          | a TypeScript import (`static` / `dynamic` / `implicit`) | `depends-on`, `provides`, `calls`, `writes`, `checks`, …                   |
+| Question      | who may import whom, and what should rerun?             | who may yield whom, and who owns this endpoint?                            |
+| Enforcement   | Oxlint `@nx/enforce-module-boundaries`                  | Vitest on the graph (`assert*`, `noExclusiveLink`)                         |
+| Visualisation | `nx graph` — projects and tasks, `--affected`           | `npx craft-graph --format html` — a route expanding into services and HTTP |
 
 Nx orchestrates. Craft asserts.
 
@@ -30302,27 +30757,27 @@ providers, `yield*`, HTTP, storage. That is not a bug — the project graph is
 built to be cheap enough to drive CI. The holes appear as soon as you want to
 judge an **app**, not a workspace.
 
-| Nx sees | Nx misses | Craft counterpart |
-| --- | --- | --- |
-| `demo` imports `@craft-ts/core` | `yield* CheckoutApi` in the same app | `depends-on` |
-| Tags on a lib (`scope:admin`) | Two features that share one app | `assertPathBoundaries`, `noExclusiveLink` |
-| A circular import between libs | A service cycle `A → B → A` inside one tsconfig | `assertNoDependencyCycles` |
-| That `HttpClient` was imported | That `GET users` is called from two APIs | `assertHttpEndpointUnique` |
-| Nothing about storage keys | Two queries sharing a `craftUnique` identity | `assertCraftUnique` |
-| Nothing about unused type aliases | A commented-out `CanRun` that still compiles | `assertRouteDiProofs` |
-| Nothing about named buttons | Two interactive helpers sharing `data-craft-name` | `assertInteractiveElementNamed` |
+| Nx sees                           | Nx misses                                         | Craft counterpart                         |
+| --------------------------------- | ------------------------------------------------- | ----------------------------------------- |
+| `demo` imports `@craft-ts/core`   | `yield* CheckoutApi` in the same app              | `depends-on`                              |
+| Tags on a lib (`scope:admin`)     | Two features that share one app                   | `assertPathBoundaries`, `noExclusiveLink` |
+| A circular import between libs    | A service cycle `A → B → A` inside one tsconfig   | `assertNoDependencyCycles`                |
+| That `HttpClient` was imported    | That `GET users` is called from two APIs          | `assertHttpEndpointUnique`                |
+| Nothing about storage keys        | Two queries sharing a `craftUnique` identity      | `assertCraftUnique`                       |
+| Nothing about unused type aliases | A commented-out `CanRun` that still compiles      | `assertRouteDiProofs`                     |
+| Nothing about named buttons       | Two interactive helpers sharing `data-craft-name` | `assertInteractiveElementNamed`           |
 
 Three consequences follow.
 
 **An edge is an import, not DI.** `yield* CheckoutApi` does not cross a project
-boundary. Module-boundary ESLint never fires. The Craft graph records it as
+boundary. Module-boundary Oxlint never fires. The Craft graph records it as
 `depends-on`.
 
 **Isolation costs a library.** For `depConstraints` to protect a feature, that
 feature must be its own project — barrel, tags, often a build. Craft states
 the same intention on **folders** and on yield, without extracting forty libs.
 
-**ESLint judges a file.** `@nx/enforce-module-boundaries` sees one import.
+**Oxlint judges a file.** `@nx/enforce-module-boundaries` sees one import.
 `assertHttpEndpointUnique` and `assertRouteDiProofs` see the whole graph,
 including lazy `loadChildren` collections a parent proof never covers.
 
@@ -30335,15 +30790,15 @@ rewriting `@craft-ts/dev-tools`.
 The Craft graph is one TypeScript program (`analyzeDependencyGraph` takes one
 tsconfig). It does not become a build system.
 
-| Craft sees | Craft misses | Nx counterpart |
-| --- | --- | --- |
-| Who yields whom inside an app | Which projects CI should rerun | project graph + `nx affected` |
-| Folder lanes on `depends-on` | A deep import that bypasses a lib's `index.ts` | `enforce-module-boundaries` |
-| A duplicate `GET users` | Nest imported from a frontend project | `bannedExternalImports` |
-| A service cycle in `apps/shop` | `orders` ↔ `customers` as libs | circular project dependencies |
-| Craft TypeScript | Python, Nest, assets, configs | polyglot project graph, implicit deps |
-| A failing Vitest assertion | A generator that rewrites the file | Conformance fix generators |
-| Seconds of ts-morph analysis | Millisecond cache hits on unchanged libs | local / remote computation cache |
+| Craft sees                     | Craft misses                                   | Nx counterpart                        |
+| ------------------------------ | ---------------------------------------------- | ------------------------------------- |
+| Who yields whom inside an app  | Which projects CI should rerun                 | project graph + `nx affected`         |
+| Folder lanes on `depends-on`   | A deep import that bypasses a lib's `index.ts` | `enforce-module-boundaries`           |
+| A duplicate `GET users`        | Nest imported from a frontend project          | `bannedExternalImports`               |
+| A service cycle in `apps/shop` | `orders` ↔ `customers` as libs                | circular project dependencies         |
+| Craft TypeScript               | Python, Nest, assets, configs                  | polyglot project graph, implicit deps |
+| A failing Vitest assertion     | A generator that rewrites the file             | Conformance fix generators            |
+| Seconds of type-aware analysis | Millisecond cache hits on unchanged libs       | local / remote computation cache      |
 
 The Craft graph **asserts**. The Nx graph **executes**: what to build, test,
 cache, parallelise. Without Nx (or an equivalent), a green architecture suite
@@ -30361,16 +30816,16 @@ Nx tags Nest, React, Python, assets and config files.
 
 Same intention, different edge.
 
-| Intention | Nx | Craft | Trap |
-| --- | --- | --- | --- |
+| Intention                            | Nx                                                           | Craft                                                                            | Trap                                                                           |
+| ------------------------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | This layer must not talk to that one | `sourceTag: type:ui` → `onlyDependOnLibsWithTags: type:util` | `assertPathBoundaries` — `src/app/ui/**` must not `depends-on` `src/app/data/**` | Nx requires libs. Craft runs inside one tsconfig, on yield, not on the import. |
-| No cycles | `orders` → `customers` → `orders` (project imports) | `assertNoDependencyCycles` on services / `craftComputed` | A service cycle inside `apps/shop` is green for Nx and red for Craft. |
-| See the graph | `nx graph --affected` (projects or tasks) | `craft-graph --format html` centred on a route | One shows who rebuilds. The other shows who injects. |
+| No cycles                            | `orders` → `customers` → `orders` (project imports)          | `assertNoDependencyCycles` on services / `craftComputed`                         | A service cycle inside `apps/shop` is green for Nx and red for Craft.          |
+| See the graph                        | `nx graph --affected` (projects or tasks)                    | `craft-graph --format html` centred on a route                                   | One shows who rebuilds. The other shows who injects.                           |
 
 The `assertPathBoundaries` helper is the closest cousin of `depConstraints`.
 Nx tags **projects** and forbids TypeScript imports. Craft tags **folders** on
 the Craft graph and forbids `depends-on` (optionally `calls`) — including
-inside one app, where module-boundary ESLint does not run. Setup and examples:
+inside one app, where module-boundary Oxlint does not run. Setup and examples:
 [Architecture rules](/guide/testing/architecture#assertpathboundaries).
 
 ## How they complement
@@ -30378,12 +30833,12 @@ inside one app, where module-boundary ESLint does not run. Setup and examples:
 Do not recode `depConstraints` as Vitest, and do not recode Craft's AST
 analysis as an Nx Conformance rule. Each tool stays on its graph.
 
-| Keep Nx for | Keep Craft for |
-| --- | --- |
-| Monorepo layout, tags between libs, public API barrels | HTTP ownership, `craftUnique` identities |
-| `nx affected`, local / remote cache, task graph | Route DI proofs staying armed |
-| Banning an npm package by tag | Pure `craftComputed`, service-level cycles |
-| Generators, plugins, polyglot projects | `noExclusiveLink`, browser-boundary HTTP |
+| Keep Nx for                                            | Keep Craft for                             |
+| ------------------------------------------------------ | ------------------------------------------ |
+| Monorepo layout, tags between libs, public API barrels | HTTP ownership, `craftUnique` identities   |
+| `nx affected`, local / remote cache, task graph        | Route DI proofs staying armed              |
+| Banning an npm package by tag                          | Pure `craftComputed`, service-level cycles |
+| Generators, plugins, polyglot projects                 | `noExclusiveLink`, browser-boundary HTTP   |
 
 ::: warning Folder lanes are not affected CI
 Extracting Nx libraries gives you `nx affected`. It still does not prove a
@@ -30400,7 +30855,7 @@ Vitest on the Craft graph. Copy that layout from
 
 - [Architecture rules](/guide/testing/architecture) — helpers, catalog, Nx
   target
-- [ESLint rules](/guide/routing/eslint-rules) — local slips the graph cannot
+- [Oxlint rules](/guide/routing/oxlint-rules) — local slips the graph cannot
   autofix
 - [Learn: test what you wrote](/learn/10-testing)
 
@@ -30468,7 +30923,7 @@ The `serverFunctionScenarioCatalogViolations` graph check joins client-exposed
 server-function ids to an application-owned operation list. It reports a
 boundary without an operation, a catalog operation without a boundary, repeated
 operation or scenario ids, unknown codecs, orphan scenarios, and a scenario
-whose codec differs from its operation. ESLint checks the local input/output
+whose codec differs from its operation. Oxlint checks the local input/output
 schema declaration; the graph checks that the separate catalog describes the
 same boundary across files.
 
@@ -30679,11 +31134,11 @@ A rule is then a Vitest assertion on those lookups. The suite lives next to
 `e2e/`, in an `architecture/` folder, and runs in Node — no `TestBed`, no
 browser.
 
-ESLint already forbids local slips (`inject`, raw `HttpClient`) and can generate
+Oxlint already forbids local slips (`inject`, raw `HttpClient`) and can generate
 the route proof blocks. Architecture tests catch **graph-wide** slips those
 rules cannot see: a feature leaking into another, an endpoint called from two
 APIs, a duplicate storage key, a route or `app.config` error screen whose DI
-proof was never armed. See [ESLint rules](/guide/routing/eslint-rules).
+proof was never armed. See [Oxlint rules](/guide/routing/oxlint-rules).
 
 ## The graph vocabulary
 
@@ -30793,7 +31248,7 @@ That writes `tsconfig.graph.json`, `tsconfig.architecture.json`,
 `vitest.architecture.config.ts`, the `architecture/` suite (loader, catalog,
 baseline rules, and an `architecture.spec.ts`), an
 Nx `architecture` target or a `package.json` script, and ignores the generated
-catalog in the nearest flat ESLint config. `--write` overwrites the scaffold.
+catalog in the nearest Oxlint config. `--write` overwrites the scaffold.
 `--check` fails when the suite is missing or the generated tooling files
 drifted. `craft-migrate --write` runs this as its last step.
 
@@ -30914,7 +31369,7 @@ The imported catalog is what TypeScript autocompletes against. The rewrite
 keeps it in sync with the sources: after a rename, the next typecheck of the
 suite fails until the lookups are updated.
 
-Ignore the generated catalog in ESLint. Commit it so the first clone
+Ignore the generated catalog in Oxlint. Commit it so the first clone
 typechecks.
 
 Bootstrap with `npx craft-graph --project apps/your-app/tsconfig.graph.json --root . --out apps/your-app/architecture/catalog --format json`.
@@ -30974,7 +31429,7 @@ graph.craftMethods();
 | `httpEndpoint(method, url)`                        | one HTTP endpoint                                |
 | `unique(canonicalJson)`                            | one `craftUnique` identity                       |
 | `services({ browserBoundary, scope })`             | filtered services                                |
-| `usingHttp()`                                      | nodes that call `CraftHttpClient`                |
+| `usingHttp()`                                      | nodes that call an HTTP client                   |
 | `dependingOnBrowserBoundary()`                     | nodes that depend on a `browserBoundary` service |
 | `uniques()` / `httpEndpoints()` / `craftMethods()` | all nodes of that kind                           |
 
@@ -31057,7 +31512,7 @@ The same helper works on routes: `noExclusiveLink(graph.route('/admin'), graph.r
 
 Nx `depConstraints` tag **projects** and forbid TypeScript imports. This helper
 tags **folders** on the Craft graph and forbids `depends-on` (optionally
-`calls`) between them — including inside one app, where module-boundary ESLint
+`calls`) between them — including inside one app, where module-boundary Oxlint
 does not run. Same intention, different altitude: [Craft graph vs
 Nx](/guide/testing/craft-graph-vs-nx).
 
@@ -31156,7 +31611,7 @@ needs the application's visual config. Dynamic URL segments are represented by
 A `craftComputed` may only **read**. Outgoing `calls` (a `craftMethod`,
 `increment`, `mutate`, …) and `writes` (`source$.emit` / `.set`) fail.
 
-Local slips are also caught by ESLint
+Local slips are also caught by Oxlint
 `craft-ts/no-craft-computed-side-effects`. The graph catches a computed that
 calls a method declared in another binding.
 
@@ -31626,7 +32081,7 @@ it('keeps craftEffect off HTTP and mutations', () => {
 A `craftEffect` that writes another `state` or `source$`, or that calls
 `query.call` / `mutation.mutate` / `asyncProcess.method`, is glue that should
 be a sourced `state` or reactive `params` instead. Logging, focus, and other
-I/O that does not push into a Craft primitive stay valid. ESLint
+I/O that does not push into a Craft primitive stay valid. Oxlint
 `craft-ts/no-imperative-craft-resource-trigger` catches the resource-trigger
 half in the editor; this helper is the graph-wide counterpart, including
 state writes.
@@ -31643,7 +32098,7 @@ it('keeps craftEffect from pushing into other primitives', () => {
 proofs and DOM tests already key off that name. This helper makes the first
 string **mandatory** on clickable and fillable elements, and **unique in the
 app**: two `button('save')` in two components fail, and so does
-`button({ click() {} }, 'Save')`. ESLint `craft-ts/require-interactive-local-name`
+`button({ click() {} }, 'Save')`. Oxlint `craft-ts/require-interactive-local-name`
 is the editor counterpart for the missing / non-static cases.
 
 ```typescript
@@ -31831,7 +32286,7 @@ helper.
 
 **These tests are not e2e.** They never boot the app. Pair them with
 [service](/guide/testing/services) and [component](/guide/testing/components)
-tests for behaviour, and with ESLint for local architecture.
+tests for behaviour, and with Oxlint for local architecture.
 
 ## See Also
 
@@ -31842,7 +32297,7 @@ tests for behaviour, and with ESLint for local architecture.
   `browserBoundary: true` refers to
 - [Persistence](/guide/state/persistence) — why `craftUnique` identities must be
   unique
-- [ESLint rules](/guide/routing/eslint-rules) — local architecture, autofixed
+- [Oxlint rules](/guide/routing/oxlint-rules) — local architecture, autofixed
 - [Routing setup](/guide/routing/setup) — the proofs this helper keeps armed
 - [Learn: test what you wrote](/learn/10-testing)
 
@@ -32109,7 +32564,7 @@ button('AddTodoButton', { click: function* () {
 
 The mutation receives no argument at the click site, but it still depends on
 the input because its `method` reads the same state. `assertInputActionForms`
-rejects this shape. A file-local ESLint rule can catch the direct version in one
+rejects this shape. A file-local Oxlint rule can catch the direct version in one
 file, but only the architecture graph can follow the input, button, service and
 resource method across files. The graph also follows values read by the button
 and passed directly as mutation arguments, including computed values exposed by
@@ -32308,6 +32763,10 @@ The rule forces a single boundary service to own `GET users`. Other services
 depend on that service and can derive feature-specific views without creating a
 second transport contract.
 
+The URL of a [named client](/guide/state/server-state#one-client-per-api) counts
+with its `baseUrl`: `ShopHttp.get` of `/users` and `CraftHttpClient.get` of the
+same complete URL are one endpoint.
+
 ## What counts as distinct
 
 These are separate endpoints and are allowed:
@@ -32323,7 +32782,7 @@ a write are different contracts.
 
 ## Why this is graph-wide
 
-ESLint can flag a local HTTP style mistake. It cannot see that a second feature
+Oxlint can flag a local HTTP style mistake. It cannot see that a second feature
 has claimed an endpoint already owned elsewhere. The graph can inspect every
 call site in one assertion.
 
@@ -32424,7 +32883,7 @@ const count = craftUse(craftComputed('count', function* () {
 ```
 
 The rule sees the `calls` edge from `count` to `refresh`. This is why the check
-belongs on the graph in addition to a local ESLint rule: it protects the
+belongs on the graph in addition to a local Oxlint rule: it protects the
 invariant even when the side effect is hidden behind a binding.
 
 The fix is to keep the computed read-only and move the write to an explicit
@@ -32585,9 +33044,9 @@ boundary:
 
 The architecture check only proves that the write is read somewhere; it cannot
 tell which kind of data a state holds. The
-[`no-mirrored-resource-value`](/guide/routing/eslint-rules#let-the-framework-do-the-step-declarative-preset)
+[`no-mirrored-resource-value`](/guide/routing/oxlint-rules#let-the-framework-do-the-step-declarative-preset)
 rule keeps the pressure on the remote half, and
-[`prefer-insert-state-react-on-mutation`](/guide/routing/eslint-rules#let-the-framework-do-the-step-declarative-preset)
+[`prefer-insert-state-react-on-mutation`](/guide/routing/oxlint-rules#let-the-framework-do-the-step-declarative-preset)
 recommends the declarative form for the local half.
 
 ```typescript
@@ -32724,6 +33183,23 @@ type CanRunCheck = CanRun<Check>;
 If somebody comments out `CanRunCheck`, TypeScript still compiles. The proof no
 longer runs, and a later missing provider can become a runtime navigation
 failure. `assertRouteDiProofs` spots the unarmed mapper by inspecting the graph.
+
+The proof may live in the routes file, or in the `craftAppConfig` file that
+imports the collection. The second form lets the proof read the provided names
+from the config without an import cycle:
+
+```typescript
+// app.config.ts
+type _CanRunAppRoutes = CanRun<
+  ValidateCascadeRoutesFile<
+    | AppProvidedServiceNamesOf<typeof appConfig>
+    | 'CraftRouter'
+    | 'CraftActivatedRoute',
+    AppProvidedDependencyValuesOf<typeof appConfig>,
+    typeof appRoutes
+  >
+>;
+```
 
 The same applies to a child route file: a parent cascade proof cannot cover a
 lazy `loadChildren` collection that was added later.
@@ -32891,7 +33367,7 @@ The `:feature` capture permits a feature to depend on its own folder while
 forbidding a sibling. A denylist such as `features/**` would accidentally forbid
 self-dependencies too.
 
-## Why this is not just ESLint
+## Why this is not just Oxlint
 
 Nx `depConstraints` protect project-to-project imports. This rule protects
 folders within an app, including routes, services and components that belong to
@@ -33425,7 +33901,7 @@ literal string and the resulting name must be unique in the application.
 button('save-profile', { type: 'button', *click() { yield* save(); } }, 'Save');
 ```
 
-Use a feature-qualified name when the control is likely to recur. ESLint catches
+Use a feature-qualified name when the control is likely to recur. Oxlint catches
 local omissions; the architecture rule catches duplicates across components.
 
 ## See also
@@ -34015,7 +34491,7 @@ The first argument is the **name**. Outside an insertion it must match the
 variable the computed is assigned to; inside an insertion it is the name under
 which the primitive exposes the computed. The name tags the
 injector context, reactive graph and dev-tools snapshots. The
-[`craft-ts/craft-computed-name-match`](/guide/routing/setup) ESLint rule
+[`craft-ts/craft-computed-name-match`](/guide/routing/setup) Oxlint rule
 enforces the match and offers a quick fix.
 
 ## Generator Computation
@@ -34062,7 +34538,7 @@ can instantiate its implementation inside the computation — a `craftEffect` or
 write among its dependencies — and its type does not prove otherwise, so
 `craft-ts/no-craft-computed-side-effects` rejects it. Resolve such a service in
 the enclosing body and read it in the computed; the two rules agree on that
-form (see [Only provable reads go inside a `craftComputed`](/guide/routing/eslint-rules#only-provable-reads-go-inside-a-craftcomputed)):
+form (see [Only provable reads go inside a `craftComputed`](/guide/routing/oxlint-rules#only-provable-reads-go-inside-a-craftcomputed)):
 
 ```typescript
 import { craftComputed, craftService, craftExpose } from '@craft-ts/core';
@@ -34164,9 +34640,14 @@ import { craftEffect } from '@craft-ts/core';
 ```typescript
 craftUse(craftEffect('myEffect', function* () {
   const counter = yield* Counter();
-  // do some stuff
+  return () => {
+    // do some stuff: runs again when a signal read here changes
+  };
 }));
 ```
+
+The generator runs once, to resolve the dependencies. It must return the
+function to run; an effect whose generator returns nothing throws.
 
 ## Resource triggers
 
@@ -34199,6 +34680,7 @@ const triggerSearch = craftGen(function* (term: string) {
 
 craftUse(craftEffect('load', function* () {
   yield* triggerSearch(input()); // forbidden: indirect imperative trigger
+  return () => {};
 }));
 ```
 
@@ -34255,7 +34737,9 @@ do not await promises returned by an asynchronous callback. Start cancellation
 from the cleanup and manage any asynchronous completion explicitly.
 
 For effects, the same rule applies when an old run is cleaned up before a new
-run: all callbacks registered by that run are attempted. For components, a
+run: all callbacks registered by that run are attempted. A component body that
+runs again releases its previous run too, once the new nodes are in place: the
+effects, queries and `DestroyRef` callbacks it created. For components, a
 failing directive cleanup still allows sibling views, scoped injectors and the
 host to be released. Timed task cancellation similarly notifies all registered
 cancellation listeners and releases the remaining owned tasks.
@@ -34326,7 +34810,7 @@ function craftMethod<Name extends string, This, Args extends unknown[], Result>(
 The first argument is the **name**: it is required and must match the
 property (or variable) the method is assigned to. It is the value used to tag
 the injector context — same role as `provideHostName(...)`. The
-[`craft-ts/craft-method-name-match`](/guide/routing/eslint-rules) ESLint rule
+[`craft-ts/craft-method-name-match`](/guide/routing/oxlint-rules) Oxlint rule
 enforces the match and offers a quick fix.
 
 ## The common case — inside a Craft component
@@ -34437,7 +34921,7 @@ export class Counter {
 ## Caveats
 
 - `craftMethod(...)` must be created inside an injection context, typically during component instantiation.
-- The first argument is a required name; it must match the property or variable name. The `craft-ts/craft-method-name-match` ESLint rule enforces this and provides a quick fix.
+- The first argument is a required name; it must match the property or variable name. The `craft-ts/craft-method-name-match` Oxlint rule enforces this and provides a quick fix.
 - `craftMethod(name, fn)` depends on the receiver used at call time. If you extract the callback, `this` is no longer guaranteed unless you bind it yourself.
 - `craftMethod(name, this, fn)` is the recommended form whenever the generator reads or writes `this`.
 - `onAppStart(...)` is not supported inside `craftMethod`.
@@ -34496,7 +34980,7 @@ type SourceOptions<T> = {
 
 ### Parameters
 
-- **`name: string`** - Name matching the variable/property this source is assigned to. Used for host tagging and dev-tools snapshot reporting, consistent with `craftComputed`/`craftEffect`. The [`craft-ts/craft-source-name-match`](/guide/routing/eslint-rules) ESLint rule enforces the match and offers a quick fix.
+- **`name: string`** - Name matching the variable/property this source is assigned to. Used for host tagging and dev-tools snapshot reporting, consistent with `craftComputed`/`craftEffect`. The [`craft-ts/craft-source-name-match`](/guide/routing/oxlint-rules) Oxlint rule enforces the match and offers a quick fix.
 
 ### Type arguments
 
@@ -34710,8 +35194,8 @@ yield* on$(localPatches$, (patches) => applyPatches(patches));
 - Recorded debug sessions keep the source name; an emission that is not a
   native DOM event also records its member name.
 
-The ESLint rule
-[`craft-ts/no-multiple-source-emissions`](/guide/routing/eslint-rules#one-emission-site-per-source)
+The Oxlint rule
+[`craft-ts/no-multiple-source-emissions`](/guide/routing/oxlint-rules#one-emission-site-per-source)
 reports a `source$` emitted, or a group member called, from more than one
 place.
 
@@ -36842,15 +37326,14 @@ A working example lives in the demo, at `apps/demo/src/app/examples/i18n/`.
 its own pages already take their copy from the catalogue. A project generated
 without i18n never sees the rule. To add it by hand to an existing application:
 
-```js
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+```ts
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
 
-export default [
-  {
-    plugins: { 'craft-ts': craftRules },
-    rules: { ...craftRules.configs.i18n.rules },
-  },
-];
+export default defineConfig({
+  extends: [craftRules.configs.i18n],
+});
 ```
 
 `craft-ts/require-i18n-text` reports static text in visible headings,
@@ -36924,7 +37407,7 @@ span(function* () {
 ```
 
 This forces every locale to keep the same sentence shape and makes the date a
-second, untranslated fragment. With the i18n preset, ESLint reports:
+second, untranslated fragment. With the i18n preset, Oxlint reports:
 
 > Do not compose translated text with other text or values. Put the complete
 > message in the i18n catalogue and pass dynamic values as translation
@@ -36999,8 +37482,8 @@ Hyperscript helpers, component calls and node helpers such as `ifNode(...)` or
 `forNode(...)` are never counted as text. An identifier, member read or other
 call counts as text only when typed lint proves its type is a string or a
 number; without type information the rule does not guess, because such a value
-is as likely to hold a node (`const spinner = span(...)`). Enable typed lint
-(`parserOptions.projectService`) to catch `[i18n.t('label'), value]`. There is
+is as likely to hold a node (`const spinner = span(...)`). The types come from the nearest
+`tsconfig.json`, which must include the file to catch `[i18n.t('label'), value]`. There is
 no autofix: only you can write the complete catalogue message.
 
 ---
@@ -38694,6 +39177,17 @@ reach the HTML, such as `craft-field-exception-<n>` ids. Two concurrent requests
 render the same ids and never see each other's services, flows or template
 flushers.
 
+The routes are compiled once and `provideCraftRouter(...)` runs once, with the
+configuration: every request uses the same route objects. What the router learns
+while it answers a request (guard data, guard exceptions, the activated route,
+chains started ahead of their outlet, the view-transition payload) is kept per
+application, never on the compiled route.
+
+What `loadChildren` and `loadComponent` give is kept per application too, so
+they may depend on the request. The server waits for them before it answers, and
+`renderCraft` rejects when `loadChildren` fails. A module loaded with `import()`
+is still loaded once for the process.
+
 An object your own module creates is shared the same way by every request. An
 `I18nRuntime` keeps one active locale: create it inside a `providedIn: 'global'`
 service, not at module level, when requests render different locales.
@@ -38732,6 +39226,13 @@ Hydration restores the snapshot before creating primitives, claims elements,
 text markers, and block boundaries by their structural keys, and attaches
 bindings and listeners. A resolved transferred query therefore does not issue
 the same initial request again. The transfer script is removed after a successful first pass.
+
+When a start function returns a promise or a stream, hydration waits for it: the
+server HTML stays visible but inert until `app.ready` resolves. See
+[Waiting for the first render](/guide/app/app-start#waiting-for-the-first-render).
+
+On the server, `renderCraft` waits for that start work too. It counts in the SSR
+timeout: `timeoutMs` and the caller's `signal` interrupt the wait.
 
 Call `app.destroy()` when the application host is removed. Pass `host`,
 `snapshot`, or `onMismatch` when the defaults are not appropriate.
@@ -38786,6 +39287,10 @@ suspends without either policy fails with
 `CraftUnhandledSsrResolutionError`; Craft never silently skips the loader or
 waits forever. Reloading queries keep rendering their previous value and do
 not suspend.
+
+A route that waits for a query, with `holdUntil` or with `craftUntilSettled` in
+a guard, starts it and is awaited whatever the policy: its page cannot be chosen
+without the answer.
 
 ## Structural identity and local recovery
 
@@ -40040,6 +40545,26 @@ and also the type of the `code`, so a code outside it does not compile. This
 page and the command are verified against it: a new dependency-injection code
 cannot ship without an entry here.
 
+## A service that consumes other services is typed `never`
+
+A `craftService` whose methods consume several services can end up typed `never`,
+with a TS2769 error that does not name the faulty dependency. Resolve each
+dependency with `yield*` at the top of the generator, then expose named methods
+that use the resolved values:
+
+```ts
+const { Checkout } = craftService(
+  { name: 'checkout', providedIn: 'global' },
+  function* () {
+    const cart = yield* Cart();
+    const orders = yield* Orders();
+    yield* craftMethod('submit', function* () {
+      yield* orders.create(yield* cart.items());
+    });
+  },
+);
+```
+
 ## Codes
 
 ### `CRAFT_DI_CIRCULAR_DEPENDENCY`
@@ -40062,8 +40587,8 @@ A dependency has no provider.
 
 The current injector was requested outside an injection context.
 
-- **Cause** — `getCurrentCraftInjector()` ran while no injector was active, so there was no injector to return.
-- **Fix** — Run the synchronous lookup inside the owning injector, with `injector.run()`.
+- **Cause** — `getCurrentCraftInjector()` ran, or `craftUse(...)` reached a global service, while no injector was active: there was no application to answer from.
+- **Fix** — Run the synchronous call inside the owning injector, with `injector.run()` or `runInCraftContext(injector, ...)`. For a service, prefer resolving it once with `yield*` in the owning generator.
 - **Example** — `injector.run(() => getCurrentCraftInjector())`
 
 ### `CRAFT_DI_PARENT_INJECTOR_DESTROYED`
@@ -40218,6 +40743,7 @@ already receive those methods as arguments — see
 | `craftRoute`, `craftRoutes`                                                                                                              | Declares typed routes and collections                                              | [Setup](/guide/routing/setup)                                                                                                 |
 | `queryParams`, `QueryParamsDefinition`                                                                                                   | Creates local query state or a lazy route definition read with `yield*`            | [Route parameters](/guide/routing/route-providers)                                                                            |
 | `RouteProvidedNamesOf`, `AnyQueryParamsConfig`, `QueryParamsTrackedDependencies`                                                         | Types supporting route provided services and query parameter definitions           | [Route parameters](/guide/routing/route-providers)                                                                            |
+| `queryParamCodec`, `QueryParamsCodec`, `queryParamsDebounce`, `queryParamsThrottle`, `withQueryParamsDefaults`, `QueryParamsDefaults`    | Built-in URL codecs, URL write rate limits and app-wide `queryParams` defaults     | [queryParams](/guide/state/url-state#built-in-codecs)                                                                         |
 | `RouteCheckedDI`, `CanRun`                                                                                                               | Compile-time DI check for a routed component                                       | [Setup](/guide/routing/setup)                                                                                                 |
 | `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                  | Pins a child collection to its mount                                               | [Scaling routes](/guide/routing/scaling)                                                                                      |
 | `CraftRouteLazyLoadHelpers.withRetry`                                                                                                    | Retryable lazy `loadComponent` / `loadChildren`                                    | [Setup](/guide/routing/setup)                                                                                                 |
@@ -40301,19 +40827,20 @@ route gives, fails with, needs and waits for.
 
 ## Reactivity
 
-| Symbol                           | What it does                                                  | Page                                                                               |
-| -------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `craftComputed`                  | Tracked `computed`                                            | [craftComputed](/guide/reactivity/craft-computed)                                  |
-| `craftLiteral`                   | Marks a technical string value                                | [craftComputed](/guide/reactivity/craft-computed#technical-values-craftliteral)    |
-| `craftEffect`                    | Tracked `effect`                                              | [craftEffect](/guide/reactivity/craft-effect)                                      |
-| `craftMethod`                    | A tracked method on a primitive                               | [craftMethod](/guide/reactivity/craft-method)                                      |
-| `source$`                        | An imperative event source                                    | [source$](/guide/reactivity/source)                                                |
-| `sourceGroup$`, `SourceGroup$`   | A source whose emissions are named by cause                   | [sourceGroup$](/guide/reactivity/source#one-emission-site-per-source-sourcegroup)  |
-| `on$`                            | Binds a method to a source                                    | [on$](/guide/reactivity/on)                                                        |
-| `fromEventToSource$`             | DOM event → source                                            | [fromEventToSource$](/guide/reactivity/from-event-to-source)                       |
-| `sourceFromEvent`                | Event-driven source helper                                    | [sourceFromEvent](/guide/reactivity/source-from-event)                             |
-| `toChanges` (`@craft-ts/stream`) | Each change of a reactive value, not the value it starts with | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
-| `toStream` (`@craft-ts/stream`)  | A reactive value's current value, then each change            | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
+| Symbol                           | What it does                                                     | Page                                                                               |
+| -------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `craftComputed`                  | Tracked `computed`                                               | [craftComputed](/guide/reactivity/craft-computed)                                  |
+| `craftLiteral`                   | Marks a technical string value                                   | [craftComputed](/guide/reactivity/craft-computed#technical-values-craftliteral)    |
+| `craftEffect`                    | Tracked `effect`                                                 | [craftEffect](/guide/reactivity/craft-effect)                                      |
+| `craftMethod`                    | A tracked method on a primitive                                  | [craftMethod](/guide/reactivity/craft-method)                                      |
+| `emitOutput`                     | Calls a component output from a generator, even if it is missing | [Components](/guide/components/)                                                   |
+| `source$`                        | An imperative event source                                       | [source$](/guide/reactivity/source)                                                |
+| `sourceGroup$`, `SourceGroup$`   | A source whose emissions are named by cause                      | [sourceGroup$](/guide/reactivity/source#one-emission-site-per-source-sourcegroup)  |
+| `on$`                            | Binds a method to a source                                       | [on$](/guide/reactivity/on)                                                        |
+| `fromEventToSource$`             | DOM event → source                                               | [fromEventToSource$](/guide/reactivity/from-event-to-source)                       |
+| `sourceFromEvent`                | Event-driven source helper                                       | [sourceFromEvent](/guide/reactivity/source-from-event)                             |
+| `toChanges` (`@craft-ts/stream`) | Each change of a reactive value, not the value it starts with    | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
+| `toStream` (`@craft-ts/stream`)  | A reactive value's current value, then each change               | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
 
 ## HTTP and boundaries
 
@@ -40321,6 +40848,9 @@ route gives, fails with, needs and waits for.
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `CraftHttpClient`                                                      | Tracked HTTP client with typed exceptions                                               | [query](/guide/state/server-state)                                                          |
 | `CraftBinaryHttpClient`                                                | Tracked raw-body HTTP PUT for binary uploads                                            | [query](/guide/state/server-state)                                                          |
+| `craftHttpClient`                                                      | Named HTTP client of one API: its base URL and the headers its requests carry           | [query](/guide/state/server-state#one-client-per-api)                                       |
+| `CraftNamedHttpClient`, `CraftHttpClientDsl`                           | The type of a client made by `craftHttpClient`; the methods every HTTP client has       | [query](/guide/state/server-state#one-client-per-api)                                       |
+| `CraftHttpHeaders`, `CraftHttpHeadersError`                            | What the headers of a client return; the failure that kept a request from leaving       | [query](/guide/state/server-state#one-client-per-api)                                       |
 | `parseLinkHeader`, `CraftHttpDecodeContext`                            | RFC 8288 `Link` reader that never throws; the `{ headers, status }` a `decode` receives | [Validating the loader result](/guide/state/schema-validation#validating-the-loader-result) |
 | `craftService({ browserBoundary: true })`                              | Marks a service as a browser boundary                                                   | [Browser boundaries](/guide/testing/browser-boundaries)                                     |
 | `BrowserDocument`, `BrowserDocument.setLang`, `BrowserDocument.setDir` | Reads and updates document title, language, and direction                               | [Browser boundaries](/guide/testing/browser-boundaries)                                     |
@@ -40398,7 +40928,7 @@ parameter with a Standard Schema. The package imports core for types only.
 | `provideCraftDevTools` (`@craft-ts/core/devtools`)     | Connects the running app to the Craft dev tools        | [Live page MCP](/guide/ai/dev-page)                                                                       |
 | `provideCraftDevToolsHook` (`@craft-ts/core/devtools`) | Installs the hook the browser DevTools extension reads | [Browser DevTools](/guide/advanced/devtools-extension)                                                    |
 | `npx nx build devtools-extension`                      | Builds the CraftTS DevTools browser extension          | [Browser DevTools](/guide/advanced/devtools-extension)                                                    |
-| `@craft-ts/dev-tools/eslint-rules`                     | The ESLint rule set                                    | [ESLint rules](/guide/routing/eslint-rules) · [Accessibility](/guide/components/accessibility)            |
+| `@craft-ts/dev-tools/oxlint-rules`                     | The Oxlint rule set                                    | [Oxlint rules](/guide/routing/oxlint-rules) · [Accessibility](/guide/components/accessibility)            |
 | `npx craft-graph`                                      | Writes the static Craft graph                          | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
 | `npx nx architecture <app>`                            | Runs the app's architecture Vitest suite               | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
 | Live page MCP `page`                                   | Drive the open `ng serve` tab (dev only)               | [Live page MCP](/guide/ai/dev-page)                                                                       |
@@ -40689,8 +41219,8 @@ npx craft-migrate \
   --write
 ```
 
-`--write` runs ESLint fixes on files touched by the primitive and service
-migrations. Use `--no-eslint` only when linting is managed separately.
+`--write` runs Oxlint fixes on files touched by the primitive and service
+migrations. Use `--no-oxlint` only when linting is managed separately.
 
 The specialized commands remain available when a migration must be applied or
 debugged one stage at a time:
@@ -40756,7 +41286,7 @@ npx craft-migrate \
   --fail-on-manual
 ```
 
-Apply the [shared declarative review](/guide/routing/eslint-rules#let-the-framework-do-the-step-declarative-preset)
+Apply the [shared declarative review](/guide/routing/oxlint-rules#let-the-framework-do-the-step-declarative-preset)
 to the full migrated scope. Check each proposed simplification against the
 original app's behavior. For example, moving a debounce can change when a
 query enters pending state. Check formatting separately from lint.
@@ -40764,7 +41294,7 @@ query enters pending state. Check formatting separately from lint.
 Then run the normal project verification:
 
 ```shell
-npx eslint --max-warnings 0 "src/**/*.ts"
+npx oxlint --max-warnings 0 src
 npx tsc --noEmit -p tsconfig.app.json
 npx vitest run --config vitest.architecture.config.ts
 ```
@@ -40774,6 +41304,215 @@ If the architecture target only runs the graph CLI, run the project's Vitest
 architecture suite as well. Finally, exercise forms, navigation, pending/error UI, and write operations in
 the browser: those lifecycle behaviours cannot be fully established by a
 structural codemod.
+
+## Coming from Angular
+
+### Prerequisites
+
+- Node `>= 24.11.0`.
+- Vite `^8.2.2`, for `@craft-ts/style`.
+- `@craft-ts/style` is a peer dependency of `@craft-ts/component`: install it
+  even if the application does not style with it.
+- TypeScript `>= 6.0.0 < 7` for `@craft-ts/dev-tools`.
+
+An application on an older Node or Vite needs its own dependencies, or an
+upgrade first.
+
+### Conditional and repeated content
+
+A conditional child written as a plain expression is often refused by the type
+checker. Use `ifNode` and `forNode`, which also update only what changed:
+
+```typescript
+ifNode(
+  'emptyTodos',
+  function* () {
+    return (yield* todos()).length === 0;
+  },
+  () => p('Nothing to do'),
+);
+
+ul([
+  forNode(todos, { track: (todo) => todo.id }, (todo) =>
+    li(function* () {
+      return (yield* todo()).title;
+    }),
+  ),
+]);
+```
+
+If a query over a large model declared inside a component reports TS2590
+(union too complex), move the query into a service.
+
+### Events of custom elements
+
+On an element, a key is a listener only when it is a known DOM event name, or
+when it is written `on` followed by a capital letter. `onAdvance` listens to the
+`advance` event, and `onStepChange` to `stepChange`:
+
+```typescript
+customElement('wizard-steps', {
+  onAdvance: () => step.advance(),
+});
+```
+
+A bare unknown key (`advance: ...`) is not a listener: it is read as a reactive
+property, so the function runs during rendering, with no event.
+
+### Host tags and `:host` styles
+
+An Angular component owns a tag that global rules, `:host` and `::ng-deep` can
+target. A Craft component renders no tag of its own: when a stylesheet needs
+one, make it the root of the template with `customElement`. It accepts its own
+properties, receives the ones the caller passes (`class`, `data-*`, events…),
+and is reused by hydration like any element:
+
+```typescript
+const ProductCard = craftComponent(
+  'ProductCard',
+  (inputs: { name: Input<string> }) =>
+    customElement('app-product-card', { class: 'block' }, [span(inputs.name)]),
+);
+```
+
+A stylesheet you own needs nothing more: import it, and nest its rules in
+`app-product-card { … }`. A stylesheet still shared with the Angular
+application cannot change, and `:host` matches nothing outside a shadow root.
+This PostCSS rule scopes the compiled CSS to the tag named by the import:
+
+```javascript
+// postcss.config.cjs
+/**
+ * `import '…/x.component.scss?app-x&host'`: scopes the compiled CSS to the
+ * `app-x` tag, the way Angular scopes it to the component's host element.
+ */
+const args = String.raw`\(((?:[^()]|\([^()]*\))*)\)`;
+
+const scopeToHost = {
+  postcssPlugin: 'scope-to-host',
+  Once(root) {
+    const from = root.source?.input.from ?? '';
+    const host = /\?([\w-]+)&host\b/.exec(from)?.[1];
+    if (!host) return;
+    root.walkRules((rule) => {
+      if (/keyframes$/i.test(rule.parent?.name ?? '')) return;
+      rule.selectors = rule.selectors.map((selector) => {
+        const scoped = selector
+          .replace(
+            new RegExp(`:host-context${args}`, 'g'),
+            `:is(${host}:is($1), :is($1) ${host})`,
+          )
+          .replace(new RegExp(`:host${args}`, 'g'), `${host}:is($1)`)
+          .replace(/:host\b/g, host);
+        const inHost = scoped !== selector || /^::ng-deep\b/.test(selector);
+        return (inHost ? scoped : `${host} ${selector}`)
+          .replace(/::ng-deep\b/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      });
+    });
+  },
+};
+module.exports = {
+  plugins: [scopeToHost /*, then Tailwind, autoprefixer… */],
+};
+```
+
+```typescript
+import './product-card.component.scss?app-product-card&host';
+```
+
+TypeScript needs one declaration, in any `.d.ts` file of the project:
+`declare module '*&host';`. As with Angular's own scoping, keyframes and
+`::ng-deep` rules without `:host` stay global. Unlike it, a rule also reaches
+the components rendered inside the tag, so keep class names distinct.
+
+### Routes known only at run time
+
+`loadChildren` accepts a generator. It reads the services of the application,
+and `craftUntilSettled` waits for a query. This is how to build the routes from
+an answer of the server, such as the pages of a site:
+
+```typescript
+export const { appRoutes } = craftRoutes('app', [
+  {
+    path: ':locale',
+    loadChildren: function* () {
+      const { site } = yield* Boot();
+      const { pages } = yield* craftUntilSettled(site);
+      const { pageRoutes } = craftRoutes(
+        'page',
+        pages.map(({ path, blocks }) => craftRoute(path, { data: { blocks } })),
+      );
+      return craftRoutes('site', [
+        craftRoute('', { component: SitePage, children: pageRoutes.toRoutes() }),
+      ]).siteRoutes.toRoutes();
+    },
+  },
+  { path: '**', component: NotFound },
+]);
+```
+
+- The router waits for these routes before it matches the address, and builds
+  them once per application. On a server, each request builds its own.
+- The first route that matches wins: put `shops/new` before `shops/:slug`.
+- `SitePage` stays in place from one page to the next. It reads the current page
+  with `(yield* CraftMatch())()?.data['blocks']`.
+- A page can have its own guard, even if it only has `data`: see
+  [Guards on several routes](/guide/routing/guards#guards-on-several-routes).
+- Return `.toRoutes()`, not the collection. Its paths have the type `string`,
+  and typed links would then accept any address. Reach these pages with
+  `navigateByUrl('/fr/shops/12')`.
+- When the query fails, the browser keeps the outlet as it was: show the failure
+  from the query. On a server, `renderCraft` rejects with its exception.
+- `CanRun` does not check the services read here: provide them in the
+  application config.
+- Write the `craftRoute(...)` calls inside `craftRoutes(...)`, as above: the
+  dependency graph then shows them as one route, `page:<dynamic>`.
+
+### Names are unique across the application
+
+Services and primitives are identified by their runtime name, so two views cannot
+both declare a state called `filters`: prefix the name with its feature
+(`ordersFilters`). The architecture suite checks it with
+[`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
+
+## Upgrading to 0.18
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### `queryParams` replaces the history entry by default
+
+A `queryParams` write used to push a new history entry, so typing into a filter
+filled the back button with one entry per keystroke. It now replaces the current
+entry. To keep one entry per write, say so on the declaration, on one call, or
+for the whole app:
+
+```typescript
+yield* queryParams('filters', { state, history: 'push' });
+filters.set(next, { history: 'push' }); // replaceUrl: false is an alias
+provideCraftRouter(routes, withQueryParamsDefaults({ history: 'push' }));
+```
+
+`pathParams` and the router's own `navigate` are unchanged: they still push.
+
+### Repeated query keys are arrays
+
+`?tag=a&tag=b` used to keep only the last value. `CraftQueryParams` is now
+`Record<string, string | string[]>`: a repeated key is a `string[]`, and a
+`string[]` is written back as a repeated key. A custom codec's `decode` may
+receive a `string[]` when its key appears more than once; handle it, or use
+`queryParamCodec.nativeArrayOf(...)`. Code that reads raw search params
+(search middleware, `parseSearchParams`) must accept both shapes.
+
+### `craftUse` refuses a global service outside an injection context
+
+`craftUse(MyService.method())` called with no injection context, typically after an `await` or in a timer in the browser, used to build a second instance of a global service. It now throws `CRAFT_DI_NO_INJECTION_CONTEXT` and names the service. Resolve the service once with `yield*` in the owning generator, or wrap the call in `runInCraftContext(injector, ...)`. Readers and methods already handed out by a service still work.
+
+### A write that keeps re-running its own effect is stopped
+
+An effect or a component body that writes a state and re-runs more than 100 times for one update is now stopped, in production too, with a `CraftReactiveCycleError` (`CRAFT_REACTIVE_CYCLE`) that names it. Write from an event handler, a method or a mutation instead, or derive the value with `craftComputed`.
 
 ## Upgrading to 0.14
 
@@ -40886,8 +41625,14 @@ img({ src: safeResourceUrl(avatar) });
 provideCraftSecurityPolicy({ dom: { allowedResourceOrigins: [AVATARS] } });
 ```
 
-An origin missing from the policy now fails at render time with
-`CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`, wherever the helper is called. `safeUrl`
+An origin missing from the policy is never written to the DOM, wherever the
+helper is called. A passive resource (image, source, video, audio, track,
+input, background, `url()` of a style) loses its attribute and a `console.warn`
+names the origin; an active element (`script`, `iframe`, `embed`, `object`, an
+unknown tag) fails at render time with `CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`.
+An entry may be a subdomain pattern, `https://*.example.com[:port]`, for
+passive resources only; it trusts every subdomain, including those rented to
+third parties. `safeUrl`
 and its `allowedSchemes` are unchanged, and so is `sanitizedHtml`, whose output
 the renderer does not read back.
 
@@ -41027,7 +41772,7 @@ craftRoute(
 ```
 
 The services that piped providers satisfy are removed from the host service's
-dependencies. The ESLint rule `craft-ts/prefer-inline-route-providers` is
+dependencies. The Oxlint rule `craft-ts/prefer-inline-route-providers` is
 removed. Run the codemod to rewrite all three forms:
 
 ```shell
@@ -41081,7 +41826,7 @@ On a component, what `withProviders` builds changes too:
 - An abstract service implemented with an exception raises it as soon as the
   scope is built; the template no longer has to read the service for the
   handlers to run.
-- The ESLint rule `craft-ts/require-fixed-component-provider-list` now targets
+- The Oxlint rule `craft-ts/require-fixed-component-provider-list` now targets
   `withProviders`.
 
 ### Route `resolve` is replaced by `holdUntil`
@@ -41167,8 +41912,40 @@ policy is a type error. See
 
 ### `equalParams` needs `identifier`
 
-`query` silently ignored `equalParams` without `identifier`. It is now a type
-error and throws at creation. Use `equal` instead.
+`query` silently ignored `equalParams` without `identifier`, and 0.14 refused
+it. Since the release after 0.17, a comparison function on a query driven by
+`params` is applied there: equal params do not reload. A `method` query and the
+text modes still throw at creation without `identifier`.
+
+### Equal `params` do not reload a query
+
+Since the release after 0.17, a `query` without `identifier` driven by `params`
+compares them by content. It used to compare the reference, so an object literal
+rebuilt by any state it read loaded again, and a loader writing one of these
+states never stopped. Look for `params` that read a counter only to force a
+reload: call `reload()`, return the counter, or restore the former comparison
+with `equalParams: Object.is`. Queries driven by `method` or a source,
+`mutation` and `asyncProcess` still run at each call, emission or new params.
+
+### A component body releases what its previous run created
+
+When a component body runs again, the effects, queries and `onDestroy`
+callbacks of its previous run are released. They used to stay alive until the
+component was removed. State that must outlive a run belongs to a service
+provided with `withProviders`.
+
+An `onDestroy` registered in a component body therefore runs at every new run of
+that body, not only when the component is removed. Check the ones that write a
+state the body reads:
+
+- If only this body reads the state, the write does not run it again: the screen
+  shows the new value at the next run only.
+- If the body of a parent component reads it too and passes inputs to this one,
+  the write runs the parent again, which runs the child again, which writes
+  again. The loop is stopped after 100 runs with a `Reactive cycle` error.
+
+Keep `onDestroy` in a body for releasing resources, and write state from an
+event handler, a method or a mutation.
 
 ### Call-driven loaders declare no initialization exceptions
 
@@ -41239,7 +42016,7 @@ A project that upgrades can fail a check that passed.
   `craft-ts/no-component-primitive-read`: the read runs the factory again, which
   declares a new primitive. Pass the reader to a binding, or declare the
   primitive in the component's `craftService`. See
-  [Read a component's primitive where it is used](/guide/routing/eslint-rules#no-component-primitive-read).
+  [Read a component's primitive where it is used](/guide/routing/oxlint-rules#no-component-primitive-read).
 - **Abort checks in `query` loaders** are refused by
   `craft-ts/no-dead-abort-check-in-query-loader`: `abortSignal.aborted`,
   `reason`, `throwIfAborted()`, and a `finally` around a `yield`, never run once
@@ -41594,7 +42371,7 @@ table above.
 - An insertion that is not a generator throws
   `an insertion must be a generator function` when the primitive is created.
 - An insertion that returns a value throws `an insertion returned a value`.
-- Both are type errors too, and the `craft-ts/no-insertion-return` ESLint rule
+- Both are type errors too, and the `craft-ts/no-insertion-return` Oxlint rule
   reports them in the editor.
 - Exposing the same name twice in one insertion throws
   `exposes "name" twice`.
@@ -41905,7 +42682,7 @@ url: https://craft-ts.github.io/craft/resources/backlog.md
 - [x] Accept any RxJS-shaped source (`Subscribable`) without an explicit dependency on RxJs — core ships a structural contract and `@craft-ts/stream` interops both ways
 - [ ] Accept an Observable/`Subscribable` as params for mutation/query/asyncProcess
 - [ ] Clean internal code
-- [ ] Explore explicit type safe error in primitive / use eslint to force handling it (create adapter for OpenApi contract, TS-Rest contract...)
+- [ ] Explore explicit type safe error in primitive / use oxlint to force handling it (create adapter for OpenApi contract, TS-Rest contract...)
 - [ ] Explore a way to handle selectedIds (that can be used for bulk delete ...), creating a dedicated state, or a dedicated insertion. It will expose all selected, some selected, toggleOne/toggleAll...
 - [ ] Add to-source$ utility to create a source from a DOM event
 - [ ] Propose a state or pattern to handle trees (to explore)
@@ -41993,7 +42770,7 @@ line so the method can be split into context-specific insertion methods.
 
 ## See also
 
-- [`craft-ts/no-reused-primitive-method`](/guide/routing/eslint-rules)
+- [`craft-ts/no-reused-primitive-method`](/guide/routing/oxlint-rules)
 - [Insertions](/guide/concepts/insertions)
 - [The architecture graph](/guide/testing/architecture)
 
@@ -42083,7 +42860,7 @@ Keep the allowlist narrow and document the reason beside the architecture test.
 
 - [Query params](/guide/state/url-state)
 - [Architecture rules](/guide/testing/architecture)
-- [ESLint rules](/guide/routing/eslint-rules)
+- [Oxlint rules](/guide/routing/oxlint-rules)
 
 ---
 

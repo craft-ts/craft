@@ -1,7 +1,7 @@
 ---
-url: https://craft-ts.github.io/craft/guide/routing/eslint-rules.md
+url: https://craft-ts.github.io/craft/guide/routing/oxlint-rules.md
 ---
-# ESLint rules
+# Oxlint rules
 
 The rule set is not decoration: several checks in this documentation only work
 because a rule generated or maintained the code they read. Others enforce the
@@ -11,13 +11,13 @@ architecture — no hidden runtime dependencies or direct transport calls — an
 **Install them once** when you set up routing and type-safe DI.
 **Then lean on the quick fixes** rather than writing the boilerplate by hand.
 
-::: warning An ESLint error is not a compile error
+::: warning An Oxlint error is not a compile error
 A missing autofix does not break the build. If you skip the quick fix after
 changing route metadata, the same-file DI proof or exhaustiveness check may be
-missing. Run `eslint --fix` in CI so those proofs stay armed.
+missing. Run `oxlint --fix` in CI so those proofs stay armed.
 :::
 
-The plugin is exposed from `@craft-ts/dev-tools/eslint-rules`.
+The plugin is exposed from `@craft-ts/dev-tools/oxlint-rules`.
 
 ## Route app-local links through Craft
 
@@ -55,7 +55,7 @@ a(
 Static app-relative paths such as `'/catalogue'`, `'catalogue'`, `'./catalogue'`
 and `'../catalogue'` are rejected. Absolute URLs, protocol-relative URLs,
 fragment links, downloads, and `_blank` links are allowed. A dynamic `href` is
-reported because ESLint cannot tell whether it points inside or outside the
+reported because Oxlint cannot tell whether it points inside or outside the
 app; mark a deliberately native URL with `data-navigation: 'external'`.
 
 There is no autofix: the author must map the destination to a declared Craft
@@ -497,7 +497,7 @@ right owner and lifetime are application decisions.
 `craft-ts/no-state-facade` rejects a custom callable type that combines a
 synchronous state reader with mutation methods such as `set` or `update`. That
 shape hides the state's Craft owner and makes writes look like ordinary signal
-mutations. ESLint cannot choose the correct owner or execution boundary, so
+mutations. Oxlint cannot choose the correct owner or execution boundary, so
 there is no automatic fix; replace the facade manually.
 
 Before — rejected: a local facade invents a second state API:
@@ -560,7 +560,7 @@ yield* query('sessions', {
 
 Import `timer` from `@craft-ts/stream`. Its first value triggers the initial
 load, and subsequent values trigger refreshes. The stream is stopped with the
-resource owner. There is no autofix: ESLint cannot infer whether the first run
+resource owner. There is no autofix: Oxlint cannot infer whether the first run
 is immediate or delayed, which value should be emitted as a request parameter,
 or which resource should own the recurring work. See
 [trigger a resource from a stream](/guide/reactivity/streams#trigger-a-resource-from-a-stream).
@@ -728,7 +728,7 @@ proof now fails closed with a message, and the rule reports the annotation in
 the editor first. An assertion (`… as CraftComponent<…>`) is reported the same
 way.
 
-`eslint --fix` does not change a `CraftComponent<…>` annotation: removing it
+`oxlint --fix` does not change a `CraftComponent<…>` annotation: removing it
 is offered as a suggestion, because the developer chooses between the
 inferred type and `sealComponent(...)`. An annotation written directly on a
 `craftComponent(...)` call (piped or sealed) is still removed by `--fix`. See
@@ -766,7 +766,7 @@ parent's DI proof (`RouteCheckedDI` now fails on it instead of answering
 contract reaches the parent, `'lazyMessage'` must be an export that is a Craft
 component, and `props` must match its inputs.
 
-`eslint --fix` rewrites the call when the selection is `(m) => m.X`,
+`oxlint --fix` rewrites the call when the selection is `(m) => m.X`,
 `(m) => m['X']` or `({ X }) => X` and the options are an object literal
 without `resolve`. Otherwise the rule only reports: `resolve` needs the
 loaded value itself, and `.pick` does not accept it.
@@ -830,8 +830,7 @@ and `.cjs` to `.cts`/`.d.cts`, as in TypeScript.
 The `.js` suffix alone proves nothing. If the import lands on a plain
 `tokens.style.js`, the values the sheet imports lose their CraftTS token types:
 TypeScript types them `any`, or infers whatever the JavaScript happens to
-produce, so a sheet can spend a value the design system never declared. With typed linting (`projectService` or `project`)
-the rule asks TypeScript which file the import resolved to; without type
+produce, so a sheet can spend a value the design system never declared. The rule asks TypeScript which file the import resolved to; without type
 information it looks for the typed file TypeScript would substitute beside the
 importing sheet.
 
@@ -988,90 +987,91 @@ The recommended preset bans every TypeScript assertion in authored Craft code,
 including `as const`:
 
 ```ts
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
 
-export default [{ files: ['**/*.ts'], ...craftRules.configs.recommended }];
+export default defineConfig({
+  extends: [craftRules.configs.recommended],
+});
 ```
 
-Add it to your ESLint flat config:
+A preset names the plugin and its rules, so `extends` needs nothing else. To
+choose the rules one by one, load the plugin and list them:
 
 ```ts
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
 
-export default [
-  // keep your existing ESLint config entries
-  {
-    files: ['**/*.ts'],
-    plugins: {
-      'craft-ts': craftRules,
-    },
-    rules: {
-      'craft-ts/prefer-craft-template-blocks': 'error',
-      'craft-ts/no-render-writes': 'error',
-      'craft-ts/require-reactive-template-bindings': 'error',
-      'craft-ts/require-settled-template-read': 'error',
-      'craft-ts/no-craft-use': 'warn',
-      'craft-ts/no-craft-service-return': 'error',
-      'craft-ts/no-insertion-return': 'error',
-      'craft-ts/no-mutable-craft-service-closure-state': 'error',
-      'craft-ts/require-craft-service-input-scope': 'error',
-      'craft-ts/no-craft-component-return-type': 'error',
-      'craft-ts/prefer-defer-node-pick': 'error',
-      'craft-ts/no-reserved-component-input-name': 'error',
-      'craft-ts/require-craft-component-for-exported-node-factory': 'error',
-      'craft-ts/no-raw-craft-router-url': 'error',
-      'craft-ts/no-type-assertions-in-template': 'error',
-      'craft-ts/no-explicit-craft-template-return-type': 'error',
-      'craft-ts/no-extracted-craft-component-parts': 'error',
-      'craft-ts/require-direct-craft-component-template': 'error',
-      'craft-ts/no-ephemeral-template-form-state': 'error',
-      'craft-ts/require-form-for-input-action': 'error',
-      'craft-ts/require-craft-fields-in-submitted-forms': 'error',
-      'craft-ts/template-element-name-unique': 'error',
-      'craft-ts/no-craft-computed-side-effects': 'error',
-      'craft-ts/no-external-state-transition': 'error',
-      'craft-ts/require-craft-method-for-yieldable-callback': 'error',
-      'craft-ts/prefer-direct-yieldable-callback': 'error',
-      'craft-ts/prefer-deep-yieldable-for-item': 'warn',
-      'craft-ts/require-yieldable-reactive-read': 'error',
-      'craft-ts/require-yieldable-template-method': 'error',
-      'craft-ts/require-yieldable-insertion-write': 'error',
-      'craft-ts/no-craft-service-component-same-file': 'error',
-      'craft-ts/max-craft-declarations-per-file': 'error',
-      'craft-ts/max-craft-component-lines': 'warn',
-      'craft-ts/prefer-craft-http-transport': 'error',
-      'craft-ts/no-injection-token': 'error',
-      'craft-ts/require-primitive-derived-property': 'error',
-      'craft-ts/no-reused-primitive-method': 'error',
-      'craft-ts/no-async-await': 'error',
-      'craft-ts/no-throw': 'error',
-      'craft-ts/no-recursive-craft-schedule': 'error',
-      'craft-ts/no-imperative-craft-resource-trigger': 'error',
-      'craft-ts/no-attempt-params-replay': 'error',
-      'craft-ts/no-imperative-craft-method-actions': 'error',
-      'craft-ts/no-remote-work-in-craft-method': 'error',
-      'craft-ts/no-type-assertions-in-resource-loader': 'error',
-      'craft-ts/no-explicit-resource-loader-type': 'error',
-      'craft-ts/no-explicit-craft-insertion-type': 'error',
-      'craft-ts/no-craft-primitive-type-assertion': 'error',
-      'craft-ts/prefer-insert-deep-yieldable': 'error',
-      'craft-ts/no-imperative-template-action-chain': 'error',
-      'craft-ts/no-dom-closest-in-template-handler': 'error',
-      'craft-ts/prefer-query-params-for-filter-state': 'warn',
-      'craft-ts/no-imperative-storage-in-craft-method': 'error',
-      'craft-ts/no-transition-actions': 'error',
-      'craft-ts/require-craft-resource-trigger-yield': 'error',
-      'craft-ts/require-assert-exhaustive-route-exceptions': 'error',
-      'craft-ts/require-craft-exception-handler': 'error',
-      'craft-ts/require-catch-tag-exhaustive-reaction': 'error',
-      'craft-ts/require-exception-component-di-check': 'error',
-      'craft-ts/require-pending-component-di-check': 'error',
-      'craft-ts/require-child-route-mount-check': 'error',
-      'craft-ts/require-lazy-load-with-retry': 'error',
-      'craft-ts/global-exception-registry-match': 'error',
-    },
+export default defineConfig({
+  jsPlugins: craftRules.configs.recommended.jsPlugins,
+  rules: {
+    'craft-ts/prefer-craft-template-blocks': 'error',
+    'craft-ts/no-render-writes': 'error',
+    'craft-ts/require-reactive-template-bindings': 'error',
+    'craft-ts/require-settled-template-read': 'error',
+    'craft-ts/no-craft-use': 'warn',
+    'craft-ts/no-craft-service-return': 'error',
+    'craft-ts/no-insertion-return': 'error',
+    'craft-ts/no-mutable-craft-service-closure-state': 'error',
+    'craft-ts/require-craft-service-input-scope': 'error',
+    'craft-ts/no-craft-component-return-type': 'error',
+    'craft-ts/prefer-defer-node-pick': 'error',
+    'craft-ts/no-reserved-component-input-name': 'error',
+    'craft-ts/require-craft-component-for-exported-node-factory': 'error',
+    'craft-ts/no-raw-craft-router-url': 'error',
+    'craft-ts/no-type-assertions-in-template': 'error',
+    'craft-ts/no-explicit-craft-template-return-type': 'error',
+    'craft-ts/no-extracted-craft-component-parts': 'error',
+    'craft-ts/require-direct-craft-component-template': 'error',
+    'craft-ts/no-ephemeral-template-form-state': 'error',
+    'craft-ts/require-form-for-input-action': 'error',
+    'craft-ts/require-craft-fields-in-submitted-forms': 'error',
+    'craft-ts/template-element-name-unique': 'error',
+    'craft-ts/no-craft-computed-side-effects': 'error',
+    'craft-ts/no-external-state-transition': 'error',
+    'craft-ts/require-craft-method-for-yieldable-callback': 'error',
+    'craft-ts/prefer-direct-yieldable-callback': 'error',
+    'craft-ts/prefer-deep-yieldable-for-item': 'warn',
+    'craft-ts/require-yieldable-reactive-read': 'error',
+    'craft-ts/require-yieldable-template-method': 'error',
+    'craft-ts/require-yieldable-insertion-write': 'error',
+    'craft-ts/no-craft-service-component-same-file': 'error',
+    'craft-ts/max-craft-declarations-per-file': 'error',
+    'craft-ts/max-craft-component-lines': 'warn',
+    'craft-ts/prefer-craft-http-transport': 'error',
+    'craft-ts/no-injection-token': 'error',
+    'craft-ts/require-primitive-derived-property': 'error',
+    'craft-ts/no-reused-primitive-method': 'error',
+    'craft-ts/no-async-await': 'error',
+    'craft-ts/no-throw': 'error',
+    'craft-ts/no-recursive-craft-schedule': 'error',
+    'craft-ts/no-imperative-craft-resource-trigger': 'error',
+    'craft-ts/no-attempt-params-replay': 'error',
+    'craft-ts/no-imperative-craft-method-actions': 'error',
+    'craft-ts/no-remote-work-in-craft-method': 'error',
+    'craft-ts/no-type-assertions-in-resource-loader': 'error',
+    'craft-ts/no-explicit-resource-loader-type': 'error',
+    'craft-ts/no-explicit-craft-insertion-type': 'error',
+    'craft-ts/no-craft-primitive-type-assertion': 'error',
+    'craft-ts/prefer-insert-deep-yieldable': 'error',
+    'craft-ts/no-imperative-template-action-chain': 'error',
+    'craft-ts/no-dom-closest-in-template-handler': 'error',
+    'craft-ts/prefer-query-params-for-filter-state': 'warn',
+    'craft-ts/no-imperative-storage-in-craft-method': 'error',
+    'craft-ts/no-transition-actions': 'error',
+    'craft-ts/require-craft-resource-trigger-yield': 'error',
+    'craft-ts/require-assert-exhaustive-route-exceptions': 'error',
+    'craft-ts/require-craft-exception-handler': 'error',
+    'craft-ts/require-catch-tag-exhaustive-reaction': 'error',
+    'craft-ts/require-exception-component-di-check': 'error',
+    'craft-ts/require-pending-component-di-check': 'error',
+    'craft-ts/require-child-route-mount-check': 'error',
+    'craft-ts/require-lazy-load-with-retry': 'error',
+    'craft-ts/global-exception-registry-match': 'error',
   },
-];
+});
 ```
 
 What each rule does:
@@ -1163,7 +1163,7 @@ state('loggedIn', false, function* ({ set }) {
 });
 ```
 
-Calling a mutator from an internal listener or named method remains valid; returning the raw capability from a published wrapper does not. The rule follows writes to statically known local containers when they later escape, and writes such as `push`, `unshift`, and insertion via `splice` to known external arrays. It keeps an alias when an overwrite might not run and analyzes nested function bodies separately from declaration order. It does not infer retention by arbitrary calls or prove values across module boundaries. `eslint --fix` does not rewrite these violations.
+Calling a mutator from an internal listener or named method remains valid; returning the raw capability from a published wrapper does not. The rule follows writes to statically known local containers when they later escape, and writes such as `push`, `unshift`, and insertion via `splice` to known external arrays. It keeps an alias when an overwrite might not run and analyzes nested function bodies separately from declaration order. It does not infer retention by arbitrary calls or prove values across module boundaries. `oxlint --fix` does not rewrite these violations.
 
 ### Insertions expose what they yield
 
@@ -1205,7 +1205,7 @@ state('counter', 0, function* ({ update, set }) {
 });
 ```
 
-`eslint --fix` removes a final `return { x, y }` when each property is the
+`oxlint --fix` removes a final `return { x, y }` when each property is the
 shorthand of a binding `const x = yield* <primitive named 'x'>`, and wraps the
 named primitives that were not returned in `craftPrivate(...)`. Any other
 return (a renamed key, a member flattened from another primitive, a value that
@@ -1275,7 +1275,7 @@ After — keep the primitive's public `language` key:
 yield* state('language', 'en');
 ```
 
-Neither rule offers `eslint --fix`: removing or renaming a key can change the
+Neither rule offers `oxlint --fix`: removing or renaming a key can change the
 service API, so the author must choose the intended public name and update its
 consumers.
 
@@ -1311,7 +1311,7 @@ The rule catches these members even when the first `craftExpose` argument
 renames them. It also catches methods and properties returned by `query`,
 `mutation`, `asyncProcess`, and `queryParams`. It only reports when the
 matching member is yielded by the primitive's insertion and the
-primitive is publicly yielded. `eslint --fix` does not rewrite this: update
+primitive is publicly yielded. `oxlint --fix` does not rewrite this: update
 consumers to the nested path, then remove the redundant `craftExpose` call.
 
 Small node factories are valid when they stay private to the file:
@@ -1366,7 +1366,7 @@ checks exported arrow functions.
   });
   ```
 
-  The rule is autofixable with `eslint --fix`. Return annotations on DOM event
+  The rule is autofixable with `oxlint --fix`. Return annotations on DOM event
   and output callbacks remain allowed because those callbacks do not produce
   rendered children.
 
@@ -1585,7 +1585,7 @@ yield* state('count', 0, function* ({ update }) {
 ```
 
 The rules report the module variable mutation and the `scan` inside a Craft
-entity. `eslint --fix` cannot choose the state owner or its transitions.
+entity. `oxlint --fix` cannot choose the state owner or its transitions.
 `on$` used with `transitionStep(...)` remains valid because the machine step
 owns that registration.
 
@@ -1623,7 +1623,7 @@ constraint to direct `set` / `update` calls on a state binding. When several
 states must respond to one operation, use a shared `source$` and `on$(...)`.
 
 - `craft-ts/no-event-only-craft-method`: errors by default when a `craftMethod` only calls `preventDefault()`, `stopPropagation()`, or `stopImmediatePropagation()` and then delegates to one action. Bind the action with [`eventAction(...)`](/guide/components/directives#event-actions-and-dom-modifiers) on the element. The default architecture check enforces the same rule across files.
-- `craft-ts/no-remote-work-in-craft-method`: forbids `CraftHttpClient.*(...)` inside `craftMethod` because that action boundary does not own request loading, cancellation, exceptions, or graph dependencies; define the request directly in the `query` or `mutation` loader.
+- `craft-ts/no-remote-work-in-craft-method`: forbids `CraftHttpClient.*(...)`, and the requests of a client made by `craftHttpClient`, inside `craftMethod` because that action boundary does not own request loading, cancellation, exceptions, or graph dependencies; define the request directly in the `query` or `mutation` loader.
 - `craft-ts/no-type-assertions-in-resource-loader`: forbids `as ...` and angle-bracket assertions inside `query`, `mutation`, and `asyncProcess` loaders because assertions only silence TypeScript and can hide Promise, response, or transport mismatches; repair the request or adapter typing instead.
 - `craft-ts/no-type-assertions-in-craft-code`: forbids TypeScript type assertions in authored Craft code, including `as const` and angle-bracket assertions; the narrow empty seed is allowed where an initial value is declared (`state('draft', undefined as Draft | undefined)`, `state('status', null as Status | null)`): the literal is `undefined` or `null`, the asserted union contains that same empty member, and the assertion is a variable initializer, class field, call argument, or a member of an object/array literal in one of those positions. A return value, an assignment, an operand, `null as T`, or a chained `as unknown as T` is still refused. Use correct API typing or `satisfies` for shape validation. Low-level technical adapters may disable this rule locally when an explicit runtime boundary cast is unavoidable.
 - `craft-ts/no-explicit-resource-loader-type`: forbids explicit parameter and return annotations on `query`, `mutation`, and `asyncProcess` loaders; let the resource infer its contract from `params`, `method`, and the yielded operations instead of writing `Generator<...>` or `{ params: string }`
@@ -1633,7 +1633,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action. To act on a list item, read the item and call one action with its data: see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/no-dom-closest-in-template-handler`: forbids `.closest(...)` inside a template event handler (a DOM event property, `onXxx`, or a generator prop such as `trigger: function* () {}`). It is the symptom of an item's data written into the DOM (`value`, `data-id`) and read back from `event.target`; read the item in the handler instead, see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/prefer-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
-- `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertQueryCache(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `eslint --fix` does not decide which replacement matches the intent.
+- `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertQueryCache(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `oxlint --fix` does not decide which replacement matches the intent.
 - `craft-ts/no-transition-actions`: forbids `query.call(...)`, `mutation.mutate(...)`, `asyncProcess.method(...)`, `state.restore(...)`, and `source$.emit(...)` inside `transitionStep(...)`. Trace the event's producer first: emit external events at their real boundary and consume them with `on$(source$, ...)`; for values derived by `on$(toChanges(...), ...)`, keep the value in the machine, register the reaction under its destination `transitionStep(...)`, and pass it to `transit(value)` with a `transitionGuard(({ from, event }) => ...)`. `transit()` targets the step that declares it. If this requires an insertion-level `currentStep()` router or state changes after acceptance, treat it as an API gap. See [Recomputations as transition triggers](/guide/state/state-machines#recomputations-as-transition-triggers).
 - `craft-ts/require-craft-resource-trigger-yield`: requires those triggers to use `yield*` inside generator functions, while ordinary UI callbacks may keep imperative calls
 - `craft-ts/require-craft-method-for-yieldable-callback`: requires an event callback in a `craftComponent` template — a DOM event prop (`click`, `change`, `onClick`, …) or a component `Output` — to wrap yieldable Craft method calls in `craftMethod(...)`; render callbacks such as `matchNode` handlers, `forNode` renders or slots are not checked. See [Wrap event callbacks that call yieldable methods](#wrap-event-callbacks-that-call-yieldable-methods)
@@ -1656,7 +1656,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-raw-class`: requires every `class:` binding — on an element, in `attrs`, on a component `host` — to trace back to a sheet imported from a `*.style` module: `sheet.key`, a `const` bound to one, an array of them, a typed input (a parameter or a member of one), or a function that only returns one. A string, a template literal, a conditional or an object of booleans is refused. A class assembled at render time is a visual state nothing recorded, so the [visual matrix](/guide/style/testing) would enumerate what the sheets declare while the DOM shows something else; and a sheet declared outside a `*.style.ts` is never evaluated by the build, so its class has no CSS. Make the variation an axis and set a `data-*` attribute. A class from the `/style` entry of a package outside `@craft-ts` (`@acme/kit/style`) is refused with its own message: wrap what you need in a [local CraftTS adapter](#external-style-entries)
 - `craft-ts/no-inline-style`: restricts `style:` to `assign(...)` from `@craft-ts/style` — or an array of them, an object spreading only them, a conditional whose branches are all of them, or a function that only returns them. What varies at runtime is a typed variable (`cssVars` + `assign`), read by a sheet; `attrs.style` is always refused
 - `craft-ts/no-component-css`: forbids every `.css` import except `virtual:craft-style.css`. Global rules go in [`craftGlobalStyles`](/guide/style/foundation), fonts in `defineFont`
-- `craft-ts/no-forbidden-eslint-disable`: requires a reason on every directive that disables a design-system rule — `// eslint-disable-next-line craft-ts/no-raw-class -- markdown output carries its own classes`. The reason is what the reviewer decides on in Review Attest. It also forbids disabling the rules listed in `.craft/eslint-disable-policy.json`. A blanket `eslint-disable` silences this rule too, so it cannot be reported here; Review Attest lists it
+- `craft-ts/no-forbidden-oxlint-disable`: requires a reason on every directive that disables a design-system rule — `// oxlint-disable-next-line craft-ts/no-raw-class -- markdown output carries its own classes`. The reason is what the reviewer decides on in Review Attest. It also forbids disabling the rules listed in `.craft/oxlint-disable-policy.json`. A blanket `oxlint-disable` silences this rule too, so it cannot be reported here; Review Attest lists it
 - `craft-ts/no-raw-css-value`: forbids a string or number literal as an argument to a `@craft-ts/style` helper — `p('12px')`, `bg('red')`. If the scale is missing the step, add it to the scale; if the value genuinely cannot be proven, `unsafeLength('13px', reason)` compiles and makes the debt countable in the [graph](/guide/style/testing#what-the-graph-adds). A variable read written as a string — `color('var(--host-accent)')` — is reported as `rawVar`: declare the variable with `cssVars(...)` when the view owns it; when the host page owns it, import the host's CraftTS style contract, or write an adapter that provides one ([variables owned by the host page](/guide/style/tokens#host-variables))
 - `craft-ts/no-free-has`: forbids a hand-written `:has()` in styles. It reaches across the component boundary, so what a component looks like depends on markup it does not own — a state the matrix cannot enumerate. Use the `descendant` axis, which is a closed set and carries its own test driver
 - `craft-ts/style-file-boundary`: restricts a `*.style.ts` to style-vocabulary imports. The [build plugin](/guide/style/setup) imports the file in Node to read what it registered, so an application import would run application code at build time. A relative import of another style module may use the NodeNext spelling (`./tokens.style.js`) only when it reaches a typed `*.style.ts` source or `*.style.d.ts` declaration; see [Style modules imported with NodeNext](#style-modules-imported-with-nodenext)
@@ -1689,13 +1689,13 @@ const items = (yield* todos.value()) ?? [];
 
 ## Avoid nested ternaries in application code
 
-New apps generated by `craft create` enable ESLint's built-in
-[`no-nested-ternary`](https://eslint.org/docs/latest/rules/no-nested-ternary)
+New apps generated by `craft create` enable Oxlint's built-in
+[`no-nested-ternary`](https://oxc.rs/docs/guide/usage/linter/rules/eslint/no-nested-ternary.html)
 at `error` for TypeScript application sources (not tests). Existing apps and
 users of the Craft plugin presets alone are unaffected. A single ternary is
 fine in ordinary code; templates still follow `prefer-craft-template-blocks`.
 Rewrite multi-way expressions as named decisions, guard clauses, or an
-exhaustive match. There is no `eslint --fix` for this rule.
+exhaustive match. There is no `oxlint --fix` for this rule.
 
 ```ts
 // Before: rejected in generated app code.
@@ -1869,25 +1869,29 @@ contains worked examples. A clean lint run does not justify making these
 rules blocking: for example, a keyed row can intentionally snapshot its input
 for a stable persistence identity.
 
-If the app has not enabled the preset, create a temporary flat-config overlay
-beside its ESLint config. Keep its existing parser, options and rules:
+If the app has not enabled the preset, create a temporary config
+beside its Oxlint config, which keeps the existing rules:
 
-```js
-// eslint.review.config.mjs
-import base from './eslint.config.mjs';
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+```ts
+// oxlint.review.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
+import base from './oxlint.config.mts';
 
-export default [
-  ...base,
-  {
-    files: ['src/**/*.ts'],
-    ignores: ['**/*.spec.ts', '**/*.test.ts'],
-    ...craftRules.configs.declarative,
-  },
-];
+export default defineConfig({
+  extends: [base],
+  overrides: [
+    {
+      files: ['src/**/*.ts'],
+      excludeFiles: ['**/*.spec.ts', '**/*.test.ts'],
+      jsPlugins: craftRules.configs.declarative.jsPlugins,
+      rules: craftRules.configs.declarative.rules,
+    },
+  ],
+});
 ```
 
-Run `npx eslint --config eslint.review.config.mjs 'src/**/*.ts'` from the app
+Run `npx oxlint --config oxlint.review.config.mts src` from the app
 without `--fix`, adapt the paths to the review scope, and remove the temporary
 config afterwards. A zero exit code only means there are no blocking errors;
 read the warnings before finishing the review.
@@ -1994,16 +1998,16 @@ yield* query(
 with a directive that says why:
 
 ```typescript
-// eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: no page reads one of its results
+// oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: no page reads one of its results
 yield* query('search', { params: term, loader: findProducts });
 ```
 
-The reason is required: `no-forbidden-eslint-disable` reports a
+The reason is required: `no-forbidden-oxlint-disable` reports a
 `craft-ts/prefer-insert-entity-cache` directive without `-- <why>`, as it does
-for the design-system rules. A blanket `/* eslint-disable */` is out of its
+for the design-system rules. A blanket `/* oxlint-disable */` is out of its
 reach, as for them.
 
-**Limit.** ESLint sees one file. The rule cannot know whether a reader of the
+**Limit.** Oxlint sees one file. The rule cannot know whether a reader of the
 same entity exists elsewhere, so it reports every list of entities, and the
 reason on a directive is what a reviewer reads. A check on the architecture
 graph (two queries of the same element type with no cache in common) would be
@@ -2235,7 +2239,7 @@ anew. The state goes back to its initial value, and a query loads, changes its
 status and runs the factory again, without end.
 
 `craft-ts/no-component-primitive-read` is an error in the `recommended` and
-`plainFrontend` presets. `eslint --fix` does not move the read: only you know which
+`plainFrontend` presets. `oxlint --fix` does not move the read: only you know which
 binding needs it.
 
 ```ts
@@ -2349,7 +2353,7 @@ dependency: in the request that needs it, not in the service's preamble.
 
 The rule leaves a read alone when anything else uses it, whether in the body
 (`craftExpose('server', server)`), in a `craftComputed` or `craftMethod`, in
-another property of the config, or through a destructuring. The editor offers the move as a **suggestion**, never as `eslint --fix`, because the read
+another property of the config, or through a destructuring. The editor offers the move as a **suggestion**, never as `oxlint --fix`, because the read
 moves from when the service is built to each evaluation. With several uses in one generator
 `params` or `loader`, it declares `const x = yield* Service()` once at the top of that
 callback. Otherwise, when each use is directly in a generator callback, it reads the service
@@ -2590,7 +2594,7 @@ extracted factories, `h('tag')`), not only `craftComponent` argument 3.
 
 See [Accessibility](/guide/components/accessibility).
 
-The two migration rules also expose a VS Code ESLint Quick Fix suggestion that inserts a temporary local disable comment with the intended migration note when you need to unblock a file before doing the full refactor.
+The two migration rules also expose a VS Code Oxlint Quick Fix suggestion that inserts a temporary local disable comment with the intended migration note when you need to unblock a file before doing the full refactor.
 
 The template and reactivity rules are intentionally diagnostic-only: replacing a
 resource or subscription can change lifecycle and error semantics, so the rule
@@ -2725,8 +2729,8 @@ div({ class: isActiveClass });
 ```
 
 Literal and otherwise static values are still allowed, as are reads performed
-from DOM events and `onXxx` output callbacks. Because the rule is type-aware,
-the ESLint parser must use `projectService: true` or a TypeScript `project`.
+from DOM events and `onXxx` output callbacks. The rule is type-aware: it
+reads the types from the `tsconfig.json` nearest to the file.
 
 The same rule rejects helper calls and data transformations inside a binding,
 even when the reactive value was first copied into a local variable. This keeps
@@ -2759,7 +2763,7 @@ span({ class: ui.listLinkTitle }, function* () {
 });
 ```
 
-There is no autofix: ESLint cannot choose the owning insertion, computed name,
+There is no autofix: Oxlint cannot choose the owning insertion, computed name,
 or view-model shape. Craft primitive reads and calls used to construct render
 nodes remain allowed, as do message-catalog interpolation helpers and DOM
 event/output callbacks.
@@ -2797,7 +2801,7 @@ the indicator belongs somewhere else than around the data, answer the states of
 the settled read with [`asyncStateNode`](../components/async-state-node.md) —
 the read stays `settledValue`, and the rule has nothing to say about it. A raw
 `value` stays flagged even when an `asyncStateNode` names the same resource.
-There is no `eslint --fix`: automatically switching to a suspending
+There is no `oxlint --fix`: automatically switching to a suspending
 read would change what the user sees. A direct `forNode` over a recognized
 resource's `settledValue` with literal options needs `empty`. Use `empty: () => []`
 for an intentionally silent result. Ordinary loops, computed aliases and spread
@@ -2841,7 +2845,7 @@ button(
   },
 );
 
-// After `eslint --fix`.
+// After `oxlint --fix`.
 button({ click: press }, label);
 ```
 
@@ -2902,8 +2906,8 @@ matchNode.exhaustive(Job.phase, {
 });
 ```
 
-The rule requires type information (`parserOptions.projectService` or
-`project`): it identifies yieldable methods and component outputs from their
+The rule requires type information, which it reads from the nearest
+`tsconfig.json`: it identifies yieldable methods and component outputs from their
 types. Without it, the rule reports a single `missingTypeInfo` diagnostic
 instead of checking callbacks.
 
@@ -3015,13 +3019,13 @@ declaration:
 const playback = yield* ReplayPlayback();
 const { send, updateReplayViewport } = playback;
 
-// After `eslint --fix`.
+// After `oxlint --fix`.
 const { send, updateReplayViewport } = yield* ReplayPlayback();
 ```
 
 The rule is enabled at `error` in the `recommended` and `plainFrontend` presets, so
 generated apps receive it automatically. It reports any temporary whose only
-use is an object destructuring. `eslint --fix` handles adjacent `const`
+use is an object destructuring. `oxlint --fix` handles adjacent `const`
 declarations; when statements separate them, move the destructuring beside its
 `yield*` call manually because that preserves the evaluation order. Cases with
 type annotations or additional uses are left alone.
@@ -3039,7 +3043,7 @@ method on it, once:
 const random = yield* CraftRandomRuntime();
 yield* craftSleep(latency(random.next()));
 
-// After `eslint --fix`.
+// After `oxlint --fix`.
 yield* craftSleep(latency(yield* CraftRandomRuntime.next()));
 ```
 
@@ -3055,7 +3059,7 @@ read more than once, passed to another function, captured by a closure or a
 nested generator, read in a loop, destructured, declared with `let`, or used
 for a member without a shortcut (`temporal.schedule(...)`): the named handle is
 then doing real work. For a service resolver such as `LocalStorageService()`,
-`eslint --fix` applies only when the matching boundary (`LocalStorage`) is
+`oxlint --fix` applies only when the matching boundary (`LocalStorage`) is
 already imported; otherwise the rule reports without a fix, so import the
 boundary and remove the unused service import by hand. `ConsoleService().log`
 is not covered: `Console.log` records call-site metadata that the service does
@@ -3154,7 +3158,7 @@ at `'error'`, in **every** file: none of them waits for a file to import
 `@craft-ts/style`.
 
 To migrate a project in steps, turn the three binding rules off in **its own**
-ESLint config, with a `TODO` comment the migration removes:
+Oxlint config, with a `TODO` comment the migration removes:
 
 ```js
 {
@@ -3170,7 +3174,7 @@ ESLint config, with a `TODO` comment the migration removes:
 
 A genuine bypass — a third-party widget that ships its own CSS, HTML rendered
 from markdown — stays possible, one line at a time, with a reason:
-`// eslint-disable-next-line craft-ts/no-component-css -- vendor date picker ships its stylesheet`.
+`// oxlint-disable-next-line craft-ts/no-component-css -- vendor date picker ships its stylesheet`.
 
 The two migration rules also expose a VS Code quick fix that inserts a temporary
 local disable comment with the intended migration note, so you can unblock a
@@ -3180,7 +3184,7 @@ file before doing the full refactor.
 
 - [Routing setup](/guide/routing/setup) — where these rules are installed
 - [CLI automation](/guide/routing/automation) — the codemods they complement
-- [Architecture rules](/guide/testing/architecture) — graph-wide constraints ESLint cannot see
+- [Architecture rules](/guide/testing/architecture) — graph-wide constraints Oxlint cannot see
 - [Activating the style system](/guide/style/setup) — what the four style rules are guarding
 
 ### Reactive `forNode` indexes

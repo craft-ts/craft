@@ -31,6 +31,10 @@ The rule forces a single boundary service to own `GET users`. Other services
 depend on that service and can derive feature-specific views without creating a
 second transport contract.
 
+The URL of a [named client](/guide/state/server-state#one-client-per-api) counts
+with its `baseUrl`: `ShopHttp.get` of `/users` and `CraftHttpClient.get` of the
+same complete URL are one endpoint.
+
 ## What counts as distinct
 
 These are separate endpoints and are allowed:
@@ -46,7 +50,7 @@ a write are different contracts.
 
 ## Why this is graph-wide
 
-ESLint can flag a local HTTP style mistake. It cannot see that a second feature
+Oxlint can flag a local HTTP style mistake. It cannot see that a second feature
 has claimed an endpoint already owned elsewhere. The graph can inspect every
 call site in one assertion.
 

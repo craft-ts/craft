@@ -15,7 +15,7 @@ Three tools make that visible, from development to CI:
 | ----------------------------------------------------------------- | ------------------------------------- |
 | [the loop guard](#the-loop-guard-in-development)                  | while you use the app                 |
 | [`expectRouteToSettle`](#testing-that-a-page-settles)             | in a unit or end-to-end test          |
-| [the rules](#rules-that-require-the-tests) (architecture, ESLint) | when the test or the sleep is missing |
+| [the rules](#rules-that-require-the-tests) (architecture, Oxlint) | when the test or the sleep is missing |
 
 ## The loop guard, in development
 
@@ -105,6 +105,27 @@ exposes the same information on three channels:
 A runtime bridge turns a suspicion into an incident by reading
 `__CRAFT_LOOP_GUARD__.reports()` where it reads its other events.
 
+### Reactive cycles, always on
+
+A component body or an effect that writes a state it also reads can wake itself
+forever, together with another reader of that state. This does not need the loop
+guard: after 100 re-runs for one update, the effect that writes is stopped and a
+`CraftReactiveCycleError` (code `CRAFT_REACTIVE_CYCLE`) names it, with its
+component, in development and in production.
+
+Write from an event handler, a method or a mutation, or derive the value with
+`craftComputed`. The guard covers synchronous cycles only: a loop that goes
+through a request or a timer is reported by the loop guard above.
+
+### A loader that restarts itself
+
+A loader that writes a state its own `params` read asks for itself again. A
+`query` compares its `params` by content, so it stops there when the content is
+the same. `mutation` and `asyncProcess` run at each new params object, and a
+query whose content really changes at each run goes on: the guard reports both
+as `loader-restart`. Keep the written state out of `params`, or return only the
+fields the loader needs.
+
 ## Testing that a page settles
 
 `expectRouteToSettle` mounts the router outlet on a url, watches the page for a
@@ -180,7 +201,7 @@ searched in the project's directory.
 
 ### `craft-ts/require-loop-sleep-or-stop`
 
-ESLint. A `while` / `do` / `for` driven by `yield*` or `true` must suspend on
+Oxlint. A `while` / `do` / `for` driven by `yield*` or `true` must suspend on
 `craftSleep` — the suspension the temporal runtime cancels when the owner is
 destroyed, so the loop ends with it — or have a `break`, `return` or `throw`.
 

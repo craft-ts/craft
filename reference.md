@@ -140,6 +140,7 @@ already receive those methods as arguments — see
 | `craftRoute`, `craftRoutes`                                                                                                              | Declares typed routes and collections                                              | [Setup](/guide/routing/setup)                                                                                                 |
 | `queryParams`, `QueryParamsDefinition`                                                                                                   | Creates local query state or a lazy route definition read with `yield*`            | [Route parameters](/guide/routing/route-providers)                                                                            |
 | `RouteProvidedNamesOf`, `AnyQueryParamsConfig`, `QueryParamsTrackedDependencies`                                                         | Types supporting route provided services and query parameter definitions           | [Route parameters](/guide/routing/route-providers)                                                                            |
+| `queryParamCodec`, `QueryParamsCodec`, `queryParamsDebounce`, `queryParamsThrottle`, `withQueryParamsDefaults`, `QueryParamsDefaults`    | Built-in URL codecs, URL write rate limits and app-wide `queryParams` defaults     | [queryParams](/guide/state/url-state#built-in-codecs)                                                                         |
 | `RouteCheckedDI`, `CanRun`                                                                                                               | Compile-time DI check for a routed component                                       | [Setup](/guide/routing/setup)                                                                                                 |
 | `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                  | Pins a child collection to its mount                                               | [Scaling routes](/guide/routing/scaling)                                                                                      |
 | `CraftRouteLazyLoadHelpers.withRetry`                                                                                                    | Retryable lazy `loadComponent` / `loadChildren`                                    | [Setup](/guide/routing/setup)                                                                                                 |
@@ -223,19 +224,20 @@ route gives, fails with, needs and waits for.
 
 ## Reactivity
 
-| Symbol                           | What it does                                                  | Page                                                                               |
-| -------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `craftComputed`                  | Tracked `computed`                                            | [craftComputed](/guide/reactivity/craft-computed)                                  |
-| `craftLiteral`                   | Marks a technical string value                                | [craftComputed](/guide/reactivity/craft-computed#technical-values-craftliteral)    |
-| `craftEffect`                    | Tracked `effect`                                              | [craftEffect](/guide/reactivity/craft-effect)                                      |
-| `craftMethod`                    | A tracked method on a primitive                               | [craftMethod](/guide/reactivity/craft-method)                                      |
-| `source$`                        | An imperative event source                                    | [source$](/guide/reactivity/source)                                                |
-| `sourceGroup$`, `SourceGroup$`   | A source whose emissions are named by cause                   | [sourceGroup$](/guide/reactivity/source#one-emission-site-per-source-sourcegroup)  |
-| `on$`                            | Binds a method to a source                                    | [on$](/guide/reactivity/on)                                                        |
-| `fromEventToSource$`             | DOM event → source                                            | [fromEventToSource$](/guide/reactivity/from-event-to-source)                       |
-| `sourceFromEvent`                | Event-driven source helper                                    | [sourceFromEvent](/guide/reactivity/source-from-event)                             |
-| `toChanges` (`@craft-ts/stream`) | Each change of a reactive value, not the value it starts with | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
-| `toStream` (`@craft-ts/stream`)  | A reactive value's current value, then each change            | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
+| Symbol                           | What it does                                                     | Page                                                                               |
+| -------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `craftComputed`                  | Tracked `computed`                                               | [craftComputed](/guide/reactivity/craft-computed)                                  |
+| `craftLiteral`                   | Marks a technical string value                                   | [craftComputed](/guide/reactivity/craft-computed#technical-values-craftliteral)    |
+| `craftEffect`                    | Tracked `effect`                                                 | [craftEffect](/guide/reactivity/craft-effect)                                      |
+| `craftMethod`                    | A tracked method on a primitive                                  | [craftMethod](/guide/reactivity/craft-method)                                      |
+| `emitOutput`                     | Calls a component output from a generator, even if it is missing | [Components](/guide/components/)                                                   |
+| `source$`                        | An imperative event source                                       | [source$](/guide/reactivity/source)                                                |
+| `sourceGroup$`, `SourceGroup$`   | A source whose emissions are named by cause                      | [sourceGroup$](/guide/reactivity/source#one-emission-site-per-source-sourcegroup)  |
+| `on$`                            | Binds a method to a source                                       | [on$](/guide/reactivity/on)                                                        |
+| `fromEventToSource$`             | DOM event → source                                               | [fromEventToSource$](/guide/reactivity/from-event-to-source)                       |
+| `sourceFromEvent`                | Event-driven source helper                                       | [sourceFromEvent](/guide/reactivity/source-from-event)                             |
+| `toChanges` (`@craft-ts/stream`) | Each change of a reactive value, not the value it starts with    | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
+| `toStream` (`@craft-ts/stream`)  | A reactive value's current value, then each change               | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
 
 ## HTTP and boundaries
 
@@ -243,6 +245,9 @@ route gives, fails with, needs and waits for.
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `CraftHttpClient`                                                      | Tracked HTTP client with typed exceptions                                               | [query](/guide/state/server-state)                                                          |
 | `CraftBinaryHttpClient`                                                | Tracked raw-body HTTP PUT for binary uploads                                            | [query](/guide/state/server-state)                                                          |
+| `craftHttpClient`                                                      | Named HTTP client of one API: its base URL and the headers its requests carry           | [query](/guide/state/server-state#one-client-per-api)                                       |
+| `CraftNamedHttpClient`, `CraftHttpClientDsl`                           | The type of a client made by `craftHttpClient`; the methods every HTTP client has       | [query](/guide/state/server-state#one-client-per-api)                                       |
+| `CraftHttpHeaders`, `CraftHttpHeadersError`                            | What the headers of a client return; the failure that kept a request from leaving       | [query](/guide/state/server-state#one-client-per-api)                                       |
 | `parseLinkHeader`, `CraftHttpDecodeContext`                            | RFC 8288 `Link` reader that never throws; the `{ headers, status }` a `decode` receives | [Validating the loader result](/guide/state/schema-validation#validating-the-loader-result) |
 | `craftService({ browserBoundary: true })`                              | Marks a service as a browser boundary                                                   | [Browser boundaries](/guide/testing/browser-boundaries)                                     |
 | `BrowserDocument`, `BrowserDocument.setLang`, `BrowserDocument.setDir` | Reads and updates document title, language, and direction                               | [Browser boundaries](/guide/testing/browser-boundaries)                                     |
@@ -320,7 +325,7 @@ parameter with a Standard Schema. The package imports core for types only.
 | `provideCraftDevTools` (`@craft-ts/core/devtools`)     | Connects the running app to the Craft dev tools        | [Live page MCP](/guide/ai/dev-page)                                                                       |
 | `provideCraftDevToolsHook` (`@craft-ts/core/devtools`) | Installs the hook the browser DevTools extension reads | [Browser DevTools](/guide/advanced/devtools-extension)                                                    |
 | `npx nx build devtools-extension`                      | Builds the CraftTS DevTools browser extension          | [Browser DevTools](/guide/advanced/devtools-extension)                                                    |
-| `@craft-ts/dev-tools/eslint-rules`                     | The ESLint rule set                                    | [ESLint rules](/guide/routing/eslint-rules) · [Accessibility](/guide/components/accessibility)            |
+| `@craft-ts/dev-tools/oxlint-rules`                     | The Oxlint rule set                                    | [Oxlint rules](/guide/routing/oxlint-rules) · [Accessibility](/guide/components/accessibility)            |
 | `npx craft-graph`                                      | Writes the static Craft graph                          | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
 | `npx nx architecture <app>`                            | Runs the app's architecture Vitest suite               | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
 | Live page MCP `page`                                   | Drive the open `ng serve` tab (dev only)               | [Live page MCP](/guide/ai/dev-page)                                                                       |

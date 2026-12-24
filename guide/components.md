@@ -134,7 +134,9 @@ const UserCard = craftComponent(
 ```
 
 An `Input<T>` **is a yieldable reader** — `yield* user()` reads the current
-value. An `Output<H>` is a plain callback: call it.
+value. An `Output<H>` is a plain callback: call it. From a generator, use
+`yield* emitOutput(inputs.pick, value)` (`@craft-ts/core`): it also runs a handler
+written as a generator, and accepts an output the caller left out.
 
 Rendering a child is a function call, so there is no binding layer to get wrong:
 
@@ -262,8 +264,8 @@ import { appConfig } from './app.config';
 bootstrapCraft({ config: appConfig });
 ```
 
-`bootstrapCraft` builds the root injector, runs the app-start hooks, then
-mounts the root component into `<craft-root>` (or the element you pass as
+`bootstrapCraft` builds the root injector, runs the app-start hooks, waits
+for them, then mounts the root component into `<craft-root>` (or the element you pass as
 `host`).
 
 ## Pitfalls
@@ -327,7 +329,7 @@ Use a stable item key such as `user.id` for reorderable lists. There is no
 numeric render-callback overload: replace `index + 1` with
 `(yield* index()) + 1` inside a generator binding. Interpolation of the reader
 (`String(index)` or `` `${index}` ``) is rejected by
-[`craft-ts/no-raw-for-index`](/guide/routing/eslint-rules#reactive-fornode-indexes).
+[`craft-ts/no-raw-for-index`](/guide/routing/oxlint-rules#reactive-fornode-indexes).
 
 ## Overlays outside the component DOM
 

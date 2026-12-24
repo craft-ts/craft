@@ -89,7 +89,7 @@ Set CSS `touch-action` to match the interaction: use `none` when the gesture
 must own touch movement, or preserve vertical page scrolling for horizontal
 swipes with `pan-y`.
 
-The `prefer-craft-pointer-gestures` ESLint rule flags files that combine native
+The `prefer-craft-pointer-gestures` Oxlint rule flags files that combine native
 pointer listeners, coordinate tracking, and gesture phases. It has no autofix:
 move the interaction to `drag` or `swipe`, or wrap durable Craft work in
 `runCraftReplayTrigger(...)` when the gesture is genuinely custom.
@@ -124,7 +124,7 @@ event pipeline, including event hooks and generator callbacks. Use the event
 name as the key, such as `click`, `submit`, or `keydown`. Do not also put that
 event in the element's props; `eventAction` rejects duplicate handlers.
 
-The recommended ESLint rule `craft-ts/no-event-only-craft-method` and the
+The recommended Oxlint rule `craft-ts/no-event-only-craft-method` and the
 default architecture rule `no-event-only-craft-method` report a `craftMethod`
 that only modifies an event and delegates to one action, even when that method
 is declared in a different file from the element.
@@ -295,7 +295,7 @@ import {
 } from '@craft-ts/component';
 import {
   // This snippet deliberately demonstrates a low-level imperative directive input.
-  // eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+  // oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
   craftSignal,
   craftUse,
 } from '@craft-ts/core';
@@ -381,6 +381,25 @@ input({ type: 'email' }).pipe(
   CraftFieldDirective(loginForm.form.selectEmail()),
 );
 ```
+
+## Reach the element: a node directive
+
+When a component needs the DOM element itself (focus, measure, a third-party
+widget), write a node directive with `craftNodeDirective`. Its function receives
+the element, already attached to the document, and may return a cleanup:
+
+```ts
+const autofocus = craftNodeDirective('autofocus', [], ({ element }) => {
+  const field = element as HTMLInputElement;
+  field.focus();
+  return () => field.blur();
+});
+
+input('query', { type: 'search' }).pipe(autofocus);
+```
+
+The cleanup runs when the element is removed. A node directive is piped onto an
+element, not onto a component call: `Search({}).pipe(autofocus)` throws.
 
 ## Composition rules
 

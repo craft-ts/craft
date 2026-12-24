@@ -18,9 +18,14 @@ import { craftEffect } from '@craft-ts/core';
 ```typescript
 craftUse(craftEffect('myEffect', function* () {
   const counter = yield* Counter();
-  // do some stuff
+  return () => {
+    // do some stuff: runs again when a signal read here changes
+  };
 }));
 ```
+
+The generator runs once, to resolve the dependencies. It must return the
+function to run; an effect whose generator returns nothing throws.
 
 ## Resource triggers
 
@@ -53,6 +58,7 @@ const triggerSearch = craftGen(function* (term: string) {
 
 craftUse(craftEffect('load', function* () {
   yield* triggerSearch(input()); // forbidden: indirect imperative trigger
+  return () => {};
 }));
 ```
 

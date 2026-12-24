@@ -82,7 +82,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 
 - [Routing setup](https://craft-ts.github.io/craft/guide/routing/setup.md): Four steps turn route definitions into routes the compiler checks: a missing provider, a misspelled input or a route pointing at nothing becomes a build error instead of a blank screen.
 - [CLI automation](https://craft-ts.github.io/craft/guide/routing/automation.md): Writing a typed route by hand means the route, its lazy component loader and the DI check must agree.
-- [ESLint rules](https://craft-ts.github.io/craft/guide/routing/eslint-rules.md): The rule set is not decoration: several checks in this documentation only work because a rule generated or maintained the code they read.
+- [Oxlint rules](https://craft-ts.github.io/craft/guide/routing/oxlint-rules.md): The rule set is not decoration: several checks in this documentation only work because a rule generated or maintained the code they read.
 - [Route providers](https://craft-ts.github.io/craft/guide/routing/route-providers.md): A route can provide services built from its own URL — raw :userId path segments, its data, or the value its guard resolved — and, read straight from the definitions it lists, its decoded pathParams…
 - [Route guards](https://craft-ts.github.io/craft/guide/routing/guards.md): A guard is a bare function* on canActivate / canMatch.
 - [Route exception handling](https://craft-ts.github.io/craft/guide/routing/exception-handling.md): When a guard, a matcher or a held query (holdUntil) raises a declared exception, this page is where you say what happens next: redirect, render a dedicated component, stay put, or carry on.

@@ -3,318 +3,511 @@ url: https://craft-ts.github.io/craft/learn/09-routing.md
 ---
 # 9. Wire up routing
 
-**Goal:** put the tasks page behind a route, and make a missing provider a
-**compile error** instead of a blank screen.
+**Goal:** a second route with a parameter, and links that only accept routes that
+exist.
 
-The headline is this: **navigation only accepts routes that exist**. Not a
-`string` you hope is right — a value checked against the paths your app actually
-declares. A typo, a removed route, a missing param: all compile errors, at the
-call site.
+## The parameter
 
-This is where the dev tooling earns its keep.
-
-## Declare the route
-
-A Craft component is mounted with `loadCraftComponent(...)`, spread into the
-route:
+`src/app/tasks/task-id.ts`:
 
 ```ts
-import { loadCraftComponent } from '@craft-ts/component';
-import { craftRoutes } from '@craft-ts/core';
+import { pathParams } from '@craft-ts/core';
 
-export const { appRoutes } = craftRoutes('app', [
-  {
-    path: 'tasks',
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./tasks/tasks')).then(
-        ({ default: component }) => component,
-      ),
-    ),
-  },
-]);
+export const taskIdParam = pathParams('taskId');
 ```
 
-`withRetry` wraps the dynamic import, so a chunk that fails to download is
-retried instead of dead-ending the navigation. Keep the import specifier
-literal — a computed one can't be statically discovered by the bundler.
+The server gets a way to read one task:
 
-## Register the paths
+`src/app/tasks/task-api.ts`:
 
-Declaring the collection's paths is what makes navigation type-safe across the
-app:
+```ts
+import { craftException, craftSleep } from '@craft-ts/core';
+import { initialTasks, type Task } from './task';
 
-```typescript
+// A pretend server: the data lives in memory and every call takes a moment.
+let rows: Task[] = initialTasks;
+
+export function* fetchTasks() {
+  yield* craftSleep(400);
+  return rows;
+}
+
+export function* createTask(title: string) {
+  yield* craftSleep(400);
+  if (rows.some((row) => row.title === title)) {
+    return craftException({ _tag: 'DUPLICATE_TITLE' }, { title });
+  }
+  const created = { id: rows.length + 1, title, done: false };
+  rows = [...rows, created];
+  return created;
+}
+
+export function* saveTask(task: Task) {
+  yield* craftSleep(400);
+  rows = rows.map((row) => (row.id === task.id ? task : row));
+  return task;
+}
+
+export function* fetchTask(id: string) {
+  yield* craftSleep(400);
+  const found = rows.find((row) => String(row.id) === id);
+  return found ?? craftException({ _tag: 'TASK_NOT_FOUND' }, { id });
+}
+```
+
+## The page
+
+`src/app/tasks/task-details.service.ts`:
+
+```ts
+import { craftComputed, craftService, query } from '@craft-ts/core';
+import { fetchTask } from './task-api';
+import { taskIdParam } from './task-id';
+
+export const { TaskDetails, provideTaskDetails } = craftService(
+  { name: 'TaskDetails', providedIn: 'toProvide' },
+  function* () {
+    const taskId = yield* taskIdParam();
+
+    // oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- only this page reads one task
+    yield* query(
+      'task',
+      {
+        params: taskId,
+        loader: function* ({ params }) {
+          return yield* fetchTask(params);
+        },
+      },
+      function* ({ settledState }) {
+        yield* craftComputed('title', function* () {
+          return (yield* settledState()).title;
+        });
+      },
+    );
+  },
+);
+```
+
+The query's `params` is the URL parameter: a new `taskId` loads a new task.
+
+`src/app/tasks/task-details.ts`:
+
+```ts
+import {
+  a,
+  asyncStateNode,
+  craftComponent,
+  div,
+  heading,
+  p,
+  pendingNode,
+} from '@craft-ts/component';
+import { CraftRouterLink, withProviders } from '@craft-ts/core';
+import { shell } from '../app.style';
+import { surface } from '../ui/ui.style';
+import { provideTaskDetails, TaskDetails } from './task-details.service';
+
+export const TaskDetailsPage = craftComponent('TaskDetailsPage', () =>
+  div({ class: surface.card }, [
+    heading({ 'aria-label': 'Task' }, 'Task'),
+    a('back', { href: '/tasks' }, 'Back to the list').pipe(
+      CraftRouterLink({ to: 'tasks' }),
+    ),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskDetails.task, {
+        busy: () => p({ class: surface.note }, 'Loading task…'),
+        exception: {
+          TASK_NOT_FOUND: () => p('This task does not exist.'),
+        },
+      }),
+    ]),
+    div([p(TaskDetails.task.title)]).pipe(pendingNode()),
+  ]),
+).pipe(withProviders(() => [provideTaskDetails()]));
+
+export default TaskDetailsPage;
+```
+
+In the list, the title becomes a link:
+
+`src/app/tasks/tasks.ts`:
+
+```ts
+import {
+  a,
+  asyncStateNode,
+  button,
+  craftComponent,
+  div,
+  fieldErrorNode,
+  form,
+  forNode,
+  heading,
+  input,
+  li,
+  p,
+  pendingNode,
+  ul,
+} from '@craft-ts/component';
+import {
+  CraftFieldDirective,
+  CraftRouterLink,
+  withProviders,
+} from '@craft-ts/core';
+import { shell } from '../app.style';
+import { surface } from '../ui/ui.style';
+import { provideTaskList, TaskList } from './task-list.service';
+import { provideTaskStats, TaskStats } from './task-stats.service';
+import { taskList } from './tasks.style';
+
+export const TasksPage = craftComponent('TasksPage', function* () {
+  return div({ class: surface.card }, [
+    heading({ 'aria-label': 'Tasks' }, 'Tasks'),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskList.tasks, {
+        busy: () => p({ class: surface.note }, 'Loading tasks…'),
+      }),
+    ]),
+    form(
+      'newTaskForm',
+      {
+        noValidate: true,
+        *submit(event) {
+          event.preventDefault();
+          yield* TaskList.newTask.form.submit();
+        },
+      },
+      [
+        input('newTaskTitle', {
+          type: 'text',
+          placeholder: 'New task',
+          'aria-label': 'New task',
+        })
+          .pipe(CraftFieldDirective(yield* TaskList.newTask.form.selectTitle()))
+          .pipe(
+            fieldErrorNode.exhaustive({
+              required: () => p('A title is required.'),
+              maxLength: () => p('A title has 80 characters at most.'),
+            }),
+          ),
+        button(
+          'addTask',
+          { type: 'submit', disabled: TaskList.newTask.form.submitting },
+          'Add',
+        ),
+      ],
+    ),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskList.addTask, {
+        busy: () => p({ class: surface.note }, 'Saving…'),
+        exception: {
+          TITLE_REQUIRED: () => p('A title is required.'),
+          DUPLICATE_TITLE: () => p('This task already exists.'),
+        },
+      }),
+      asyncStateNode(TaskList.toggleTask, {
+        busy: () => p({ class: surface.note }, 'Saving…'),
+      }),
+    ]),
+    div([
+      button(
+        'showAll',
+        {
+          type: 'button',
+          click: TaskStats.filters.showAll,
+        },
+        'All',
+      ),
+      button(
+        'showOpen',
+        {
+          type: 'button',
+          click: TaskStats.filters.showOpen,
+        },
+        'Open',
+      ),
+      button(
+        'showDone',
+        {
+          type: 'button',
+          click: TaskStats.filters.showDone,
+        },
+        'Done',
+      ),
+      p(function* () {
+        return `${yield* TaskList.tasks.remaining()} left`;
+      }),
+      p(function* () {
+        return `${yield* TaskStats.progress()}% done`;
+      }),
+      ul(
+        forNode(
+          TaskStats.visible,
+          { track: (task) => task.id, empty: () => li('Nothing to do') },
+          (task) =>
+            li(
+              {
+                class: taskList.item,
+                'data-done': function* () {
+                  const { done } = yield* task();
+                  return `${done}`;
+                },
+              },
+              [
+                input('toggleTask', {
+                  type: 'checkbox',
+                  'aria-label': 'Done',
+                  checked: function* () {
+                    const { done } = yield* task();
+                    return done;
+                  },
+                  *change() {
+                    yield* TaskList.toggleTask.mutate(yield* task());
+                  },
+                }),
+                a('openTask', { href: '/tasks' }, function* () {
+                  const { title } = yield* task();
+                  return title;
+                }).pipe(
+                  CraftRouterLink(function* () {
+                    const { id } = yield* task();
+                    return { to: 'tasks/:taskId', params: { taskId: `${id}` } };
+                  }),
+                ),
+              ],
+            ),
+        ),
+      ),
+    ]).pipe(pendingNode()),
+  ]);
+}).pipe(withProviders(() => [provideTaskList(), provideTaskStats()]));
+
+export default TasksPage;
+```
+
+`CraftRouterLink` takes `{ to, params, queryParams }`. All of it is checked
+against the declared paths: a mistyped path or a missing `taskId` does not
+compile. To navigate from code, `yield* CraftRouter.navigate({ to: 'tasks' })`
+takes the same input.
+
+## The check that pays for all of this
+
+`src/app/app.routes.ts`:
+
+```ts
+import { taskIdParam } from './tasks/task-id';
+import { taskFilters } from './tasks/task-filters';
+/* oxlint-disable require-yield -- Route exception outcomes are synchronous by design. */
+import { loadCraftComponent } from '@craft-ts/component';
+import {
+  assertExhaustiveRouteExceptions,
+  craftExceptionHandler,
+  craftRoute,
+  craftRoutes,
+  type AssertCraftRouteRegistry,
+  type CanRun,
+  type ComponentDepsOf,
+  type CraftRouteRegistry,
+  type CraftRouteRegistryMismatch,
+  type RouteCheckedDI,
+  type RouteProvidedNamesOf,
+} from '@craft-ts/core';
+
+export const { appRoutes } = craftRoutes('app', [
+  craftRoute(
+    '',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./home-page')).then(
+          (module: typeof import('./home-page')) => module.default,
+        ),
+      ),
+    },
+    {},
+  ),
+  craftRoute(
+    'about',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./about-page')).then(
+          (module: typeof import('./about-page')) => module.default,
+        ),
+      ),
+    },
+    {
+      HttpError: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ),
+  craftRoute(
+    'services',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./services-page')).then(
+          (module: typeof import('./services-page')) => module.default,
+        ),
+      ),
+    },
+    {
+      HttpError: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ),
+  craftRoute(
+    'tasks',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./tasks/tasks')).then(
+          ({ default: component }) => component,
+        ),
+      ),
+      queryParams: [taskFilters],
+    },
+    {},
+  ),
+  craftRoute(
+    'tasks/:taskId',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./tasks/task-details')).then(
+          ({ default: component }) => component,
+        ),
+      ),
+      pathParams: { taskId: taskIdParam },
+    },
+    {
+      // The page prints this one itself: let it mount.
+      TASK_NOT_FOUND: craftExceptionHandler(function* ({ noop }) {
+        return noop();
+      }),
+    },
+  ),
+]);
+
+assertExhaustiveRouteExceptions(appRoutes);
+
+type _CheckHomePageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./home-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: home-page'
+>;
+type _CanRunHomePage = CanRun<_CheckHomePageDI>;
+
+type _CheckAboutPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./about-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: about-page'
+>;
+type _CanRunAboutPage = CanRun<_CheckAboutPageDI>;
+
+type _CheckServicesPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./services-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: services-page'
+>;
+type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
+
+type TasksRoute = Extract<
+  (typeof appRoutes)['_routes'][number],
+  { path: 'tasks' }
+>;
+type _CheckTasksPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./tasks/tasks'))['default']>,
+  'CraftRouter' | RouteProvidedNamesOf<TasksRoute>,
+  never,
+  'component: tasks'
+>;
+type _CanRunTasksPage = CanRun<_CheckTasksPageDI>;
+
+type TaskDetailsRoute = Extract<
+  (typeof appRoutes)['_routes'][number],
+  { path: 'tasks/:taskId' }
+>;
+type _CheckTaskDetailsPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./tasks/task-details'))['default']>,
+  'CraftRouter' | RouteProvidedNamesOf<TaskDetailsRoute>,
+  never,
+  'component: task-details'
+>;
+type _CanRunTaskDetailsPage = CanRun<_CheckTaskDetailsPageDI>;
+
+// The path registry is written out: inferred from the routes, it would be
+// circular as soon as a page uses `CraftRouterLink`.
+type AppRoutePath = '' | 'about' | 'services' | 'tasks' | 'tasks/:taskId';
+
+type AppRouteRegistry = CraftRouteRegistry<
+  AppRoutePath,
+  {
+    tasks: { queryParams: { show: string } };
+    'tasks/:taskId': { pathParams: { taskId: typeof taskIdParam } };
+  }
+>;
+
+// Fails to compile when the list above and the routes disagree.
+type _RouteRegistryMismatches = AssertCraftRouteRegistry<
+  CraftRouteRegistryMismatch<AppRouteRegistry, typeof appRoutes.META_PATHS>
+>;
+
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    App: typeof appRoutes.META_PATHS;
+    App: AppRouteRegistry;
   }
 }
 ```
 
-From here on, every navigation target is checked against that registry.
+Three things changed:
 
-## Navigating
+1. The `tasks/:taskId` route, its `pathParams` and its check.
+2. The loading query can fail with `TASK_NOT_FOUND`, so the route must say what to
+   do with it. `noop()` mounts the page, which prints the message itself. Other
+   choices, such as a redirect, are on
+   [Route exception handling](/guide/routing/exception-handling).
+3. The **path registry** at the end writes the paths out instead of using
+   `typeof appRoutes.META_PATHS`: inferring the list from the routes becomes
+   circular as soon as a page uses `CraftRouterLink` (`TS7022`). Add each new
+   route to `AppRoutePath`, with its query or path parameters in the second
+   argument of `CraftRouteRegistry`. `AssertCraftRouteRegistry` fails to compile,
+   and names the path, when the list and the routes disagree.
 
-Two ways, both checked against the registry above.
+Click a title, then **Back to the list**. Open `/tasks/99` to see the message for
+an unknown task.
 
-**As a link**, with the `CraftRouterLink` directive:
+## Let the CLI write a route
 
-```ts
-import { a, craftComponent } from '@craft-ts/component';
-import { CraftRouterLink } from '@craft-ts/core';
-
-export const TasksLink = craftComponent('TasksLink', () =>
-  a('tasks', {}, 'Tasks').pipe(CraftRouterLink({ to: 'tasks' })),
-);
-```
-
-**Imperatively**, by yielding the router:
-
-```ts
-import { button, craftComponent } from '@craft-ts/component';
-import { CraftRouter } from '@craft-ts/core';
-
-export const TaskOpener = craftComponent('TaskOpener', () =>
-  button(
-    'openTask',
-    {
-      type: 'button',
-      *click() {
-        void (yield* CraftRouter(undefined, ({ navigate }) => ({
-          navigate,
-        }))).navigate({ to: 'tasks/:taskId', params: { taskId: '1' } });
-      },
-    },
-    'Open task 1',
-  ),
-);
-```
-
-The target is `{ to, params?, queryParams? }`, and all of it is checked:
-
-```typescript
-router.navigate({ to: 'taks' }); // ✗ not a known path
-router.navigate({ to: 'tasks/:taskId' }); // ✗ params.taskId is missing
-router.navigate({ to: 'tasks/:taskId', params: { id: '1' } }); // ✗ wrong param
-router.navigate({ to: 'tasks/:taskId', params: { taskId: '1' } }); // ✓
-```
-
-Note that `navigate` comes from **yielding** `CraftRouter`, not from injecting
-it — so the dependency is tracked and the route check can see it.
-
-## The check that pays for all of this
-
-Each route component gets its own check: `RouteCheckedDI` compares what the
-component needs against what is actually available at that path, and `CanRun`
-turns a mismatch into a TypeScript error.
-
-The `tasks` route created above remains visible as the source of truth; the
-check below validates that route's component and its `path: 'tasks'` context.
-An AI can also create this CraftTS routing boilerplate very well — including
-the lazy import, retry handling, route registry and DI check — from the
-component and path you provide.
-
-Declare one local alias for your app's context, then one `CanRun` per route:
-
-```ts
-import type { CanRun, ComponentDepsOf, RouteCheckedDI } from '@craft-ts/core';
-
-type AppRouteCheckedDI<
-  Component,
-  RouteInputs extends string = never,
-  Context extends string = 'app route component',
-> = RouteCheckedDI<
-  ComponentDepsOf<Component>,
-  'CraftRouter',
-  CraftRouter | CraftRouteContext,
-  Context,
-  RouteInputs
->;
-
-type _CanRunTasks = CanRun<
-  AppRouteCheckedDI<
-    (typeof import('./tasks/tasks'))['default'],
-    never,
-    'path: "tasks"'
-  >
->;
-```
-
-The alias fixes the ambient context once — what the app provides by name
-(`'CraftRouter'`) and by value (`Router | ActivatedRoute`). Each route then
-supplies three things: the component, the **route inputs** it may bind (a path
-param like `'taskId'`, or `never`), and a label used in error messages.
-
-A mismatch reads like this:
-
-```
-The TaskList service is not provided in path: "tasks"
-Input "taskId" is not provided in path: "tasks"
-```
-
-Remember step 3, where `toProvide` was flagged as failing only at runtime? This
-is what closes that hole — **provided the proof stays in the file**. A `CanRun`
-alias that nobody references still compiles; [architecture
-tests](/guide/testing/architecture#assertroutediproofs) are what turn omitting
-it into a failing suite.
-
-::: tip Why one check per route
-`RouteCheckedDI` validates a single component with no recursion between routes,
-so the cost is flat: a file with two hundred routes costs two hundred
-independent checks and never hits TypeScript's instantiation ceiling. See
-[Scaling routes](/guide/routing/scaling).
-:::
-
-## Prove the exceptions are handled
-
-Guards, matchers and resolvers can raise a `craftException` — and so can a
-**component's own factory or providers**, whose unhandled codes flow up into the
-route. One call asserts that every reachable code has a handler, and that no
-handler exists for a code nothing produces:
-
-```typescript
-assertExhaustiveRouteExceptions(appRoutes);
-```
-
-The Oxlint rule `craft-ts/require-assert-exhaustive-route-exceptions` adds it
-for you.
-
-A component can also handle its own codes with `.pipe(catchTag.exhaustive(...))`,
-which removes them from the route's union — see [An unhandled exception doesn't
-just disappear](/guide/concepts/exceptions). Everything else is on
-[Route exception handling](/guide/routing/exception-handling).
-
-## Wire it into the app
-
-```ts
-import { craftAppConfig } from '@craft-ts/core';
-
-export const appConfig = craftAppConfig().pipe(
-  withProviders(() => [provideRouter(appRoutes.toRoutes())]),
-);
-```
-
-`toRoutes()` returns the runtime routes; `META_DATA` carries the compile-time
-graph to `craftAppConfig`.
-
-## Make the DI contract enforceable
-
-The proofs above look ceremonial: unused type aliases, a `CanRun` wrapper, a
-cascade that does not descend into `loadChildren`, a separate check for pending
-and error screens, another for `app.config`. Each piece is small; omitting one
-is silent. TypeScript still compiles.
-
-Architecture tests collapse that checklist into a single assertion.
-`assertRouteDiProofs` walks the static graph and fails unless every routed
-component — including lazy child collections — and every `craftAppConfig` error
-screen is hooked to an armed mapper. TypeScript still judges whether a
-dependency is provided; the architecture suite judges whether that judgement
-was invoked.
-
-Add it next to `e2e/`, in `architecture/`, then run it in CI. Full setup:
-[Architecture rules](/guide/testing/architecture).
-
-## What the user sees while a route loads
-
-A guard or a resolver that does real work leaves the app frozen on the previous
-page. Swap `provideRouter` for `provideCraftRouter` and render
-`CraftRouterOutlet()` instead of `<router-outlet>`, and the URL commits
-immediately while the chain runs behind it:
-
-```ts
-import {
-  craftAppConfig,
-  provideCraftRouter,
-  withTransitionTimings,
-  withProviders,
-} from '@craft-ts/core';
-
-export const appConfig = craftAppConfig().pipe(
-  withProviders(() => [
-    provideCraftRouter(
-      appRoutes.toRoutes(),
-      withTransitionTimings({ stayMs: 300, blankMs: 300, pendingMinMs: 500 }),
-    ),
-  ]),
-);
-```
-
-Those three numbers are the whole waiting story, and they exist so a fast
-navigation shows **nothing at all**:
-
-| Phase                               | What is on screen                                 |
-| ----------------------------------- | ------------------------------------------------- |
-| `0 → stayMs`                        | the previous page — most navigations resolve here |
-| `stayMs → +blankMs`                 | a blank surface: something is coming              |
-| beyond, for `pendingMinMs` at least | the pending component (a spinner, a skeleton)     |
-
-`pendingMinMs` is the anti-flicker floor: once the loader appears it stays put,
-so it can't flash for 40ms.
-
-### Changing the pending component
-
-The default spinner is replaceable globally:
-
-```typescript
-provideCraftRouter(
-  appRoutes.toRoutes(),
-  withPendingComponent(MyBrandedSpinner),
-);
-```
-
-…or per route, which is where it gets interesting — a skeleton shaped like the
-page it is standing in for reads far better than a spinner:
-
-```typescript
-{
-  path: 'tasks',
-  ...loadCraftComponent(/* … */),
-  pendingComponent: () => import('./tasks/tasks-skeleton'),
-  stayMs: 150, // this route is slower: get to the skeleton sooner
-  blankMs: 0,  // and skip the blank phase entirely
-}
-```
-
-Route-level values override the global ones, so you tune only the routes that
-need it.
-
-::: tip See it running
-The `slow-page` demo exists for exactly this: two deliberately slow steps (~1.5s
-each) so you can watch the stay → blank → loader phases play out. The first
-visit is slow, a revisit is instant thanks to the query cache, and a "clear
-cache" button replays it. Source:
-[slow-page.routes.ts](https://github.com/craft-ts/craft-ts/blob/main/apps/demo/src/app/examples/routes/slow-page/slow-page.routes.ts).
-
-Full details — the phase diagram, per-route overrides, view transitions and the
-DI check on skeletons — are on
-[Non-blocking navigation](/guide/routing/pending-ui).
-:::
-
-## Let the CLI write it
-
-Hand-writing these pieces gets old. The CLI does it for you and the output stays
-ordinary, editable TypeScript:
+The CLI can write the loader, the check and the registry entry for a component
+that already exists:
 
 ```shell
-npx craft route add /tasks --create-component tasks/tasks
+npx craft route add reports --component src/app/reports/reports#ReportsPage
 ```
 
-It picks the right collection, creates a lazy routes file per feature, adds the
-loader, the check block and the registry entry, then runs Oxlint and `tsc`. Use
-`--dry-run` first.
+`--component` takes `file#Export`. Use `--dry-run` first to see the changes. You
+do not need it for this tutorial.
 
-## What you gained
+## Later
 
-Routing where a forgotten provider, a misspelled input, an unhandled exception or
-a route pointing at nothing stops the build instead of reaching production — and
-architecture tests keep those proofs from quietly disappearing.
+- `assertExhaustiveRouteExceptions(appRoutes)`, already in the file, checks that
+  every reachable exception code has a handler.
+- The checks are unused type aliases: deleting one still compiles. The
+  [architecture tests](/guide/testing/architecture#assertroutediproofs) fail
+  instead.
+- A slow route can show a pending screen:
+  [Non-blocking navigation](/guide/routing/pending-ui).
 
-::: details The parts you'll want later
-Route-scoped providers, guards as bare generators and centralised exception
-handling all live under [Routing](/guide/routing/setup). Splitting a growing collection across lazy
-child files is [Scaling routes](/guide/routing/scaling). Architecture tests that keep the DI proofs
-armed are [Architecture rules](/guide/testing/architecture).
-:::
+## Check it
+
+```shell
+npm run typecheck
+npm run lint
+```
+
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 
 [← 8. Build a form](/learn/08-forms)

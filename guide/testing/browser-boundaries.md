@@ -91,7 +91,6 @@ const { BootLogger } = craftService(
 );
 ```
 
-
 ### Derived Service Helper
 
 Use `XService(...)` when the browser method needs to stay callable later from a returned method.
@@ -118,7 +117,6 @@ const { AuditTrail } = craftService(
 );
 ```
 
-
 That second form is what preserves derivability while still tracking the browser dependency explicitly.
 
 ## Core Examples
@@ -133,9 +131,9 @@ yield* Console.error('unexpected failure', error);
 ### Local Storage
 
 ```typescript
-yield* LocalStorage.setItem('token', token);
+yield* LocalStorage.setItem('theme', theme);
 
-const persistedToken = yield* LocalStorage.getItem('token');
+const persistedTheme = yield* LocalStorage.getItem('theme');
 const entryCount = yield* LocalStorage.length();
 ```
 

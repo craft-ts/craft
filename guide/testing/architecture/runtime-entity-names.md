@@ -21,9 +21,7 @@ const user = yield* query('User', {
   loader: loadUser,
 });
 
-const selectedUser = yield* state('User', {
-  initialValue: null,
-});
+const selectedUser = yield* state('User', null as User | null);
 ```
 
 This fails even though the entities have different primitive kinds. A replay
@@ -37,9 +35,7 @@ const user = yield* query('currentUserQuery', {
   loader: loadUser,
 });
 
-const selectedUser = yield* state('selectedUserState', {
-  initialValue: null,
-});
+const selectedUser = yield* state('selectedUserState', null as User | null);
 ```
 
 Use distinct descriptive names for services and all primitives. The rule

@@ -61,6 +61,38 @@ payload for the locally rendered branch, and is cleared on the next navigation.
 ## A full route, end to end
 
 ```ts
+import {
+  craftComponent,
+  heading,
+  loadCraftComponent,
+} from '@craft-ts/component';
+import {
+  craftException,
+  craftExceptionHandler,
+  craftGen,
+  CraftHttpClient,
+  craftRoute,
+  craftRoutes,
+  craftService,
+  query,
+  state,
+} from '@craft-ts/core';
+// The Session service of the guards page: `yield* Session.user()` is the user or null.
+import { Session } from '../guards/session';
+
+const { Flags } = craftService(
+  { name: 'Flags', providedIn: 'global' },
+  function* () {
+    yield* state('userPage', true);
+  },
+);
+
+// A `canMatch` that refuses with an exception goes through a `craftGen`.
+const userPageEnabled = craftGen(function* () {
+  const enabled = yield* Flags.userPage();
+  return enabled ? true : craftException({ _tag: 'FEATURE_OFF' });
+});
+
 const { Profile } = craftService(
   { name: 'Profile', providedIn: 'global' },
   function* () {
@@ -69,7 +101,7 @@ const { Profile } = craftService(
       loader: function* () {
         return yield* CraftHttpClient.get(({ response }) => ({
           url: '/api/profile',
-          success: response<Profile>(),
+          success: response<{ name: string }>(),
           exceptions: [
             function* ({ status, code }) {
               if (!(yield* status(403))) return;
@@ -83,44 +115,65 @@ const { Profile } = craftService(
   },
 );
 
-craftRoute(
-  'user/:userId',
-  {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./user-detail')).then((m) => m.UserDetail),
-    ),
-    canMatch: function* () {
-      const ff = yield* FeatureFlags();
-      return ff.userPageEnabled ? true : craftException({ _tag: 'FEATURE_OFF' });
-    },
-    canActivate: function* () {
-      const user = yield* Auth();
-      return user.value() ?? craftException({ _tag: 'NOT_AUTHENTICATED' });
-    },
-    // The route names the query it waits for; its USER_DISABLED joins the union below.
-    holdUntil: function* () {
-      return (yield* Profile()).profileQuery;
-    },
-  },
-  {
-    FEATURE_OFF: craftExceptionHandler(function* ({ redirectTo }) {
-      return yield* redirectTo({ to: 'home' });
-    }),
-    NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectTo, phase }) {
-      return yield* redirectTo({
-        to: 'login',
-        queryParams: phase === 'active' ? { reason: 'session-expired' } : {},
-      });
-    }),
-    USER_DISABLED: craftExceptionHandler(function* ({ globalError }) {
-      return globalError();
-    }),
-    HttpError: craftExceptionHandler(function* ({ globalError }) {
-      return globalError();
-    }),
-  },
-),
+// Stand-ins for your pages.
+const page = (title: string) => {
+  const Page = craftComponent(title, () => heading(title));
+  return loadCraftComponent(async () => Page);
+};
+
 ```
+
+```ts
+export const { userRoutes } = craftRoutes('user', [
+  craftRoute('home', page('Home')),
+  craftRoute('login', page('Login')),
+  craftRoute(
+    'user/:userId',
+    {
+      ...page('UserDetail'),
+      canMatch: function* () {
+        yield* userPageEnabled();
+        return true;
+      },
+      canActivate: function* () {
+        // Read with `yield*`: without it, a visitor who is not signed in gets in.
+        const user = yield* Session.user();
+        return user ? true : craftException({ _tag: 'NOT_AUTHENTICATED' });
+      },
+      // The route names the query it waits for; its USER_DISABLED joins the union below.
+      holdUntil: function* () {
+        return (yield* Profile()).profileQuery;
+      },
+    },
+    {
+      // `redirectTo({ to })` does the same for a route your app registers, with
+      // `to` checked against it. `redirectUrl` lets this sample stand alone.
+      FEATURE_OFF: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/home');
+      }),
+      NOT_AUTHENTICATED: craftExceptionHandler(function* ({
+        redirectUrl,
+        phase,
+      }) {
+        return redirectUrl(
+          phase === 'active' ? '/login?reason=session-expired' : '/login',
+        );
+      }),
+      USER_DISABLED: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+      HttpError: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ),
+]);
+```
+
+::: danger Always read with `yield*`
+In a guard, `yield* Session.user()` gives the user. `Session.user()` alone gives a generator, which
+is always truthy: a check written on it lets everybody through, or refuses everybody.
+:::
 
 `canActivate` / `canMatch` are bare generator functions — there is no guard wrapper and no inline
 `resolvers` argument. Every reachable code flows to the third `craftRoute(...)` argument. A route
@@ -133,7 +186,7 @@ Every handler receives a `CraftExceptionHandlerContext` typed for its exception 
 
 | Field             | Type / purpose                                                                                                                                                           |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `exception`       | The complete typed `craftException`, including `code`, `scope`, and `payload`.                                                                                           |
+| `exception`       | The complete typed `craftException`, including `_tag`, `scope`, and `payload`.                                                                                           |
 | `payload`         | The typed payload passed as the second argument of `craftException(...)`.                                                                                                |
 | `phase`           | `'enter'` during initial activation, `'active'` during a live guard re-check.                                                                                            |
 | `router`          | The active `Router` instance.                                                                                                                                            |
@@ -180,7 +233,7 @@ Each handler receives a context and returns an outcome constructor:
 
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A
-handler may be a **generator** that `yield*`s craft services before its outcome.
+handler can `yield*` craft services before its outcome.
 
 ## Examples
 
@@ -204,6 +257,48 @@ Use `redirectTo(...)` for registered application routes and `redirectUrl(...)` f
 ```
 
 Here `payload` is inferred from `craftException({ _tag: 'RATE_LIMITED' }, { retryAfter: 30 })`.
+
+`to` is checked against the paths registered in `CraftRouterRoutesRegistry`.
+Write that list out with `CraftRouteRegistry`, and compare it with the routes
+through `CraftRouteRegistryMismatch` and `AssertCraftRouteRegistry`: inferring it
+from the routes becomes circular as soon as a page uses `CraftRouterLink`.
+
+```ts
+import { loadCraftComponent } from '@craft-ts/component';
+import {
+  craftRoutes,
+  type AssertCraftRouteRegistry,
+  type CraftRouteRegistry,
+  type CraftRouteRegistryMismatch,
+} from '@craft-ts/core';
+
+export const { appRoutes } = craftRoutes('app', [
+  {
+    path: 'tasks',
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./tasks/tasks')).then(
+        ({ default: component }) => component,
+      ),
+    ),
+  },
+]);
+
+// The path registry the router helpers read. Write the paths out: inferred from
+// the routes, the list is circular as soon as a page uses `CraftRouterLink`.
+type AppRoutePath = 'tasks';
+type AppRouteRegistry = CraftRouteRegistry<AppRoutePath>;
+
+// Fails to compile when the registry and the routes disagree.
+type _RouteRegistryMismatches = AssertCraftRouteRegistry<
+  CraftRouteRegistryMismatch<AppRouteRegistry, typeof appRoutes.META_PATHS>
+>;
+
+declare module '@craft-ts/core' {
+  interface CraftRouterRoutesRegistry {
+    LearnRoutingRoutes: AppRouteRegistry;
+  }
+}
+```
 
 ### Initial entry versus live guard
 

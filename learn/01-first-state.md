@@ -3,82 +3,104 @@ url: https://craft-ts.github.io/craft/learn/01-first-state.md
 ---
 # 1. Your first state
 
-**Goal:** get a reactive value on screen, and meet the two building blocks you
-will use in every step — `craftComponent` and a primitive.
+**Goal:** get a reactive list on screen, and meet the two building blocks you
+will use in every step: `craftComponent` and a primitive.
 
-## Install
+## Create the app
+
+The whole tutorial edits the app that [`craft create`](/guide/create-project)
+writes. You need Node.js 24.11+ and Git.
 
 ```shell
-npm i @craft-ts/core@beta @craft-ts/component@beta
-npm i -D @craft-ts/dev-tools@beta
+npx --yes --package @craft-ts/dev-tools craft create my-app --yes --i18n=none
+cd my-app
+npm install
+npm run dev
 ```
 
-The packages are currently published on the `beta` channel. The component
-package contains the functional renderer, while `core` contains the reactive
-primitives a component declares.
+`--yes` accepts the defaults without asking: a frontend app with the `basic`
+design system. `--i18n=none` leaves out translation, so the text in your code is
+the text on screen. `npm run dev` prints the address to open.
 
-## A component with state
+Keep these two commands at hand; every step ends with them:
 
-A Craft component is a **function**, not a class. It takes a name and
-the function that declares what it owns and returns what it renders:
+```shell
+npm run typecheck
+npm run lint
+```
+
+## A first feature
+
+Create the folder `src/app/tasks/`. A task is a plain type, with two tasks to
+start with.
+
+`src/app/tasks/task.ts`:
 
 ```ts
-import { craftComponent, forNode, h1, li, ul } from '@craft-ts/component';
-import { withProviders, craftService, state } from '@craft-ts/core';
+export type Task = {
+  readonly id: number;
+  readonly title: string;
+  readonly done: boolean;
+};
 
-type Task = { id: string; title: string; done: boolean };
-
-const { TasksView, provideTasksView } = craftService(
-  { name: 'tasksView', providedIn: 'toProvide' },
-  function* () {
-    yield* state('tasks', [
-      // name: state identifier
-      { id: '1', title: 'Read step 1', done: false },
-    ] as Task[]); // initial value: the seeded task list
-  },
-);
-
-export const Tasks = craftComponent(
-  'Tasks', // name: component identifier
-  function* () {
-    // one function: it returns nodes that read the component's view service
-    return [
-      h1('Tasks'),
-      ul(
-        forNode(
-          function* () {
-            return yield* (yield* TasksView()).tasks();
-          }, // source: the reactive collection to render
-          { track: (task) => task.id }, // options: stable identity for each item
-          // render: creates one node per task
-          (task) =>
-            li(function* () {
-              return (yield* task()).title;
-            }),
-        ),
-      ),
-    ];
-  },
-).pipe(withProviders(() => [provideTasksView()]));
+export const initialTasks: Task[] = [
+  { id: 1, title: 'Read step 1', done: true },
+  { id: 2, title: 'Add a task', done: false },
+];
 ```
 
-Two arguments, and each has one job:
+The page is a component:
 
-| Argument    | What it is                                                  |
-| ----------- | ----------------------------------------------------------- |
-| `'Tasks'`   | the component's name — used by the tooling and by host tags |
-| `function*` | the component itself — it declares, then returns nodes      |
+`src/app/tasks/tasks.ts`:
 
-One function, read top to bottom: what the component takes (`yield*`), then
-what it renders (`return`). There is no class, no decorator, no separate HTML
-file, and no host element wrapped around your markup. `craftComponent` takes no
-options: everything else, such as the providers above, is added with
-`.pipe(...)`.
+```ts
+import {
+  craftComponent,
+  div,
+  forNode,
+  heading,
+  li,
+  ul,
+} from '@craft-ts/component';
+import { state } from '@craft-ts/core';
+import { surface } from '../ui/ui.style';
+import { initialTasks } from './task';
+
+export const TasksPage = craftComponent('TasksPage', function* () {
+  const tasks = yield* state('tasks', initialTasks);
+
+  return div({ class: surface.card }, [
+    heading({ 'aria-label': 'Tasks' }, 'Tasks'),
+    ul(
+      forNode(tasks, { track: (task) => task.id }, (task) =>
+        li(function* () {
+          return (yield* task()).title;
+        }),
+      ),
+    ),
+  ]);
+});
+
+export default TasksPage;
+```
+
+A Craft component is a **function**, not a class. `craftComponent` takes two
+arguments:
+
+| Argument      | What it is                                                 |
+| ------------- | ---------------------------------------------------------- |
+| `'TasksPage'` | the component's name, used by the tooling and by host tags |
+| `function*`   | the component itself: it declares, then returns nodes      |
+
+There is no class, no decorator, no separate HTML file and no host element
+wrapped around your markup. The nodes are built with helpers such as `div`, `ul`
+and `li`.
 
 ## Inputs and outputs
 
-A component's inputs and outputs are the **members of its single parameter**,
-typed with `Input<T>` and `Output<Handler>`:
+The tutorial's page takes no input, but most components do. They are the
+**members of its single parameter**, typed with `Input<T>` and
+`Output<Handler>`. This example stands apart from the app you are building:
 
 ```ts
 import {
@@ -119,143 +141,199 @@ const UserCard = craftComponent(
 );
 ```
 
-An `Input<T>` **is a yieldable reader** — `yield* user()` reads the current
-value. Project nested fields with `deepYieldable` so `user.name` stays a
-reader. An `Output<H>` is a plain callback: call it.
+An `Input<T>` is a yieldable reader: `yield* user()` reads the current value, and
+`deepYieldable` keeps `user.name` a reader. An `Output<H>` is a plain callback.
+At the call site you pass the reader itself, as in
+`UserCard({ user: task, onRemove })`.
 
-At the call site you pass the reader itself, not a getter:
+## The primitive
 
-```typescript
-UserCard({
-  user: currentUser,
-  onRemove: removeUser,
-});
-```
+`state('tasks', initialTasks)` declares a piece of reactive state.
 
-| Contract               | Craft                                     |
-| ---------------------- | ----------------------------------------- |
-| Input                  | an `Input<T>` member of the inputs object |
-| Output                 | an `Output<H>` member, called directly    |
-| Component call         | `UserCard({ user: u, onRemove: fn })`     |
-| Missing required input | **compile error**                         |
+- **A primitive is named.** The first argument is always the name. It identifies
+  this state in logs, snapshots and the dependency graph.
+- **`yield*` resolves it** to a reference, `tasks`. You read the value with
+  `yield* tasks()` inside a generator, and pass `tasks` itself to a binding such
+  as `forNode`.
 
-Because it's a function call, there is no template-binding layer between caller
-and component: a wrong input name or type is a plain TypeScript error.
+Each item handed to `forNode` is a reader too: `yield* task()` reads it, which is
+why the text of the `li` is a generator. `track` is the stable identity that lets
+the renderer reuse and move nodes.
 
-## Styling the component
+## Give the page a URL
 
-Styles go in a sheet beside the component — `tasks.style.ts` — written with
-`@craft-ts/style`:
+A page is reachable once a route names it. Add the `tasks` route, at the end of
+the list, and the matching check at the end of the file:
 
-```typescript
+`src/app/app.routes.ts`:
+
+```ts
+/* oxlint-disable require-yield -- Route exception outcomes are synchronous by design. */
+import { loadCraftComponent } from '@craft-ts/component';
 import {
-  craftStyles,
-  defineStateAxis,
-  display,
-  gap,
-  space,
-  textDecorationLine,
-  when,
-} from '@craft-ts/style';
+  assertExhaustiveRouteExceptions,
+  craftExceptionHandler,
+  craftRoute,
+  craftRoutes,
+  type CanRun,
+  type ComponentDepsOf,
+  type RouteCheckedDI,
+} from '@craft-ts/core';
 
-export const taskState = defineStateAxis('task', ['done']);
+export const { appRoutes } = craftRoutes('app', [
+  craftRoute(
+    '',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./home-page')).then(
+          (module: typeof import('./home-page')) => module.default,
+        ),
+      ),
+    },
+    {},
+  ),
+  craftRoute(
+    'about',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./about-page')).then(
+          (module: typeof import('./about-page')) => module.default,
+        ),
+      ),
+    },
+    {
+      HttpError: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ),
+  craftRoute(
+    'services',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./services-page')).then(
+          (module: typeof import('./services-page')) => module.default,
+        ),
+      ),
+    },
+    {
+      HttpError: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ),
+  craftRoute(
+    'tasks',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./tasks/tasks')).then(
+          (module: typeof import('./tasks/tasks')) => module.default,
+        ),
+      ),
+    },
+    {},
+  ),
+]);
 
-export const tasks = craftStyles('tasks', {
-  root: [display.grid, gap(space(2))],
-  item: [when(taskState.done, [textDecorationLine.lineThrough])],
-});
+assertExhaustiveRouteExceptions(appRoutes);
+
+type _CheckHomePageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./home-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: home-page'
+>;
+type _CanRunHomePage = CanRun<_CheckHomePageDI>;
+
+type _CheckAboutPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./about-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: about-page'
+>;
+type _CanRunAboutPage = CanRun<_CheckAboutPageDI>;
+
+type _CheckServicesPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./services-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: services-page'
+>;
+type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
+
+type _CheckTasksPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./tasks/tasks'))['default']>,
+  'CraftRouter',
+  never,
+  'component: tasks'
+>;
+type _CanRunTasksPage = CanRun<_CheckTasksPageDI>;
+
+declare module '@craft-ts/core' {
+  interface CraftRouterRoutesRegistry {
+    App: typeof appRoutes.META_PATHS;
+  }
+}
 ```
 
-The template binds one constant class per element and says which state it is
-in with an attribute — `li({ class: tasks.item, 'data-task': 'done' }, …)`.
-A class is never built at render time: that is how every visual state stays
-listed in the sheet. The build emits the CSS once; nothing is injected when the
-component mounts. See [Styling a component](/guide/components/styles).
+`loadCraftComponent` loads the page on demand. `_CheckTasksPageDI` makes the
+compiler verify that everything the page needs is available on that route; step 9
+comes back to it.
 
-## Mounting the root
+Then add the link in the navigation:
 
-The app's root is a Craft component too. `provideCraftRootComponent(App)`
-designates it, and the Craft host bootstraps the application:
+`src/app/app.ts`:
 
-```typescript
-// app.config.ts
-export const appConfig = craftAppConfig().pipe(
-  withProviders(() => [provideCraftRootComponent(App)]),
+```ts
+import {
+  a,
+  CraftRouterOutlet,
+  craftComponent,
+  div,
+  main,
+  nav,
+  span,
+} from '@craft-ts/component';
+import { CraftRouterLink } from '@craft-ts/core';
+import { appTheme } from './ui/ui.style';
+import { shell } from './app.style';
+
+export const App = craftComponent('App', () =>
+  div({ class: [appTheme.root, shell.root] }, [
+    nav({ class: shell.nav }, [
+      a('home', { class: shell.link, 'aria-label': 'Home' }, 'Home').pipe(
+        CraftRouterLink({ to: '' }),
+      ),
+      a(
+        'services',
+        { class: shell.link, 'aria-label': 'Services' },
+        'Services',
+      ).pipe(CraftRouterLink({ to: 'services' })),
+      a('about', { class: shell.link, 'aria-label': 'About' }, 'About').pipe(
+        CraftRouterLink({ to: 'about' }),
+      ),
+      a('tasks', { class: shell.link, 'aria-label': 'Tasks' }, 'Tasks').pipe(
+        CraftRouterLink({ to: 'tasks' }),
+      ),
+
+      span({ class: shell.badge }, 'Experimental · feedback welcome'),
+    ]),
+    main({ class: shell.main }, CraftRouterOutlet()),
+  ]),
 );
 ```
 
-```typescript
-// main.ts
-import { bootstrapCraft } from '@craft-ts/component';
-import { appConfig } from './app/app.config';
+Open **Tasks** in the header: the two tasks are listed.
 
-bootstrapCraft({ config: appConfig });
+## Check it
+
+```shell
+npm run typecheck
+npm run lint
 ```
 
-`bootstrapCraft` builds the root injector, runs the app-start hooks, waits
-for them, then mounts the root component into `<craft-root>`.
-
-## The two rules of a primitive
-
-**1. A primitive is named.** `state('tasks', …)` — the first argument is always
-the name. It is not decoration: it tags the primitive's injector (`state:tasks`)
-and is what identifies this piece of state in logs, snapshots and observability.
-
-**2. It resolves to the state reference itself**:
-
-```typescript
-const tasks = yield* state('tasks', []);
-```
-
-`tasks` is a yieldable reader: `yield* tasks()` in a generator, `craftUse(tasks())`
-at a synchronous boundary, or pass `tasks` directly to a template binding.
-
-## What is `yield*` doing there?
-
-The component is a generator, and `yield*` is how it drives everything it does
-not own — primitives and services alike. The same rule applies later to every
-computed and method: each entity yields its own dependencies so they show up on
-**its** graph.
-
-For now, treat it as "the way to use a primitive inside a component".
-[Step 4](/learn/04-compose) explains what it buys you.
-
-## What it returns
-
-The component returns nodes built with hyperscript helpers — `div`, `ul`, `li`,
-`button`, and one `h(tag, …)` escape hatch for anything without a helper:
-
-```typescript
-return [
-  h1('Tasks'),
-  ul(forNode(tasks, { track: (task) => task.id }, (task) => li(task.title))),
-];
-```
-
-Pass the reader (`tasks`) to the binding that consumes it. The renderer drives
-the read; wrapping `() => tasks()` is a synchronous call the yield rules reject.
-Use `forNode(...)` when the collection controls a node per item. No `*ngFor`, no
-change detection to think about.
-
-## Writing to it
-
-Right now the state is read-only from the outside. Give it a writer:
-
-```typescript
-const tasks = yield* state('tasks', [] as Task[], function* ({ set }) {
-  yield* craftExpose('set', set);
-});
-
-yield* tasks.set([{ id: '1', title: 'Write step 2', done: false }]);
-```
-
-That third argument is an **insertion** — the mechanism you'll use in every step
-from here on. Step 2 is entirely about it.
-
-## What you gained
-
-A component and a reactive value, both declared as functions, both named, both
-visible to the tooling — with no class, no constructor and no subscription.
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 
 [← Overview](/learn/)

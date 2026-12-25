@@ -3,170 +3,187 @@ url: https://craft-ts.github.io/craft/learn/05-load-data.md
 ---
 # 5. Load server data
 
-**Goal:** replace the hand-rolled `load()` from step 4 with `query`, and get
-loading, error and exception state for free.
+**Goal:** load the tasks from a server, with a loading state, using `query`.
 
-## The query primitive
+## A pretend server
+
+There is no backend to install. This file keeps the data in memory and waits a
+moment before answering, like a network call:
+
+`src/app/tasks/task-api.ts`:
 
 ```ts
-import { CraftHttpClient, craftService, query } from '@craft-ts/core';
+import { craftSleep } from '@craft-ts/core';
+import { initialTasks, type Task } from './task';
 
-export const { TaskList } = craftService(
-  { name: 'TaskList', providedIn: 'function' },
+// A pretend server: the data lives in memory and every call takes a moment.
+const rows: Task[] = initialTasks;
+
+export function* fetchTasks() {
+  yield* craftSleep(400);
+  return rows;
+}
+```
+
+The function is a generator: `yield*` is how Craft follows asynchronous work, so
+do not write it with `async`. In a real application its body would use
+`CraftHttpClient`; as in these
+[form examples](/guide/forms/examples). See also
+[Server state](/guide/state/server-state).
+
+## The query
+
+`state` becomes `query`: the data now comes from a loader.
+
+`src/app/tasks/task-list.service.ts`:
+
+```ts
+import { craftComputed, craftService, query } from '@craft-ts/core';
+import { fetchTasks } from './task-api';
+
+export const { TaskList, provideTaskList } = craftService(
+  { name: 'TaskList', providedIn: 'toProvide' },
   function* () {
-    yield* query('tasksQuery', {
-      // The initial params value immediately triggers the loader.
-      params: () => ({ done: false }),
-      loader: function* ({ params }) {
-        return yield* CraftHttpClient.get(({ response }) => ({
-          url: `/api/tasks?done=${params.done}`,
-          success: response<Task[]>(),
-        }));
+    // oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- nothing else reads these tasks
+    yield* query(
+      'tasks',
+      {
+        params: () => true,
+        loader: function* () {
+          return yield* fetchTasks();
+        },
       },
+      function* ({ settledState }) {
+        yield* craftComputed('remaining', function* () {
+          return (yield* settledState()).filter((task) => !task.done).length;
+        });
+      },
+    );
+  },
+);
+```
+
+- **`params`** is reactive. When what it returns changes, the loader runs again.
+  Here it never changes.
+- **`loader`** is a generator that returns the value.
+- The insertion reads the result with `settledState`, which is only available
+  once there is a value.
+
+The comment above `query` tells a lint rule why this list is not put in an entity
+cache.
+
+`TaskStats` follows: it reads the query with `settled(tasks)`, which waits for the
+first value.
+
+`src/app/tasks/task-stats.service.ts`:
+
+```ts
+import { craftComputed, craftService, settled } from '@craft-ts/core';
+import { TaskList } from './task-list.service';
+
+export const { TaskStats, provideTaskStats } = craftService(
+  { name: 'TaskStats', providedIn: 'toProvide' },
+  function* () {
+    const { tasks } = yield* TaskList();
+
+    yield* craftComputed('progress', function* () {
+      const all = yield* settled(tasks);
+      const done = all.filter((task) => task.done).length;
+      return all.length === 0 ? 0 : Math.round((done / all.length) * 100);
     });
   },
 );
 ```
 
-Three things to read here.
+## Say what happens while it loads
 
-**`params`** is reactive. When what it returns changes, the loader re-runs. It
-can be a signal, a function, or a generator that yields other services.
+A query has no value at first, and Craft refuses to compile a page that ignores
+that. Two pieces answer it:
 
-**`loader`** is a generator, so it can `yield*` — here `CraftHttpClient`, which
-is the craft-tracked HTTP client. A plain `async` function works too when there
-is nothing to yield.
-
-**The result** is a ref carrying the full async state:
-
-```typescript
-tasksQuery.value(); // Task[] | undefined — never throws
-tasksQuery.isLoading(); // boolean
-tasksQuery.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
-tasksQuery.exception(); // craftException | undefined
-```
-
-::: tip
-`value()` is safe to read in templates and computed signals: it returns
-`undefined` when the query has no resolved value.
-:::
-
-## In the template
-
-`ifNode` / `matchNode` are the structural conditionals (see [step
-2](/learn/02-derive#control-flow)). For a first pass a
-ternary chain reads fine — just remember it makes the branch invisible to the
-[type-level assertions](/guide/testing/type-level):
-
-```typescript
-import { craftComponent, forNode, li, p, ul } from '@craft-ts/component';
-
-export const Tasks = craftComponent('Tasks', function* () {
-  // The service exposes its query under its name.
-  const { tasksQuery: tasks } = yield* TaskList();
-
-  return tasks.isLoading()
-    ? p('Loading…')
-    : tasks.hasException()
-      ? p('Could not load tasks.')
-      : ul(
-          forNode(
-            () => tasks.value() ?? [],
-            { track: (task) => task.id },
-            (task) => li(task.title),
-          ),
-        );
-});
-```
-
-When the branches depend on an exception **code** rather than a boolean, reach
-for `matchNode.exhaustive(...)` — the compiler then checks you covered every
-code:
-
-```typescript
-matchNode.exhaustive(() => tasks.exceptions().loader, '_tag', {
-  TASKS_FORBIDDEN: () => p('You do not have access to this list.'),
-  TASKS_NOT_FOUND: () => p('This list no longer exists.'),
-});
-```
-
-See [Exceptions as values](/guide/concepts/exceptions).
-
-## Triggering it yourself
-
-`params` re-runs the loader automatically. When the trigger is a user action
-instead, use `method`:
+`src/app/tasks/tasks.ts`:
 
 ```ts
-import { CraftHttpClient, craftService, query } from '@craft-ts/core';
+import {
+  asyncStateNode,
+  craftComponent,
+  div,
+  forNode,
+  heading,
+  li,
+  p,
+  pendingNode,
+  ul,
+} from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
+import { shell } from '../app.style';
+import { surface } from '../ui/ui.style';
+import { provideTaskList, TaskList } from './task-list.service';
+import { provideTaskStats, TaskStats } from './task-stats.service';
+import { taskList } from './tasks.style';
 
-export const { TaskSearch } = craftService(
-  { name: 'TaskSearch', providedIn: 'function' },
-  function* () {
-    yield* query('searchQuery', {
-      method: (term: string) => term,
-      loader: function* ({ params: term }) {
-        return yield* CraftHttpClient.get(({ response }) => ({
-          url: `/api/tasks?q=${term}`,
-          success: response<Task[]>(),
-        }));
-      },
-    });
+export const TasksPage = craftComponent('TasksPage', () =>
+  div({ class: surface.card }, [
+    heading({ 'aria-label': 'Tasks' }, 'Tasks'),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskList.tasks, {
+        busy: () => p({ class: surface.note }, 'Loading tasks…'),
+      }),
+    ]),
+    div([
+      p(function* () {
+        return `${yield* TaskList.tasks.remaining()} left`;
+      }),
+      p(function* () {
+        return `${yield* TaskStats.progress()}% done`;
+      }),
+      ul(
+        forNode(
+          TaskList.tasks.settledValue,
+          { track: (task) => task.id, empty: () => li('Nothing to do') },
+          (task) =>
+            li(
+              {
+                class: taskList.item,
+                'data-done': function* () {
+                  const { done } = yield* task();
+                  return `${done}`;
+                },
+              },
+              function* () {
+                const { title } = yield* task();
+                return title;
+              },
+            ),
+        ),
+      ),
+    ]).pipe(pendingNode()),
+  ]),
+).pipe(withProviders(() => [provideTaskList(), provideTaskStats()]));
 
-  },
-);
+export default TasksPage;
 ```
 
-## Adding derived values
+- `asyncStateNode(TaskList.tasks, { busy })` displays the loading message.
+- `.pipe(pendingNode())` hides the part of the page that needs the data until it
+  is there.
+- `forNode` reads `TaskList.tasks.settledValue`, the value once loaded.
 
-Same insertion mechanism as step 2 — third argument:
+Reload the page: **Loading tasks…** appears, then the list. Remove either piece
+and `npm run typecheck` fails, naming the source that has no handler. See
+[asyncStateNode](/guide/components/async-state-node).
 
-```typescript
-const { tasksQuery } =
-  yield* query(
-    'tasksQuery',
-    {
-      /* … */
-    },
-    function* ({ value, isLoading }) {
-      yield* craftComputed('count', function* () {
-        return (yield* value())?.length ?? 0;
-      });
-      yield* craftComputed('isEmpty', function* () {
-        return !(yield* isLoading()) && (yield* value())?.length === 0;
-      });
-    },
-  );
+The add, toggle and remove controls come back in the next step: the data now
+lives on the server, so changing it means sending a request.
 
-yield* tasksQuery.count();
+## Check it
+
+```shell
+npm run typecheck
+npm run lint
 ```
 
-## About the flicker
-
-There isn't one: when `params` change, the previous value stays on screen until
-the new one resolves. That is the **default**, so paginating never blanks the
-list.
-
-If you actually want the value cleared while loading, opt out explicitly:
-
-```typescript
-query('tasksQuery', {
-  params: () => ({ page: page() }),
-  preservePreviousValue: () => false,
-  loader: /* … */,
-});
-```
-
-## What you gained
-
-Server state with the same shape as local state — named, insertable, tracked —
-and no manual `isLoading` flag.
-
-::: details Beyond the basics
-Parallel queries per identifier, business exceptions raised from `params`, typed
-HTTP exception matchers, and reacting to mutations are all on
-[query](/guide/state/server-state).
-:::
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 
 [← 4. Compose services](/learn/04-compose)

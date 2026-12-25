@@ -174,16 +174,64 @@ obligation, lifted by:
 
 - an `asyncStateNode` with an `idle` handler.
 
-```typescript
-const search = yield* query('search', {
-  params: () => term() || undefined, // idle while the box is empty
-  loader: async ({ params }) => find(params),
-});
+```ts
+import {
+  asyncStateNode,
+  button,
+  craftComponent,
+  div,
+  forNode,
+  li,
+  p,
+  pendingNode,
+  span,
+  ul,
+} from '@craft-ts/component';
+import { asyncProcess, CraftHttpClient, query } from '@craft-ts/core';
 
-div([
-  asyncStateNode(search, { loading: () => Spinner(), idle: () => Hint() }),
-  span(search.settledValue).pipe(pendingNode()),
-]);
+const Search = craftComponent('Search', function* () {
+  const search = yield* asyncProcess('search', {
+    method: (term: string) => term, // idle until someone searches
+    loader: function* ({ params: q }) {
+      return yield* CraftHttpClient.get(({ response }) => ({
+        url: `/api/users?q=${q}`,
+        success: response<{ id: string; name: string }[]>(),
+        exceptions: [],
+      }));
+    },
+  });
+
+  return div([
+    button(
+      'search-ada',
+      {
+        type: 'button',
+        click: function* () {
+          yield* search.method('ada');
+        },
+      },
+      'Search Ada',
+    ),
+    div({ class: ui.status }, [
+      asyncStateNode(search, {
+        loading: () => p('Loading…'),
+        reloading: () => p('Refreshing…'),
+        idle: () => p('No search yet'),
+        exception: { HttpError: () => p('The search failed') },
+      }),
+    ]),
+    ul([
+      forNode(
+        search.settledValue,
+        { track: (user) => user.id, empty: () => li('No users') },
+        (user) =>
+          li(function* () {
+            return (yield* user()).name;
+          }),
+      ),
+    ]),
+  ]);
+});
 ```
 
 `idle: () => []` is legitimate: it says « nothing to show until the user acts »
@@ -202,30 +250,71 @@ records updates, patches, optimistic variants and enabled reloads. A disabled
 reload alone creates no obligation. A query spinner is not a save indicator:
 there may be no query request at all, or the request may start after the write.
 
-```typescript
-const save = yield* mutation('save', {
-  method: (label: string) => label,
-  loader: async ({params}) => ({label: params}),
+```ts
+import { insertReactOnMutation, mutation } from '@craft-ts/core';
+
+const Users = craftComponent('Users', function* () {
+  const save = yield* mutation('save', {
+    method: (name: string) => name,
+    loader: function* ({ params: name }) {
+      return yield* CraftHttpClient.post(({ response }) => ({
+        url: '/api/users',
+        payload: { name },
+        success: response<{ name: string }>(),
+        exceptions: [],
+      }));
+    },
+  });
+  const users = yield* query(
+    'users',
+    {
+      params: () => true,
+      loader: function* () {
+        return yield* CraftHttpClient.get(({ response }) => ({
+          url: '/api/users/current',
+          success: response<{ name: string }>(),
+          exceptions: [],
+        }));
+      },
+    },
+    insertReactOnMutation(save, {
+      update: ({ mutationValue }) => mutationValue,
+    }),
+  );
+
+  return div([
+    button(
+      'save',
+      {
+        type: 'button',
+        click: function* () {
+          yield* save.mutate('Grace');
+        },
+      },
+      'Save',
+    ),
+    div({ class: ui.status }, [
+      asyncStateNode(save, {
+        loading: () => p('Saving…'),
+        exception: { HttpError: () => p('Not saved') },
+      }),
+      asyncStateNode(users, {
+        loading: () => p('Fetching…'),
+        reloading: () => p('Refreshing…'),
+        exception: { HttpError: () => p('Not loaded') },
+      }),
+    ]),
+    span(function* () {
+      return (yield* users.settledValue()).name;
+    }).pipe(pendingNode()),
+  ]);
 });
-const users = yield* query('users', {
-  params: () => true,
-  loader: async () => ({label: 'Ada'}),
-}, insertReactOnMutation(save, {update: ({mutationValue}) => mutationValue}));
-const label = yield* craftComputed('label', function*(){
-  return (yield* settled(users)).label;
-});
-return div([
-  button({click: function*(){yield* save.mutate('Grace');}}, 'Save'),
-  asyncStateNode(save, {loading: () => p('Saving…')}),
-  asyncStateNode(users, {loading: () => p('Fetching…')}),
-  span(label).pipe(pendingNode()),
-]);
 ```
 
-If the write can return `REFUSED`, add `exception: { REFUSED: () => p('Not saved') }`
-to the **save** node. Catching query errors does not handle a failed write.
-When multiple displayed queries share this write, answer it once. There is no
-mutation `idle` obligation unless the mutation result itself is rendered.
+The write needs its own handler for each of its exceptions, here `HttpError`:
+catching query errors does not handle a failed write. When multiple displayed
+queries share this write, answer it once. There is no mutation `idle` obligation
+unless the mutation result itself is rendered.
 
 An isolated invocation with no displayed result or linked read is not a
 settled read. For optional feedback only, use the observer:

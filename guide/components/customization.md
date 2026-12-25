@@ -184,7 +184,7 @@ import { catchTag, craftComponent, p } from '@craft-ts/component';
 
 const noAccess = craftException({ _tag: 'NO_ACCESS' });
 const { RestrictedData, provideRestrictedData } = craftService(
-  { name: 'restrictedData', scope: 'abstract' },
+  { name: 'restrictedData', providedIn: 'abstract' },
   abstract<string | typeof noAccess>(),
 );
 
@@ -423,9 +423,10 @@ children while the source is empty and switches reactively to the matching
 handler when an exception appears.
 
 ```ts
-matchNode.exhaustive(() => userQuery.exceptions().loader, '_tag', {
+matchNode.exhaustive(userQuery.exception, '_tag', {
   UserNotFoundException: () => p('User not found'),
   UserConsentMissingException: () => p('Consent is required'),
+  HttpError: () => p('The request failed'), // a request can always fail
 });
 ```
 

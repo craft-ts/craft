@@ -2,21 +2,21 @@
 
 > Type-safe Craft applications. Declare. Yield. Derive. Compile — no surprises. Coding agents should start here, then follow linked markdown pages or use the @craft-ts/mcp server. The architecture/ suite is the graph contract — scaffold at bootstrap, run during a feature, encode a smell so it cannot recur.
 
-After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resources/ai-agents. In local development, the open development tab is driven by the function-registry MCP tool `page` — see /guide/ai/dev-page. yield* every Craft reader. Scaffold architecture/ at bootstrap and run it during a feature; do not add an architecture rule for the feature. Keep authored application code within the Craft primitives and service model.
+After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/ai-agents. In local development, the open development tab is driven by the function-registry MCP tool `page` — see /guide/ai/dev-page. yield* every Craft reader. Scaffold architecture/ at bootstrap and run it during a feature; do not add an architecture rule for the feature. Keep authored application code within the Craft primitives and service model.
 
 ## Learn
 
 - [Learn @craft-ts](https://craft-ts.github.io/craft/learn.md): This is the guided path.
-- [1. Your first state](https://craft-ts.github.io/craft/learn/01-first-state.md): Goal: get a reactive value on screen, and meet the two building blocks you will use in every step — craftComponent and a primitive.
-- [2. Derive instead of duplicate](https://craft-ts.github.io/craft/learn/02-derive.md): Goal: attach methods and derived values to your state, instead of scattering them across the component.
-- [3. Move logic out of the component](https://craft-ts.github.io/craft/learn/03-service.md): Goal: move component-owned task state behind a named service that the component and its children can consume.
-- [4. Compose services](https://craft-ts.github.io/craft/learn/04-compose.md): Goal: understand yield* — the one idea the whole library is built on.
-- [5. Load server data](https://craft-ts.github.io/craft/learn/05-load-data.md): Goal: replace the hand-rolled load() from step 4 with query, and get loading, error and exception state for free.
-- [6. Write server data](https://craft-ts.github.io/craft/learn/06-mutate-data.md): Goal: create a task on the server, and make the list update before the request even comes back.
-- [7. Put state in the URL](https://craft-ts.github.io/craft/learn/07-url-state.md): Goal: make the "show done tasks" filter and the page number survive a refresh and a copy-pasted link — without syncing anything by hand.
-- [8. Build a form](https://craft-ts.github.io/craft/learn/08-forms.md): Goal: a "new task" form with validation and a typed submit — derived from state, not declared next to it.
-- [9. Wire up routing](https://craft-ts.github.io/craft/learn/09-routing.md): Goal: put the tasks page behind a route, and make a missing provider a compile error instead of a blank screen.
-- [10. Test what you wrote](https://craft-ts.github.io/craft/learn/10-testing.md): Goal: test TaskList and the Tasks component without guessing what to mock — the dependency graph tells you.
+- [1. Your first state](https://craft-ts.github.io/craft/learn/01-first-state.md): Goal: get a reactive list on screen, and meet the two building blocks you will use in every step: craftComponent and a primitive.
+- [2. Derive instead of duplicate](https://craft-ts.github.io/craft/learn/02-derive.md): Goal: give the list the operations that change it, next to the state rather than scattered through the template.
+- [3. Move logic out of the component](https://craft-ts.github.io/craft/learn/03-service.md): Goal: move the task state into a named service that the page, and later others, can use.
+- [4. Compose services](https://craft-ts.github.io/craft/learn/04-compose.md): Goal: understand yield*, the one idea the whole library is built on.
+- [5. Load server data](https://craft-ts.github.io/craft/learn/05-load-data.md): Goal: load the tasks from a server, with a loading state, using query.
+- [6. Write server data](https://craft-ts.github.io/craft/learn/06-mutate-data.md): Goal: add and toggle tasks on the server, and update the list before the request comes back.
+- [7. Put state in the URL](https://craft-ts.github.io/craft/learn/07-url-state.md): Goal: make the All / Open / Done filter survive a refresh and a copied link.
+- [8. Build a form](https://craft-ts.github.io/craft/learn/08-forms.md): Goal: a "new task" form with validation and submission, derived from state.
+- [9. Wire up routing](https://craft-ts.github.io/craft/learn/09-routing.md): Goal: a second route with a parameter, and links that only accept routes that exist.
+- [10. Test what you wrote](https://craft-ts.github.io/craft/learn/10-testing.md): Goal: test TaskList without guessing what to mock: the dependency graph tells you.
 - [Where to go next](https://craft-ts.github.io/craft/learn/next.md): You have the whole mental model: declare with a name, yield what you do not own, derive the rest.
 
 ## AI agents
@@ -41,7 +41,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [Anatomy of a primitive](https://craft-ts.github.io/craft/guide/concepts/primitive-anatomy.md): The six primitives — state, query, mutation, queryParams, pathParams, asyncProcess — share one shape.
 - [Generators and yield*](https://craft-ts.github.io/craft/guide/concepts/generators.md): yield* is the one mechanism the whole library rests on.
 - [Insertions](https://craft-ts.github.io/craft/guide/concepts/insertions.md): An insertion is a generator function that receives a primitive's internals and yields what to expose on it — exactly like a craftService factory.
-- [Typed insertion pipes](https://craft-ts.github.io/craft/guide/concepts/insertion-pipes.md): Each primitive accepts one insertion directly.
+- [Composing insertions](https://craft-ts.github.io/craft/guide/concepts/insertion-pipes.md): Each primitive accepts one insertion.
 - [Exceptions as values](https://craft-ts.github.io/craft/guide/concepts/exceptions.md): A declared failure is a value you return, not something you throw.
 - [Contracts: four questions](https://craft-ts.github.io/craft/guide/concepts/contracts.md): Everything Craft builds — a program, a service, a resource, a stream, a component, a route — answers the same four questions to whoever uses it: Question Word Who answers for it What does it give?
 
@@ -69,7 +69,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 ## Structuring the app
 
 - [craftService](https://craft-ts.github.io/craft/guide/app/craft-service.md): A service is a factory with a name and a scope — not a class.
-- [Service scopes](https://craft-ts.github.io/craft/guide/app/service-scopes.md): scope decides who owns a craftService instance and how its factory receives configuration.
+- [Service scopes](https://craft-ts.github.io/craft/guide/app/service-scopes.md): providedIn decides who owns a craftService instance and how its factory receives configuration.
 - [Shaping a service's public API](https://craft-ts.github.io/craft/guide/app/expose-api.md): A service exposes every named primitive it yields (see craftService); what should stay internal is wrapped in craftPrivate(...).
 - [Abstract services](https://craft-ts.github.io/craft/guide/app/abstract-services.md): An abstract service declares a contract with no implementation, and forces a concrete one to be supplied downstream.
 - [App start](https://craft-ts.github.io/craft/guide/app/app-start.md): onAppStart declares work that must run — and finish — before the application renders, owned by the service that needs it rather than by a global bootstrap file.
@@ -82,7 +82,6 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 
 - [Routing setup](https://craft-ts.github.io/craft/guide/routing/setup.md): Four steps turn route definitions into routes the compiler checks: a missing provider, a misspelled input or a route pointing at nothing becomes a build error instead of a blank screen.
 - [CLI automation](https://craft-ts.github.io/craft/guide/routing/automation.md): Writing a typed route by hand means the route, its lazy component loader and the DI check must agree.
-- [Oxlint rules](https://craft-ts.github.io/craft/guide/routing/oxlint-rules.md): The rule set is not decoration: several checks in this documentation only work because a rule generated or maintained the code they read.
 - [Route providers](https://craft-ts.github.io/craft/guide/routing/route-providers.md): A route can provide services built from its own URL — raw :userId path segments, its data, or the value its guard resolved — and, read straight from the definitions it lists, its decoded pathParams…
 - [Route guards](https://craft-ts.github.io/craft/guide/routing/guards.md): A guard is a bare function* on canActivate / canMatch.
 - [Route exception handling](https://craft-ts.github.io/craft/guide/routing/exception-handling.md): When a guard, a matcher or a held query (holdUntil) raises a declared exception, this page is where you say what happens next: redirect, render a dedicated component, stay put, or carry on.
@@ -95,20 +94,6 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 ## Components & templates
 
 - [Components](https://craft-ts.github.io/craft/guide/components.md): A Craft component is a function, not a class.
-- [Activating @craft-ts/style](https://craft-ts.github.io/craft/guide/style/setup.md): The typed style system is not a runtime library you import and call.
-- [Style without CraftTS](https://craft-ts.github.io/craft/guide/style/without-craft.md): @craft-ts/style does not need the CraftTS renderer.
-- [Typed styles](https://craft-ts.github.io/craft/guide/style.md): The only way to style a component This section is @craft-ts/style: typed values, CSS emitted at build time, and a visual matrix you can enumerate.
-- [Defining your design system](https://craft-ts.github.io/craft/guide/style/define.md): The other pages in this section spend bp, scheme, palette, v, space and unit as if they were already in scope.
-- [Tokens and typed variables](https://craft-ts.github.io/craft/guide/style/tokens.md): Level 1.
-- [Global foundation and fonts](https://craft-ts.github.io/craft/guide/style/foundation.md): An app built on @craft-ts/style has no styles.css.
-- [Pseudo-elements and animations](https://craft-ts.github.io/craft/guide/style/pseudo-elements.md): A component sheet can style what used to need a hand-written selector — ::before, ::placeholder, @keyframes, transition — with the same typed vocabulary as the rest of the sheet.
-- [Axes and the visual matrix](https://craft-ts.github.io/craft/guide/style/variants.md): Level 2.
-- [Context obligations](https://craft-ts.github.io/craft/guide/style/obligations.md): Level 3.
-- [Testing what you built](https://craft-ts.github.io/craft/guide/style/testing.md): The matrix says what the states are.
-- [Text contrast, proven without a browser](https://craft-ts.github.io/craft/guide/style/contrast.md): npm run style:check reads your sheets and your templates and answers one question, for every element it can prove holds text, in every state your axes can produce: is this text readable on the back…
-- [Attestation: a judgement that survives a refactor](https://craft-ts.github.io/craft/guide/style/attestation.md): A snapshot suite records what the output was.
-- [Herbier components (@craft-ts/ui)](https://craft-ts.github.io/craft/guide/style/ui.md): @craft-ts/ui is Herbier, the design system this site and the demo are drawn with, published as a package: a typed theme (palette, fonts, motion, four seasons, light and dark) and the accessible com…
-- [Template obligations](https://craft-ts.github.io/craft/guide/style/template-obligations.md): Paused: craft-ts attest no longer generates template obligations.
 - [Typed CSS variables](https://craft-ts.github.io/craft/guide/components/css-variables.md): A component's styling API is a set of typed custom properties declared with cssVars in its sheet.
 - [Fine-grained reactivity](https://craft-ts.github.io/craft/guide/components/fine-grained-reactivity.md): Craft templates are reactive at the binding level.
 - [Progressive rendering with scheduleFor](https://craft-ts.github.io/craft/guide/components/schedule-for.md): forNode renders synchronously by default.
@@ -123,12 +108,29 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [Styling a component: the only way](https://craft-ts.github.io/craft/guide/components/styles.md): A component is styled through @craft-ts/style, and through nothing else.
 - [Template migrator](https://craft-ts.github.io/craft/guide/components/template-migrator.md): Paste an HTML snippet or a web component from a UI library's documentation.
 
+## Typed styles
+
+- [Typed styles](https://craft-ts.github.io/craft/guide/style.md): The only way to style a component This section is @craft-ts/style: typed values, CSS emitted at build time, and a visual matrix you can enumerate.
+- [Activating @craft-ts/style](https://craft-ts.github.io/craft/guide/style/setup.md): The typed style system is not a runtime library you import and call.
+- [Style without CraftTS](https://craft-ts.github.io/craft/guide/style/without-craft.md): @craft-ts/style does not need the CraftTS renderer.
+- [Defining your design system](https://craft-ts.github.io/craft/guide/style/define.md): The other pages in this section spend bp, scheme, palette, v, space and unit as if they were already in scope.
+- [Tokens and typed variables](https://craft-ts.github.io/craft/guide/style/tokens.md): Level 1.
+- [Global foundation and fonts](https://craft-ts.github.io/craft/guide/style/foundation.md): An app built on @craft-ts/style has no styles.css.
+- [Pseudo-elements and animations](https://craft-ts.github.io/craft/guide/style/pseudo-elements.md): A component sheet can style what used to need a hand-written selector — ::before, ::placeholder, @keyframes, transition — with the same typed vocabulary as the rest of the sheet.
+- [Axes and the visual matrix](https://craft-ts.github.io/craft/guide/style/variants.md): Level 2.
+- [Context obligations](https://craft-ts.github.io/craft/guide/style/obligations.md): Level 3.
+- [Testing what you built](https://craft-ts.github.io/craft/guide/style/testing.md): The matrix says what the states are.
+- [Text contrast, proven without a browser](https://craft-ts.github.io/craft/guide/style/contrast.md): npm run style:check reads your sheets and your templates and answers one question, for every element it can prove holds text, in every state your axes can produce: is this text readable on the back…
+- [Attestation: a judgement that survives a refactor](https://craft-ts.github.io/craft/guide/style/attestation.md): A snapshot suite records what the output was.
+- [Herbier components (@craft-ts/ui)](https://craft-ts.github.io/craft/guide/style/ui.md): @craft-ts/ui is Herbier, the design system this site and the demo are drawn with, published as a package: a typed theme (palette, fonts, motion, four seasons, light and dark) and the accessible com…
+- [Template obligations](https://craft-ts.github.io/craft/guide/style/template-obligations.md): Paused: craft-ts attest no longer generates template obligations.
+
 ## Forms
 
 - [Forms](https://craft-ts.github.io/craft/guide/forms.md): There is no FormBuilder here.
 - [Validators](https://craft-ts.github.io/craft/guide/forms/validation.md): Validators are declared on a field and produce typed exceptions — so the errors a field can raise are known to the compiler, not discovered at runtime.
 - [Submitting a form](https://craft-ts.github.io/craft/guide/forms/submit.md): insertFormSubmit connects the form to a mutation, so submission gets its loading state, its failure state and — the point — a typed union of the exceptions submission can produce, inferred from tha…
-- [Nested forms](https://craft-ts.github.io/craft/guide/forms/nested.md): insertSelectFormTree targets a branch of the form, and insertSubFormField declares a sub-form inside it — for state that is not flat.
+- [Nested forms](https://craft-ts.github.io/craft/guide/forms/nested.md): selectFormTree targets a branch of the form, and insertSubFormField declares a sub-form inside it — for state that is not flat.
 - [Form exception handling](https://craft-ts.github.io/craft/guide/forms/exceptions.md): Form validation exceptions are typed UI obligations.
 - [Complete form examples](https://craft-ts.github.io/craft/guide/forms/examples.md): Two forms end to end, assembling the pieces from the other pages: a flat creation form with validation and submission, then a nested one.
 
@@ -169,6 +171,10 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [Unique runtime entity names](https://craft-ts.github.io/craft/guide/testing/architecture/runtime-entity-names.md): export function keepRuntimeEntityNamesUnique(graph: ArchitectureGraph) { assertRuntimeEntityNamesUnique(graph.graph); } assertRuntimeEntityNamesUnique requires every Craft service and every primiti…
 - [Every state axis is fed by schema data](https://craft-ts.github.io/craft/guide/testing/architecture/state-axis-schema-bound.md): state-axis-schema-bound reports a data-* axis (defineStateAxis) that no derived data case drives.
 
+## Tooling
+
+- [Oxlint rules](https://craft-ts.github.io/craft/guide/routing/oxlint-rules.md): The rule set is not decoration: several checks in this documentation only work because a rule generated or maintained the code they read.
+
 ## Reactivity utilities
 
 - [craftComputed](https://craft-ts.github.io/craft/guide/reactivity/craft-computed.md): A yieldable reactive value that can read Craft dependencies and other reactive Craft values with yield*.
@@ -178,7 +184,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 - [source$](https://craft-ts.github.io/craft/guide/reactivity/source.md): An event source: something you emit() to, that others react to — with automatic cleanup and signal-based value tracking.
 - [on$](https://craft-ts.github.io/craft/guide/reactivity/on.md): Binds a callback to a source$, with automatic cleanup.
 - [fromEventToSource$](https://craft-ts.github.io/craft/guide/reactivity/from-event-to-source.md): Turns a DOM event into a readonly source$, with automatic cleanup.
-- [sourceFromEvent](https://craft-ts.github.io/craft/guide/reactivity/source-from-event.md): Creates a source$ from DOM events or event emitters.
+- [sourceFromEvent](https://craft-ts.github.io/craft/guide/reactivity/source-from-event.md): Turns a DOM event into a signal source: a value you can read, holding the latest event, that can drive a query, a mutation or an asynchronous process.
 - [Typed streams](https://craft-ts.github.io/craft/guide/reactivity/streams.md): @craft-ts/stream is a small, typed stream library built on the same ideas as the rest of craft-ts: every operator adds its dependencies and its exceptions to the type of the stream, so you can read…
 
 ## Internationalisation
@@ -214,7 +220,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resour
 
 - [CraftTS Cloud](https://craft-ts.github.io/craft/resources/cloud.md): CraftTS records what an application does: every state change, every request, every event a user triggers.
 - [Examples](https://craft-ts.github.io/craft/resources/examples.md): Every example below is a real route of one of the demo applications.
-- [Migrating an existing application](https://craft-ts.github.io/craft/resources/migration.md): Already using CraftTS 0.13?
+- [Migrating an existing application](https://craft-ts.github.io/craft/resources/migration.md): Already using CraftTS?
 - [Migrating to _tag and providedIn](https://craft-ts.github.io/craft/guide/migration/wave-1-tag-and-provided-in.md): Two renames on the public API: // exceptions craftException({ code: 'UserNotFound' }, payload) craftException({ _tag: 'UserNotFound' }, payload) // after // services craftService({ name: 'UserApi',…
 - [Migrating insertions to yields](https://craft-ts.github.io/craft/guide/migration/insertions-yield.md): Insertions used to return an object, in several syntaxes: an arrow function returning an object literal, a generator returning one, or a craftPipe call.
 - [Benchmarks](https://craft-ts.github.io/craft/resources/benchmarks.md): How fast CraftTS mounts, updates and tears down a page, measured against SolidJS and plain DOM code, how the numbers were taken, and how to take them again.

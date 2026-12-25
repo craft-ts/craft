@@ -42,41 +42,54 @@ With Craft, the component declares the query directly, and the query yields
 exactly the API operation it needs. In this example, `TaskApi` is a crafted
 service (or a small boundary adapter):
 
-```typescript
+```ts
 import {
+  asyncStateNode,
   craftComponent,
+  div,
   forNode,
-  ifNode,
   li,
   p,
   ul,
 } from '@craft-ts/component';
 import { query } from '@craft-ts/core';
+import { ui } from './tasks.style';
 
 export const Tasks = craftComponent('Tasks', function* () {
   const tasks = yield* query('tasks', {
     params: () => true,
-    loader: function* () {
-      return yield* TaskApi.list();
-    },
+    loader: TaskApi.list,
   });
 
-  return ifNode(
-    tasks.isLoading,
-    () => p('Loading…'),
-    () =>
-      ul(
-        forNode(
-          () => tasks.value() ?? [],
-          { track: (task) => task.id },
-          (task) => li(task.title),
-        ),
+  return div({ class: ui.status }, [
+    asyncStateNode(tasks, { loading: () => p('Loading…') }),
+    ul(
+      forNode(
+        tasks.settledValue,
+        { track: (task) => task.id, empty: () => li('No tasks') },
+        (task) =>
+          li(function* () {
+            return (yield* task()).title;
+          }),
       ),
-  );
+    ),
+  ]);
 });
 ```
 
-`TaskApi.list()` is yielded directly from the `query` loader. The query owns the
+`asyncStateNode` answers the loading state of the query, and needs a container
+that reserves room for the feedback:
+
+```ts
+import { asyncSlot, craftStyles, unit } from '@craft-ts/style';
+
+export const ui = craftStyles('tasks', {
+  // The room the feedback takes, paid by the container.
+  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
+});
+```
+
+`TaskApi.list` is passed directly as the `query` loader. The query owns the
 server state, while the template owns only the rendering of that state. There
 is no `loadTasks()` method, no subscription, and no extra service whose only
 job is to forward this request.
@@ -85,7 +98,7 @@ job is to forward this request.
 
 ### The dependency graph is explicit
 
-`yield* TaskApi.list()` is part of the loader's dependency type. Craft can use
+`TaskApi.list` is part of the loader's dependency type. Craft can use
 the same information for route DI checks, test registers, and dependency
 snapshots. A missing provider or mock is found at the boundary where it matters.
 

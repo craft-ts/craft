@@ -89,7 +89,7 @@ Type effects:
 
 - `E' = E \ code` plus whatever the handler itself may produce
 - `A' = A | handler success value`
-- the handler receives the caught exception (`code` + `payload`)
+- the handler receives the caught exception (`_tag` + `payload`)
 
 A handler can also **re-enter** the exception channel by returning a `craftException` (the new
 code is added to `E`):
@@ -97,7 +97,7 @@ code is added to `E`):
 ```typescript
 catchTag('HTTP_TIMEOUT', function* (exception) {
   const flags = yield* FeatureFlags();
-  return flags.offlineMode()
+  return (yield* flags.offlineMode())
     ? cachedFallback
     : craftException({ _tag: 'SERVICE_UNAVAILABLE' });
 });
@@ -180,6 +180,7 @@ export type CraftRetryPolicy = {
   backoff?: 'none' | 'linear' | 'exponential';
   delayMs?: number; // 'none' → flat, 'linear' → delayMs * attempt,
   //                   'exponential' → delayMs * 2^(attempt-1)
+  schedule?: CraftTemporalSchedule; // replaces times/backoff/delayMs when given
 };
 ```
 
@@ -197,26 +198,56 @@ Notes:
 The three primitives drive their generator loaders with the same async pump as route guards, so
 loaders can suspend on `craftUntilSettled` and compose programs:
 
-```typescript
-const { userQuery } = query('userQuery', {
-  params: () => userId(),
-  loader: function* ({ params }) {
-    const api = yield* UserApi();
-    return yield* loadUser(params).pipe(
-      retry({ times: 3, backoff: 'exponential', delayMs: 200 }),
-    );
-  },
+```ts
+import {
+  craftComputed,
+  craftException,
+  craftGen,
+  craftService,
+  query,
+  retry,
+  withProviders,
+} from '@craft-ts/core';
+
+type User = { id: string; name: string };
+
+const loadUser = craftGen(function* (id: string) {
+  if (id !== '1') return craftException({ _tag: 'USER_NOT_FOUND' }, { id });
+  return { id, name: 'Ada' } as User;
 });
+
+const { UserPage, provideUserPage } = craftService(
+  { name: 'UserPage', providedIn: 'toProvide' },
+  function* () {
+    yield* query('userQuery', {
+      params: () => '42',
+      loader: function* ({ params }) {
+        return yield* loadUser(params).pipe(
+          retry({ times: 3, backoff: 'exponential', delayMs: 200 }),
+        );
+      },
+    });
+  },
+);
 ```
 
 An **uncaught** program exception does not crash the loader: it feeds the primitive's exception
-channel —
+channel, which a consuming service reads here —
 
-```typescript
-queryRef.status(); // 'exception'
-queryRef.hasException(); // true
-queryRef.exception()?._tag; // e.g. 'USER_NOT_FOUND'
-queryRef.exception()?.payload; // the exception payload
+```ts
+const { UserSummary, provideUserSummary } = craftService(
+  { name: 'UserSummary', providedIn: 'toProvide' },
+  function* () {
+    const { userQuery } = yield* UserPage();
+
+    yield* craftComputed('line', function* () {
+      const status = yield* userQuery.status(); // 'exception'
+      const failed = yield* userQuery.hasException(); // true
+      const exception = yield* userQuery.exception();
+      return `${status} ${failed} ${exception?._tag}`; // … 'USER_NOT_FOUND'
+    });
+  },
+);
 ```
 
 — and the loader's reachable program exceptions are folded into the primitive's typed

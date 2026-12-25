@@ -13,17 +13,20 @@ locations, or validate a group of fields.
 ## Reading exceptions as values
 
 Validators do not throw. They keep the field and form invalid and expose their
-exceptions as signals:
+exceptions as signals. A field returned by `selectEmail()` is read directly:
 
 ```ts
 const email = loginForm.form.selectEmail();
 
 email.errors();
-email.exceptions().list;
-email.exceptions().byValidator.cRequired;
+const { list } = email.exceptions();
+list.some((error) => error._tag === 'required');
 email.firstLeftFailedValidation();
 email.lastRightFailedValidation();
 ```
+
+The members of the form tree itself, such as `loginForm.form.email`, are
+yieldable readers instead: `yield* loginForm.form.email.errors()`.
 
 Handling an exception only renders its message. It does not remove the
 exception or make the field valid.
@@ -88,57 +91,83 @@ const SafeLoginForm = BaseLoginForm.pipe(
 ## Case 4: handle a group or cross-field validator
 
 A group validator is declared on an object branch rather than on one leaf
-control. Materialize that branch in the component logic and return it from the
-factory:
+control. Declare it in a service, select the group there and expose it with
+`craftExpose`, along with the fields to bind:
 
 ```ts
-function* registrationLogic() {
-  const registration = yield* state(
-    'registration',
-    {
-      credentials: {
-        password: '',
-        confirmation: '',
-      },
-    },
-    insertForm(
-      insertSelectFormTree(
-        'credentials',
-        insertNoopTypingAnchor,
-        insertFormAttributes(({ field }) => ({
-          validators: [
-            cValidate({
-              name: 'passwordsMatch',
-              validWhen: () =>
-                field.value().password === field.value().confirmation,
-              exception: () =>
-                craftException({ _tag: 'passwordMismatch' }, undefined),
-            }),
-          ],
-        })),
-      ),
-    ),
-  );
+import {
+  craftComponent,
+  div,
+  fieldErrorNode,
+  input,
+  loadCraftComponent,
+  p,
+} from '@craft-ts/component';
+import {
+  CraftFieldDirective,
+  craftException,
+  craftExpose,
+  craftService,
+  cValidate,
+  formAttributes,
+  insertForm,
+  selectFormTree,
+  state,
+  withProviders,
+} from '@craft-ts/core';
 
-  const credentials = registration.form.selectCredentials();
-  return { registration, credentials };
-}
+const { Registration, provideRegistration } = craftService(
+  { name: 'Registration', providedIn: 'toProvide' },
+  function* () {
+    const registration = yield* state(
+      'registration',
+      { credentials: { password: '', confirmation: '' } },
+      insertForm(function* (form) {
+        yield* selectFormTree(form, 'credentials', function* (group) {
+          yield* formAttributes(group, {
+            validators: [
+              cValidate({
+                name: 'passwordsMatch',
+                validWhen: () =>
+                  group.field.value().password ===
+                  group.field.value().confirmation,
+                exception: () =>
+                  craftException({ _tag: 'passwordMismatch' }, undefined),
+              }),
+            ],
+          });
+        });
+      }),
+    );
+    // Selecting registers the validator; exposing the group declares its case.
+    const credentials = registration.form.selectCredentials();
+    yield* craftExpose('credentials', credentials);
+    yield* craftExpose('password', credentials.password);
+    yield* craftExpose('confirmation', credentials.confirmation);
+  },
+);
 ```
 
-The component logic now declares the typed obligation
-`credentials.passwordMismatch`. The group itself does not need a
+The service now declares the typed obligation `credentials.passwordMismatch`,
+and a component that yields it must handle the case.
+The group itself does not need a
 `CraftFieldDirective`; only its leaf controls need their usual DOM bindings.
 
 ### Handle the group in the template
 
-A grouped handler on an enclosing VNode consumes the logic-level obligation:
+A grouped handler on an enclosing VNode consumes the service-level obligation:
 
 ```ts
-({ credentials }) =>
-  div([
-    input({ type: 'password' }).pipe(CraftFieldDirective(credentials.password)),
-    input({ type: 'password' }).pipe(
-      CraftFieldDirective(credentials.confirmation),
+const RegistrationForm = craftComponent('RegistrationForm', function* () {
+  // Yielding the service brings its group case into the component.
+  yield* Registration();
+
+  return div([
+    input('password', { type: 'password' }).pipe(
+      CraftFieldDirective(Registration.password),
+    ),
+    input('confirmation', { type: 'password' }).pipe(
+      CraftFieldDirective(Registration.confirmation),
     ),
   ]).pipe(
     fieldErrorNode.exhaustive({
@@ -147,10 +176,11 @@ A grouped handler on an enclosing VNode consumes the logic-level obligation:
       },
     }),
   );
+}).pipe(withProviders(() => [provideRegistration()]));
 ```
 
-The exception source is registered from the component logic, independently of
-a DOM binding for the group.
+The exception source is registered by the service, independently of a DOM
+binding for the group.
 
 ### Forward the group to the component boundary
 
@@ -158,6 +188,22 @@ The template may leave the group case unresolved and let the component
 boundary handle it:
 
 ```ts
+const BaseRegistrationForm = craftComponent(
+  'BaseRegistrationForm',
+  function* () {
+    yield* Registration();
+
+    return div([
+      input('password', { type: 'password' }).pipe(
+        CraftFieldDirective(Registration.password),
+      ),
+      input('confirmation', { type: 'password' }).pipe(
+        CraftFieldDirective(Registration.confirmation),
+      ),
+    ]);
+  },
+).pipe(withProviders(() => [provideRegistration()]));
+
 const SafeRegistrationForm = BaseRegistrationForm.pipe(
   fieldErrorNode.exhaustive({
     credentials: {
@@ -180,10 +226,10 @@ By default, a block consumes `visibleExceptions`. A validation exception is
 visible when its field or group is touched, or after a submit attempt:
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cRequired()],
   exceptionVisibility: { anyOf: ['touched', 'submitted'] },
-}));
+});
 ```
 
 After a blur, only the touched field and its parent groups reveal their

@@ -3,144 +3,154 @@ url: https://craft-ts.github.io/craft/learn/04-compose.md
 ---
 # 4. Compose services
 
-**Goal:** understand `yield*` — the one idea the whole library is built on.
+**Goal:** understand `yield*`, the one idea the whole library is built on.
 
-This is the step that makes everything else obvious. Take your time here.
+## A service that uses a service
 
-This example gives `TaskList` a fresh context inside each `TaskStats` call. For
-state owned by a component or route, use `toProvide` as in [step 3](/learn/03-service)
-so repeated reads resolve the same configured instance.
+`src/app/tasks/task-stats.service.ts`:
 
-## The problem `yield*` solves
+```ts
+import { craftComputed, craftService } from '@craft-ts/core';
+import { TaskList } from './task-list.service';
 
-Dependencies are easy to hide when a service reaches into a runtime container.
-Craft makes each dependency **visible in the type** by yielding it:
-
-```typescript
-export const { TaskList } = craftService(
-  { name: 'TaskList', providedIn: 'function' },
+export const { TaskStats, provideTaskStats } = craftService(
+  { name: 'TaskStats', providedIn: 'toProvide' },
   function* () {
-    const api = yield* TaskApi(); // ← tracked
+    const { tasks } = yield* TaskList();
 
-    // Exposed as `tasks`: a service's API is what it yields.
-    yield* state('tasks', [] as Task[], /* … */);
+    yield* craftComputed('progress', function* () {
+      const all = yield* tasks();
+      const done = all.filter((task) => task.done).length;
+      return all.length === 0 ? 0 : Math.round((done / all.length) * 100);
+    });
   },
 );
 ```
 
-Now `TaskList`'s type carries `TaskApi` as a dependency. Everything downstream —
-the DI check on routes, the testing register, the dependency snapshot — reads
-that type.
+`yield* TaskList()` asks for the service. The type of `TaskStats` now carries
+`TaskList` as a dependency: the route check, the testing register and the
+dependency graph all read that type.
 
 ## Why a generator?
 
-A generator is just a function that can hand control back to its caller at each
-`yield`. Craft uses it as a **collection channel**: each `yield*` reports "I need
-this" to the runtime driving the factory, which resolves it and folds it into the
-graph.
+A generator can hand control back to its caller at each `yield`. Craft uses that
+as a collection channel: each `yield*` says "I need this" to the runtime, which
+resolves it and records it. In practice the whole rule is:
 
-You don't manage that channel yourself. In practice the whole rule is:
+> Every named entity yields what it does not own. A factory, a computed, a method:
+> each one records **its** dependencies with `yield*`.
 
-> Every named entity yields what it does not own. A factory, a computed, a
-> method — each one records **its** dependencies with `yield*`.
-
-```typescript
-const api = yield* TaskApi(); // a service
-const tasks = yield* state('tasks', []); // a primitive
-```
+`progress` does not own `tasks`, so it yields it, inside the computed, so that the
+read is recorded on `progress` and not on the factory.
 
 ::: warning A primitive is single-use
-Each `state(...)` / `query(...)` call produces one generator, consumed exactly
-once. Don't store one and `yield*` it twice.
+Each `state(...)` or `query(...)` call produces one generator, consumed exactly
+once. Do not store one and `yield*` it twice.
 :::
 
-## Composing two services
+## Show it
 
-```typescript
-const { TaskApi } = craftService(
-  { name: 'TaskApi', providedIn: 'global' },
-  function* () {
-    // raw fetch, only to keep this example about composition —
-    // see the note below
-    yield* craftExpose('fetchAll', () =>
-      fetch('/api/tasks').then((r) => r.json()),
-    );
-  },
-);
+Provide the new service on the page, next to the first one, and display the value:
 
-const { TaskList } = craftService(
-  { name: 'TaskList', providedIn: 'function' },
-  function* () {
-    const api = yield* TaskApi();
-    yield* state('tasks', [] as Task[], function* ({ set }) {
-      // For this demo only; we'll later see why this belongs in a mutation instead.
-      yield* craftMethod('load', function* () {
-        return yield* set(yield* api.fetchAll());
-      });
-    });
-  },
-);
+`src/app/tasks/tasks.ts`:
 
-const { TaskStats } = craftService(
-  { name: 'TaskStats', providedIn: 'function' },
-  function* () {
-    const { tasks } = yield* TaskList();
-    yield* craftComputed('done', function* () {
-      return (yield* tasks()).filter((t) => t.done).length;
-    });
-  },
-);
+```ts
+import {
+  button,
+  craftComponent,
+  div,
+  forNode,
+  heading,
+  input,
+  li,
+  p,
+  ul,
+} from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
+import { surface } from '../ui/ui.style';
+import { provideTaskList, TaskList } from './task-list.service';
+import { provideTaskStats, TaskStats } from './task-stats.service';
+import { taskList } from './tasks.style';
+
+export const TasksPage = craftComponent('TasksPage', () =>
+  div({ class: surface.card }, [
+    heading({ 'aria-label': 'Tasks' }, 'Tasks'),
+    p(function* () {
+      return `${yield* TaskList.tasks.remaining()} left`;
+    }),
+    p(function* () {
+      return `${yield* TaskStats.progress()}% done`;
+    }),
+    input('newTask', {
+      type: 'text',
+      placeholder: 'New task, then Enter',
+      'aria-label': 'New task',
+      *keydown(event) {
+        if (event.key !== 'Enter') return;
+        yield* TaskList.tasks.add(event.currentTarget.value);
+        event.currentTarget.value = '';
+      },
+    }),
+    ul(
+      forNode(
+        TaskList.tasks,
+        { track: (task) => task.id, empty: () => li('Nothing to do') },
+        (task) =>
+          li(
+            {
+              class: taskList.item,
+              'data-done': function* () {
+                const { done } = yield* task();
+                return `${done}`;
+              },
+            },
+            [
+              input('toggleTask', {
+                type: 'checkbox',
+                'aria-label': 'Done',
+                checked: function* () {
+                  const { done } = yield* task();
+                  return done;
+                },
+                *change() {
+                  yield* TaskList.tasks.toggle(yield* task());
+                },
+              }),
+              p(function* () {
+                const { title } = yield* task();
+                return title;
+              }),
+              button(
+                'removeTask',
+                {
+                  type: 'button',
+                  *click() {
+                    yield* TaskList.tasks.remove(yield* task());
+                  },
+                },
+                'Remove',
+              ),
+            ],
+          ),
+      ),
+    ),
+  ]),
+).pipe(withProviders(() => [provideTaskList(), provideTaskStats()]));
+
+export default TasksPage;
 ```
 
-A service's factory is always a generator: its API is what it yields. A named
-primitive is exposed under its name; anything else — like `fetchAll` — is
-exposed with `craftExpose(name, value)`.
+The page shows `50% done`. Tick the other box and it becomes `100% done`.
 
-`TaskStats` does not own `TaskList`. The computed yields `tasks` so **that**
-read is recorded on `done`, not silently closed over from the factory.
+## Check it
 
-::: warning Don't call `fetch` directly in real code
-It is used here only to keep the example about composition. HTTP goes through
-**`CraftHttpClient`**, which is yieldable — so the request is tracked like any
-other dependency, it is mockable at the [browser
-boundary](/guide/testing/browser-boundaries) in tests, and above all it is what
-turns a failed response into a typed `craftException` you can handle.
-
-A raw `fetch` gives you none of that: no tracking, no boundary, and a rejected
-promise instead of a declared failure. [Step 5](/learn/05-load-data) uses
-`CraftHttpClient` for real, and [step 6](/learn/06-mutate-data) shows the
-exceptions it produces.
-
-The `craft-ts/prefer-craft-http-client` Oxlint rule flags direct `HttpClient`
-usage for the same reason.
-:::
-
-## Taking only what you need
-
-`TaskStats` only reads the array. Say so, and the graph records only that:
-
-```typescript
-const { TaskStats } = craftService(
-  { name: 'TaskStats', providedIn: 'function' },
-  function* () {
-    const fetchAll = yield* TaskApi.fetchAll(); // one property
-    // …
-  },
-);
+```shell
+npm run typecheck
+npm run lint
 ```
 
-A test for `TaskStats` then has to mock `fetchAll` and nothing else.
-
-## What you gained
-
-The mental model: **declare with a name, drive with `yield*`, derive the rest.**
-Every remaining step is a variation on it — `query` yields, `mutation` yields,
-guards yield, route providers yield.
-
-::: tip Going deeper
-`craftGen` lets you write a standalone generator outside a service — useful for
-guards and route helpers. See [Generators](/guide/concepts/generators).
-:::
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 
 [← 3. Move logic out of the component](/learn/03-service)

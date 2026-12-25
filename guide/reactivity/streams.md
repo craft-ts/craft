@@ -490,6 +490,8 @@ subscribe(
 program you `yield*`. Its dependencies and exceptions become the program's:
 
 ```typescript
+import { lastValueFrom } from '@craft-ts/stream';
+
 const latest = yield* lastValueFrom(prices$);
 ```
 
@@ -502,6 +504,9 @@ its injector destroyed.
 Expose a stream as a named primitive of a `craftService`:
 
 ```typescript
+import { craftService, craftUse } from '@craft-ts/core';
+import { streamSignal } from '@craft-ts/stream';
+
 const { Feed } = craftService(
   { name: 'Feed', providedIn: 'global' },
   function* () {

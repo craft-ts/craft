@@ -37,56 +37,58 @@ that exists on the route, and returns a normal providers array.
 
 ```ts
 import {
+  craftComponent,
+  heading,
+  loadCraftComponent,
+} from '@craft-ts/component';
+import {
   abstract,
+  craftRoute,
   craftRoutes,
   craftService,
-  query,
-  craftRoute,
 } from '@craft-ts/core';
-import { loadCraftComponent } from '@craft-ts/component';
+// The Session service of the guards page: `yield* Session.user()` is the user or null.
+import { Session, type User } from '../guards/session';
 
-type User = { name: string };
-
-// 1. An abstract contract — implemented per route.
-const { UserRequirement, provideUser } = craftService(
-  { name: 'User', scope: 'abstract' },
+// 1. An abstract contract, implemented per route.
+const { CurrentUser, provideCurrentUser } = craftService(
+  { name: 'CurrentUser', providedIn: 'abstract' },
   abstract<User>(),
 );
 
-// 2. A guard that resolves the user.
-const { Auth } = craftService(
-  { name: 'Auth', providedIn: 'global' },
-  function* () {
-    yield* query('auth', {
-      params: () => true,
-      loader: async () => ({}) as User,
-    });
-  },
+// 2. The routed page reads the contract.
+const UserPage = craftComponent('UserPage', () =>
+  heading([
+    'Hello ',
+    function* () {
+      return (yield* CurrentUser()).name;
+    },
+  ]),
 );
 
 export const { demoRoutes } = craftRoutes('demo', [
   craftRoute('query/:userId', {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./query')).then((m) => m.GlobalQuery),
-    ),
+    ...loadCraftComponent(async () => UserPage),
     canActivate: function* () {
-      const auth = yield* Auth.auth();
-      const userValue = auth.value();
-      if (!userValue) {
-        return false;
-      }
-      return safeUser; // becomes the route's guarded data
+      // Read with `yield*`: a visitor who is not signed in must be refused.
+      const user = yield* Session.user();
+      return user ? user : false; // the user becomes the route's guarded data
     },
   }).withProviders(({ GuardedData }) => [
-    provideUser(function* () {
-      const guarded = yield* GuardedData(); // Signal<User>
-      return guarded();
+    provideCurrentUser(function* () {
+      return (yield* GuardedData())(); // Signal<User> → User
     }),
   ]),
 ]);
 ```
 
-The routed component can now yield `User()` and receive the value
+::: danger Always read with `yield*`
+`Session.user()` alone is a generator, and a generator is always truthy: a guard that tests it
+without `yield*` lets a visitor who is not signed in through. See
+[Route guards](/guide/routing/guards).
+:::
+
+The routed component can now yield `CurrentUser()` and receive the value
 that the guard resolved — without ever touching the fully-qualified route helper.
 
 ## The helpers object
@@ -289,12 +291,13 @@ export const { usersRoutes } = craftRoutes('users', [
 The service the route provides then yields a `number`, not a `string`: reading it needs no
 `Number(...)`, and `craft-ts/prefer-route-param-codec` reports one that is written anyway. A
 `fallbackValue` in the config keeps the page open with a default instead, and leaves the failure on
-`hasException()` / `exception()`. The longer reference, with a `set` method on the segment, is in
+`hasException()` / `exception()`. Links to the route take the decoded value too: pass the number,
+not its text. The longer reference, with a `set` method on the segment, is in
 [URL state](/guide/state/url-state).
 
 ## Pairing with an abstract service
 
-`craftRoute(...).withProviders(...)` shines with `scope: 'abstract'` services. The abstract service
+`craftRoute(...).withProviders(...)` shines with `providedIn: 'abstract'` services. The abstract service
 declares a contract; each route provides a concrete implementation derived from that route's data.
 
 Abstract services now expose a `provideX(factory)` helper that takes a **generator factory**, tracks
@@ -303,7 +306,7 @@ everything it yields, and binds the result to the requirement token. See
 
 ```ts
 const { User, provideUser } = craftService(
-  { name: 'User', scope: 'abstract' },
+  { name: 'User', providedIn: 'abstract' },
   abstract<User>(),
 );
 
@@ -379,4 +382,4 @@ A component, a primitive and the app use the same operator, `.pipe(withProviders
 ## See Also
 
 - [Setup](/guide/routing/setup) — per-route DI checks
-- [craftService](/guide/app/craft-service) — `abstract` scope, `provideX`, requirements
+- [craftService](/guide/app/craft-service) — `providedIn: 'abstract'`, `provideX`, requirements

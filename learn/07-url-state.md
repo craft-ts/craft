@@ -3,149 +3,343 @@ url: https://craft-ts.github.io/craft/learn/07-url-state.md
 ---
 # 7. Put state in the URL
 
-**Goal:** make the "show done tasks" filter and the page number survive a
-refresh and a copy-pasted link — without syncing anything by hand.
+**Goal:** make the All / Open / Done filter survive a refresh and a copied link.
 
 ## `queryParams` is a state that lives in the URL
 
+`src/app/tasks/task-filters.ts`:
+
 ```ts
-import { craftService, queryParams, craftExpose } from '@craft-ts/core';
+import { craftMethod, queryParamCodec, queryParams } from '@craft-ts/core';
 
-export const { TaskFilters } = craftService(
-  { name: 'TaskFilters', providedIn: 'function' },
-  function* () {
-    const numberCodec = {
-      decode: (value: string) => parseInt(value, 10),
-      encode: (value: number) => String(value),
-    };
-    const booleanCodec = {
-      decode: (value: string) => value === 'true',
-      encode: (value: boolean) => String(value),
-    };
-
-    yield* queryParams(
-      'filters',
-      {
-        state: {
-          page: { fallbackValue: 1, codec: numberCodec },
-          showDone: { fallbackValue: false, codec: booleanCodec },
-        },
+export const taskFilters = queryParams(
+  'taskFilters',
+  {
+    state: {
+      show: {
+        fallbackValue: 'all',
+        codec: queryParamCodec.literal(['all', 'open', 'done']),
       },
-      function* ({ set, patch, reset }) {
-        yield* craftExpose('set', set);
-        yield* craftExpose('patch', patch);
-        yield* craftExpose('reset', reset);
-      },
-    );
-
+    },
+  },
+  function* ({ patch }) {
+    yield* craftMethod('showAll', () => patch({ show: 'all' }));
+    yield* craftMethod('showOpen', () => patch({ show: 'open' }));
+    yield* craftMethod('showDone', () => patch({ show: 'done' }));
   },
 );
 ```
 
-Reading and writing look like any other state — the URL follows:
+Each parameter declares a `fallbackValue`, used when it is absent from the URL,
+and a **codec**, which converts between the URL string and your type.
+`queryParamCodec` ships the common ones: `integer()`, `boolean()`,
+`literal([...])`, dates and more. A value the codec refuses, such as `?show=nope`,
+falls back to `all`.
 
-```typescript
-filters(); // { page: 1, showDone: false }
-filters.page(); // 1
+A write **replaces** the current history entry: changing the filter does not add
+an entry, so the browser's back button leaves the page rather than undoing the
+filter. See [URL state](/guide/state/url-state).
 
-filters.patch({ showDone: true }); // navigates to ?showDone=true
-filters.reset();
-```
+## The route owns the parameters
 
-And `?page=3&showDone=true` becomes `{ page: 3, showDone: true }` on load. There
-is no effect to write, no subscription to the `ActivatedRoute`, no
-`skipLocationChange` dance.
+`src/app/app.routes.ts`:
 
-## Codecs are mandatory, and that's on purpose
+```ts
+import { taskFilters } from './tasks/task-filters';
+/* oxlint-disable require-yield -- Route exception outcomes are synchronous by design. */
+import { loadCraftComponent } from '@craft-ts/component';
+import {
+  assertExhaustiveRouteExceptions,
+  craftExceptionHandler,
+  craftRoute,
+  craftRoutes,
+  type CanRun,
+  type ComponentDepsOf,
+  type RouteCheckedDI,
+  type RouteProvidedNamesOf,
+} from '@craft-ts/core';
 
-A URL only holds strings. Every parameter must declare how it converts both ways:
+export const { appRoutes } = craftRoutes('app', [
+  craftRoute(
+    '',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./home-page')).then(
+          (module: typeof import('./home-page')) => module.default,
+        ),
+      ),
+    },
+    {},
+  ),
+  craftRoute(
+    'about',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./about-page')).then(
+          (module: typeof import('./about-page')) => module.default,
+        ),
+      ),
+    },
+    {
+      HttpError: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ),
+  craftRoute(
+    'services',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./services-page')).then(
+          (module: typeof import('./services-page')) => module.default,
+        ),
+      ),
+    },
+    {
+      HttpError: craftExceptionHandler(function* ({ globalError }) {
+        return globalError();
+      }),
+    },
+  ),
+  craftRoute(
+    'tasks',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./tasks/tasks')).then(
+          (module: typeof import('./tasks/tasks')) => module.default,
+        ),
+      ),
+      queryParams: [taskFilters],
+    },
+    {},
+  ),
+]);
 
-```typescript
-{ fallbackValue: 1, codec: { decode, encode } }
-```
+assertExhaustiveRouteExceptions(appRoutes);
 
-`fallbackValue` is what you get when the parameter is absent — so the state type
-is never `undefined`. The decoded type is your application type; the encoded one
-is what appears in the URL.
+type _CheckHomePageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./home-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: home-page'
+>;
+type _CanRunHomePage = CanRun<_CheckHomePageDI>;
 
-You rarely write one by hand: `queryParamCodec` ships the common ones —
-`integer()`, `boolean()`, `literal([...])`, dates, `index()` for page numbers,
-arrays and validated JSON.
+type _CheckAboutPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./about-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: about-page'
+>;
+type _CanRunAboutPage = CanRun<_CheckAboutPageDI>;
 
-```typescript
-import { queryParamCodec } from '@craft-ts/core';
+type _CheckServicesPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./services-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: services-page'
+>;
+type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
 
-{ fallbackValue: 1, codec: queryParamCodec.integer() }
-```
+type TasksRoute = Extract<
+  (typeof appRoutes)['_routes'][number],
+  { path: 'tasks' }
+>;
+type _CheckTasksPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./tasks/tasks'))['default']>,
+  'CraftRouter' | RouteProvidedNamesOf<TasksRoute>,
+  never,
+  'component: tasks'
+>;
+type _CanRunTasksPage = CanRun<_CheckTasksPageDI>;
 
-A write replaces the current history entry, so a filter you type into doesn't
-fill the back button. See [queryParams](/guide/state/url-state) for every codec
-and for debouncing URL writes.
-
-Codecs are synchronous, because they run inside the reactive URL computation.
-
-When a `decode` throws, the parameter keeps its fallback and the failure surfaces
-instead of corrupting your state:
-
-```typescript
-if (filters.hasException()) {
-  filters.exceptions().parse.page?.code; // 'QueryParamDecodeError'
+declare module '@craft-ts/core' {
+  interface CraftRouterRoutesRegistry {
+    App: typeof appRoutes.META_PATHS;
+  }
 }
 ```
 
-## Feeding the query
+Two changes: `queryParams: [taskFilters]` on the route, and the check for
+`tasks`, which now says that this route provides them
+(`RouteProvidedNamesOf<TasksRoute>`).
 
-Now connect it to step 5 — the query's `params` reads the URL state:
+## Filter the list
 
-```typescript
-const tasksQuery = yield* query('tasksQuery', {
-  params: () => ({ page: filters.page(), done: filters.showDone() }),
-  loader: function* ({ params }) {
-    return yield* CraftHttpClient.get(({ response }) => ({
-      url: `/api/tasks?page=${params.page}&done=${params.done}`,
-      success: response<Task[]>(),
-    }));
-  },
-});
-```
+The service exposes the filters and derives the visible tasks from both:
 
-Clicking "next page" now changes the URL, which re-runs the loader, which
-re-renders the list. One direction of data flow, and the back button works.
+`src/app/tasks/task-stats.service.ts`:
 
-## Custom methods, same as always
+```ts
+import {
+  craftComputed,
+  craftExpose,
+  craftService,
+  settled,
+} from '@craft-ts/core';
+import { taskFilters } from './task-filters';
+import { TaskList } from './task-list.service';
 
-```typescript
-queryParams(
-  'filters',
-  {
-    /* … */
-  },
-  function* ({ state, patch }) {
-    yield* craftMethod('nextPage', function* () {
-      const current = yield* state();
-      return yield* patch({ page: current.page + 1 });
+export const { TaskStats, provideTaskStats } = craftService(
+  { name: 'TaskStats', providedIn: 'toProvide' },
+  function* () {
+    const { tasks } = yield* TaskList();
+    const filters = yield* taskFilters();
+    yield* craftExpose('filters', filters);
+
+    yield* craftComputed('visible', function* () {
+      const all = yield* settled(tasks);
+      const { show } = yield* filters();
+      return show === 'all'
+        ? all
+        : all.filter((task) => task.done === (show === 'done'));
     });
-    yield* craftMethod('previousPage', function* () {
-      const current = yield* state();
-      return yield* patch({ page: current.page - 1 });
-    });
-    yield* craftMethod('setPageSize', function* (pageSize: number) {
-      return yield* patch({ pageSize, page: 1 });
+
+    yield* craftComputed('progress', function* () {
+      const all = yield* settled(tasks);
+      const done = all.filter((task) => task.done).length;
+      return all.length === 0 ? 0 : Math.round((done / all.length) * 100);
     });
   },
 );
 ```
 
-## What you gained
+`src/app/tasks/tasks.ts`:
 
-Shareable, refresh-proof UI state, with no synchronisation code.
+```ts
+import {
+  asyncStateNode,
+  button,
+  craftComponent,
+  div,
+  forNode,
+  heading,
+  input,
+  li,
+  p,
+  pendingNode,
+  ul,
+} from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
+import { shell } from '../app.style';
+import { surface } from '../ui/ui.style';
+import { provideTaskList, TaskList } from './task-list.service';
+import { provideTaskStats, TaskStats } from './task-stats.service';
+import { taskList } from './tasks.style';
 
-::: details Declaring query params on the route itself
-`queryParams` can live directly in a `craftRoutes(...)` entry, so the parameters
-belong to the route rather than to a component, and can then be retrieved through
-dependency injection. We'll see this after step 9, which introduces routes. See
-[queryParams](/guide/state/url-state) for the full reference.
-:::
+export const TasksPage = craftComponent('TasksPage', () =>
+  div({ class: surface.card }, [
+    heading({ 'aria-label': 'Tasks' }, 'Tasks'),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskList.tasks, {
+        busy: () => p({ class: surface.note }, 'Loading tasks…'),
+      }),
+    ]),
+    input('newTask', {
+      type: 'text',
+      placeholder: 'New task, then Enter',
+      'aria-label': 'New task',
+      *keydown(event) {
+        if (event.key !== 'Enter') return;
+        yield* TaskList.addTask.mutate(event.currentTarget.value);
+        event.currentTarget.value = '';
+      },
+    }),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskList.addTask, {
+        busy: () => p({ class: surface.note }, 'Saving…'),
+        exception: {
+          TITLE_REQUIRED: () => p('A title is required.'),
+          DUPLICATE_TITLE: () => p('This task already exists.'),
+        },
+      }),
+      asyncStateNode(TaskList.toggleTask, {
+        busy: () => p({ class: surface.note }, 'Saving…'),
+      }),
+    ]),
+    div([
+      button(
+        'showAll',
+        {
+          type: 'button',
+          click: TaskStats.filters.showAll,
+        },
+        'All',
+      ),
+      button(
+        'showOpen',
+        {
+          type: 'button',
+          click: TaskStats.filters.showOpen,
+        },
+        'Open',
+      ),
+      button(
+        'showDone',
+        {
+          type: 'button',
+          click: TaskStats.filters.showDone,
+        },
+        'Done',
+      ),
+      p(function* () {
+        return `${yield* TaskList.tasks.remaining()} left`;
+      }),
+      p(function* () {
+        return `${yield* TaskStats.progress()}% done`;
+      }),
+      ul(
+        forNode(
+          TaskStats.visible,
+          { track: (task) => task.id, empty: () => li('Nothing to do') },
+          (task) =>
+            li(
+              {
+                class: taskList.item,
+                'data-done': function* () {
+                  const { done } = yield* task();
+                  return `${done}`;
+                },
+              },
+              [
+                input('toggleTask', {
+                  type: 'checkbox',
+                  'aria-label': 'Done',
+                  checked: function* () {
+                    const { done } = yield* task();
+                    return done;
+                  },
+                  *change() {
+                    yield* TaskList.toggleTask.mutate(yield* task());
+                  },
+                }),
+                p(function* () {
+                  const { title } = yield* task();
+                  return title;
+                }),
+              ],
+            ),
+        ),
+      ),
+    ]).pipe(pendingNode()),
+  ]),
+).pipe(withProviders(() => [provideTaskList(), provideTaskStats()]));
+
+export default TasksPage;
+```
+
+Click **Done**: the address becomes `?show=done`. Reload, or open the address in
+another tab, and the filter is still there.
+
+## Check it
+
+```shell
+npm run typecheck
+npm run lint
+```
+
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 
 [← 6. Write server data](/learn/06-mutate-data)

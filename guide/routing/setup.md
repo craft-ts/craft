@@ -20,10 +20,10 @@ route, with the reasoning attached.
 
 ## Prerequisites
 
-Install the runtime package and the dev tooling in your app:
+Install the runtime packages and the dev tooling in your app:
 
 ```bash
-npm install @craft-ts/core
+npm install @craft-ts/core @craft-ts/component
 npm install -D @craft-ts/dev-tools
 ```
 
@@ -85,7 +85,12 @@ update both the import and every call site.
 
 ```ts
 import { loadCraftComponent } from '@craft-ts/component';
-import { craftRoutes } from '@craft-ts/core';
+import {
+  craftRoutes,
+  type AssertCraftRouteRegistry,
+  type CraftRouteRegistry,
+  type CraftRouteRegistryMismatch,
+} from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
   {
@@ -97,6 +102,22 @@ export const { appRoutes } = craftRoutes('app', [
     ),
   },
 ]);
+
+// The path registry the router helpers read. Write the paths out: inferred from
+// the routes, the list is circular as soon as a page uses `CraftRouterLink`.
+type AppRoutePath = 'tasks';
+type AppRouteRegistry = CraftRouteRegistry<AppRoutePath>;
+
+// Fails to compile when the registry and the routes disagree.
+type _RouteRegistryMismatches = AssertCraftRouteRegistry<
+  CraftRouteRegistryMismatch<AppRouteRegistry, typeof appRoutes.META_PATHS>
+>;
+
+declare module '@craft-ts/core' {
+  interface CraftRouterRoutesRegistry {
+    LearnRoutingRoutes: AppRouteRegistry;
+  }
+}
 ```
 
 `loadCraftComponent(...)` wires the lazy component and its dependency contract together. The

@@ -3,177 +3,321 @@ url: https://craft-ts.github.io/craft/learn/06-mutate-data.md
 ---
 # 6. Write server data
 
-**Goal:** create a task on the server, and make the list update before the
-request even comes back.
+**Goal:** add and toggle tasks on the server, and update the list before the
+request comes back.
 
-## The mutation primitive
+## Two writes on the pretend server
 
-`mutation` is `query`'s counterpart for writes. Same shape, triggered explicitly.
+`createTask` refuses a title that already exists. It returns a
+`craftException`, a failure you declared and expect to handle.
+
+`src/app/tasks/task-api.ts`:
 
 ```ts
-import { CraftHttpClient, craftService, mutation } from '@craft-ts/core';
+import { craftException, craftSleep } from '@craft-ts/core';
+import { initialTasks, type Task } from './task';
 
-export const { TaskWrites } = craftService(
-  { name: 'TaskWrites', providedIn: 'function' },
-  function* () {
-    yield* mutation('createTask', {
-      method: (payload: { title: string }) => payload,
-      loader: function* ({ params }) {
-        return yield* CraftHttpClient.post(({ response }) => ({
-          url: '/api/tasks',
-          payload: params,
-          success: response<Task>(),
-        }));
-      },
-    });
+// A pretend server: the data lives in memory and every call takes a moment.
+let rows: Task[] = initialTasks;
 
-  },
-);
+export function* fetchTasks() {
+  yield* craftSleep(400);
+  return rows;
+}
+
+export function* createTask(title: string) {
+  yield* craftSleep(400);
+  if (rows.some((row) => row.title === title)) {
+    return craftException({ _tag: 'DUPLICATE_TITLE' }, { title });
+  }
+  const created = { id: rows.length + 1, title, done: false };
+  rows = [...rows, created];
+  return created;
+}
+
+export function* saveTask(task: Task) {
+  yield* craftSleep(400);
+  rows = rows.map((row) => (row.id === task.id ? task : row));
+  return task;
+}
 ```
 
-`method` is the entry point: it takes what the caller passes and returns what
-the loader receives as `params`. It is also where you can reject input before any
-request happens (see below).
+## Mutations
 
-## Making the list react
+`mutation` is `query`'s counterpart for writes, triggered with `mutate(...)`.
 
-The interesting part is not the mutation, it's wiring it to the query. That's an
-insertion — `insertReactOnMutation`:
+`src/app/tasks/task-list.service.ts`:
 
 ```ts
 import {
-  CraftHttpClient,
+  craftComputed,
+  craftException,
   craftService,
+  insertQueryPipe,
   insertReactOnMutation,
   mutation,
   query,
 } from '@craft-ts/core';
+import type { Task } from './task';
+import { createTask, fetchTasks, saveTask } from './task-api';
 
-export const { TaskSync } = craftService(
-  { name: 'TaskSync', providedIn: 'function' },
+export const { TaskList, provideTaskList } = craftService(
+  { name: 'TaskList', providedIn: 'toProvide' },
   function* () {
-    const createTask = yield* mutation('createTask', {
-      method: (payload: { title: string }) => payload,
+    const addTask = yield* mutation('addTask', {
+      method: (title: string) =>
+        title.trim() === ''
+          ? craftException({ _tag: 'TITLE_REQUIRED' }, { title })
+          : title.trim(),
       loader: function* ({ params }) {
-        return yield* CraftHttpClient.post(({ response }) => ({
-          url: '/api/tasks',
-          payload: params,
-          success: response<Task>(),
-        }));
+        return yield* createTask(params);
       },
     });
 
+    const toggleTask = yield* mutation('toggleTask', {
+      method: (task: Task) => ({ ...task, done: !task.done }),
+      loader: function* ({ params }) {
+        return yield* saveTask(params);
+      },
+    });
+
+    // oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- nothing else reads these tasks
     yield* query(
-      'tasksQuery',
+      'tasks',
       {
-        params: () => ({ done: false }),
+        params: () => true,
         loader: function* () {
-          return yield* CraftHttpClient.get(({ response }) => ({
-            url: '/api/tasks',
-            success: response<Task[]>(),
-          }));
+          return yield* fetchTasks();
         },
       },
-      insertReactOnMutation(createTask, {
-        reload: { onMutationResolved: true },
-      }),
+      insertQueryPipe(
+        insertReactOnMutation(addTask, {
+          reload: { onMutationResolved: true },
+        }),
+        insertReactOnMutation(toggleTask, {
+          optimisticUpdate: ({ queryResource, mutationParams }) =>
+            (queryResource.value() ?? []).map((task) =>
+              task.id === mutationParams.id ? mutationParams : task,
+            ),
+          reload: { onMutationException: true },
+        }),
+        function* ({ settledState }) {
+          yield* craftComputed('remaining', function* () {
+            return (yield* settledState()).filter((task) => !task.done).length;
+          });
+        },
+      ),
     );
-
   },
 );
 ```
 
-The query now reloads itself whenever `createTask` succeeds. No subscription, no
-event bus, no manual `refetch()` call at the call site.
+- **`method`** takes what the caller passes and returns what the loader receives.
+  It can refuse input by returning a `craftException`: the loader then never runs.
+- **`insertReactOnMutation`** wires the query to each mutation. Once `addTask`
+  succeeds, the list reloads.
+- **`optimisticUpdate`** applies `toggleTask` to the cached list at once. If the
+  request fails, `reload.onMutationException` fetches the truth back.
 
-## Optimistic updates
+## The page
 
-Reloading costs a round-trip. `optimisticPatch` applies the change immediately
-and reverts it if the mutation fails:
+`src/app/tasks/tasks.ts`:
 
-```typescript
-insertReactOnMutation(renameTask, {
-  optimisticPatch: {
-    title: ({ mutationParams }) => mutationParams.title,
-  },
-  reload: { onMutationException: true },
-});
+```ts
+import {
+  asyncStateNode,
+  craftComponent,
+  div,
+  forNode,
+  heading,
+  input,
+  li,
+  p,
+  pendingNode,
+  ul,
+} from '@craft-ts/component';
+import { withProviders } from '@craft-ts/core';
+import { shell } from '../app.style';
+import { surface } from '../ui/ui.style';
+import { provideTaskList, TaskList } from './task-list.service';
+import { provideTaskStats, TaskStats } from './task-stats.service';
+import { taskList } from './tasks.style';
+
+export const TasksPage = craftComponent('TasksPage', () =>
+  div({ class: surface.card }, [
+    heading({ 'aria-label': 'Tasks' }, 'Tasks'),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskList.tasks, {
+        busy: () => p({ class: surface.note }, 'Loading tasks…'),
+      }),
+    ]),
+    input('newTask', {
+      type: 'text',
+      placeholder: 'New task, then Enter',
+      'aria-label': 'New task',
+      *keydown(event) {
+        if (event.key !== 'Enter') return;
+        yield* TaskList.addTask.mutate(event.currentTarget.value);
+        event.currentTarget.value = '';
+      },
+    }),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskList.addTask, {
+        busy: () => p({ class: surface.note }, 'Saving…'),
+        exception: {
+          TITLE_REQUIRED: () => p('A title is required.'),
+          DUPLICATE_TITLE: () => p('This task already exists.'),
+        },
+      }),
+      asyncStateNode(TaskList.toggleTask, {
+        busy: () => p({ class: surface.note }, 'Saving…'),
+      }),
+    ]),
+    div([
+      p(function* () {
+        return `${yield* TaskList.tasks.remaining()} left`;
+      }),
+      p(function* () {
+        return `${yield* TaskStats.progress()}% done`;
+      }),
+      ul(
+        forNode(
+          TaskList.tasks.settledValue,
+          { track: (task) => task.id, empty: () => li('Nothing to do') },
+          (task) =>
+            li(
+              {
+                class: taskList.item,
+                'data-done': function* () {
+                  const { done } = yield* task();
+                  return `${done}`;
+                },
+              },
+              [
+                input('toggleTask', {
+                  type: 'checkbox',
+                  'aria-label': 'Done',
+                  checked: function* () {
+                    const { done } = yield* task();
+                    return done;
+                  },
+                  *change() {
+                    yield* TaskList.toggleTask.mutate(yield* task());
+                  },
+                }),
+                p(function* () {
+                  const { title } = yield* task();
+                  return title;
+                }),
+              ],
+            ),
+        ),
+      ),
+    ]).pipe(pendingNode()),
+  ]),
+).pipe(withProviders(() => [provideTaskList(), provideTaskStats()]));
+
+export default TasksPage;
 ```
 
-While `renameTask` is in flight, `tasksQuery.value()` already shows the new
-title. If it throws, the query reloads to get the truth back.
+The page answers each state a mutation can be in: `busy` while it runs, and one
+message per declared exception code. Forget a code and it does not compile.
 
-## Rejecting bad input
+Add a task and watch **Saving…**. Submit an empty title, then `Add a task`, to see
+both exceptions. Ticking a box updates immediately.
 
-You rarely want to send a request you know will fail. Return a `craftException`
-from `method` and the loader never runs:
+Exceptions are split by origin: `exceptions().params` for what `method` refused,
+`exceptions().loader` for what the request returned. See
+[Exceptions](/guide/concepts/exceptions).
 
-```typescript
-import { craftException } from '@craft-ts/core';
+## Optional: let a schema validate the input
 
-const createTask = yield* mutation('createTask', {
-  method: (payload: { title: string }) =>
-    payload.title.trim().length === 0
-      ? craftException({ _tag: 'TITLE_REQUIRED' }, { received: payload.title })
-      : payload,
-  loader: /* … */,
-});
+A schema is an alternative to the hand-written guard. It is not used in the rest
+of the tutorial; to try it, install Zod first (`npm i zod`). The difference is in
+`addTask`:
 
-yield* createTask.mutate({ title: '  ' });
-createTask.hasException(); // true
-createTask.exceptions().params?.TITLE_REQUIRED;
-```
+`src/app/tasks/task-list.service.zod.ts`, an alternative version of `task-list.service.ts`:
 
-Note the shape: `exceptions()` is split by **origin** — `params` for what your
-`method` rejected, `loader` for what the request produced. Both are typed from
-the codes you declared, so the compiler knows `TITLE_REQUIRED` exists and that
-`TITLE_TOO_LONG` doesn't.
-
-### Or let a schema do it
-
-Hand-written guards get long as soon as there are several fields. Declare a
-schema instead and the primitive validates the argument for you:
-
-```typescript
+```ts
+import {
+  craftComputed,
+  craftService,
+  insertQueryPipe,
+  insertReactOnMutation,
+  mutation,
+  query,
+} from '@craft-ts/core';
 import { z } from 'zod';
+import type { Task } from './task';
+import { createTask, fetchTasks, saveTask } from './task-api';
 
-const CreateTaskSchema = z.object({
-  title: z.string().trim().min(1).max(80),
-});
+export const { TaskList, provideTaskList } = craftService(
+  { name: 'TaskList', providedIn: 'toProvide' },
+  function* () {
+    const addTask = yield* mutation('addTask', {
+      methodSchema: z.string().trim().min(1).max(80),
+      method: (title) => title,
+      loader: function* ({ params }) {
+        return yield* createTask(params);
+      },
+    });
 
-const createTask = yield* mutation('createTask', {
-  methodSchema: CreateTaskSchema,
-  method: (payload) => payload, // already validated and typed by the schema
-  loader: /* … */,
-});
+    const toggleTask = yield* mutation('toggleTask', {
+      method: (task: Task) => ({ ...task, done: !task.done }),
+      loader: function* ({ params }) {
+        return yield* saveTask(params);
+      },
+    });
+
+    // oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- nothing else reads these tasks
+    yield* query(
+      'tasks',
+      {
+        params: () => true,
+        loader: function* () {
+          return yield* fetchTasks();
+        },
+      },
+      insertQueryPipe(
+        insertReactOnMutation(addTask, {
+          reload: { onMutationResolved: true },
+        }),
+        insertReactOnMutation(toggleTask, {
+          optimisticUpdate: ({ queryResource, mutationParams }) =>
+            (queryResource.value() ?? []).map((task) =>
+              task.id === mutationParams.id ? mutationParams : task,
+            ),
+          reload: { onMutationException: true },
+        }),
+        function* ({ settledState }) {
+          yield* craftComputed('remaining', function* () {
+            return (yield* settledState()).filter((task) => !task.done).length;
+          });
+        },
+      ),
+    );
+  },
+);
 ```
 
-`methodSchema` validates what `mutate(...)` receives, and `method` then gets the
-schema's **output** value — so a coercion or a `.trim()` in the schema is
-reflected in the type.
+`methodSchema` validates what `mutate(...)` receives, and `method` receives the
+schema's output, `.trim()` included. Any library implementing Standard Schema
+works; see [Schema validation](/guide/state/schema-validation). Use a schema when
+the shape is the rule, and a `craftException` when the rule is business logic,
+such as "this title already exists".
 
-Any library implementing `StandardSchemaV1` works — Zod, Valibot, ArkType, or
-a hand-written `{ '~standard': … }` object; Effect Schema works too, after one
-[`Schema.toStandardSchemaV1`](/guide/state/schema-validation#effect-schema)
-call. None of them becomes a dependency of `@craft-ts`. Queries have the same
-hooks for their reactive params (`paramsSchema`) and their result
-(`loaderSchema`).
+The page's `asyncStateNode` has no handler for a schema failure in this version of
+the library, so this variant is not plugged into the page.
 
-**Use a schema** when the shape itself is the rule, **a `craftException` from
-`method`** when the rule is business logic — "this title already exists in the
-current project" is not something a schema can know. See
-[Schema validation](/guide/state/schema-validation).
+## Check it
 
-::: tip Exceptions as values
-A craft _exception_ is a value you declared and expect to handle. An _error_ is
-the unexpected kind. Keeping the two apart is what makes the exhaustiveness
-checks later possible — see [Exceptions](/guide/concepts/exceptions).
-:::
+```shell
+npm run typecheck
+npm run lint
+```
 
-## What you gained
-
-A write path that owns its loading and failure state, and a declarative link
-between writes and reads.
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 
 [← 5. Load server data](/learn/05-load-data)

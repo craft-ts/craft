@@ -3,7 +3,7 @@ url: https://craft-ts.github.io/craft/guide/app/service-scopes.md
 ---
 # Service scopes
 
-`scope` decides who owns a `craftService` instance and how its factory receives
+`providedIn` decides who owns a `craftService` instance and how its factory receives
 configuration.
 
 ::: tip Short version

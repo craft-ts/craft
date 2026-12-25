@@ -22,10 +22,14 @@ in one declaration.
 ### Validating a method argument
 
 ```typescript
+import { query } from '@craft-ts/core';
+
 const search = yield* query('search', {
   methodSchema: SearchInputSchema,
   method: (input) => ({ term: input.term }),
-  loader: async ({ params }) => fetchResults(params),
+  loader: function* ({ params }) {
+    return yield* SearchApi.find(params);
+  },
 });
 ```
 
@@ -37,8 +41,12 @@ the method then receives the schema output value.
 ```typescript
 const products = yield* query('products', {
   paramsSchema: FiltersSchema,
-  params: () => ({ page: 1, term: searchTerm() }),
-  loader: async ({ params }) => fetchProducts(params),
+  params: function* () {
+    return { page: 1, term: yield* searchTerm() };
+  },
+  loader: function* ({ params }) {
+    return yield* ProductsApi.search(params);
+  },
 });
 ```
 
@@ -53,7 +61,9 @@ enters the app.
 const products = yield* query('products', {
   loaderSchema: ProductsSchema,
   params: () => ({ page: 1 }),
-  loader: async ({ params }) => fetchProducts(params),
+  loader: function* ({ params }) {
+    return yield* ProductsApi.list(params);
+  },
 });
 ```
 
@@ -149,6 +159,8 @@ A schema also validates every new value produced by a `craftComputed` while
 keeping the dependency reactive:
 
 ```typescript
+import { craftComputed, craftExpose, craftUse, state } from '@craft-ts/core';
+
 const price = yield* state('price', 10);
 const quantity = yield* state('quantity', 2, function* ({ set }) {
   yield* craftExpose('set', set);
@@ -175,6 +187,11 @@ The default policy rejects invalid values in development and accepts them in
 production. It can be replaced globally or locally:
 
 ```typescript
+import {
+  isCraftDevMode,
+  provideCraftSchemaValidationPolicy,
+} from '@craft-ts/core';
+
 provideCraftSchemaValidationPolicy(({ exception }) => {
   monitoring.captureException(exception);
   return { action: isCraftDevMode() ? 'reject' : 'accept' };
@@ -185,7 +202,10 @@ provideCraftSchemaValidationPolicy(({ exception }) => {
 query('products', {
   loaderSchema: ProductsSchema,
   schemaValidationPolicy: () => ({ action: 'reject' }),
-  // ...
+  params: () => ({ page: 1 }),
+  loader: function* ({ params }) {
+    return yield* ProductsApi.list(params);
+  },
 });
 ```
 
@@ -194,8 +214,17 @@ Resource exceptions expose the stage through `exceptions().parse.method`,
 `exceptions().parse.params` and `exceptions().parse.loader`; states expose
 `exceptions().parse.state`.
 
-All four primitives expose `hasSchema()`, which is `true` when at least one
-schema is configured.
+On `query`, `mutation` and `asyncProcess`, the same refusal is also one of the
+source's own exception codes: it is listed under `exceptions().params`
+(`methodSchema`, `paramsSchema`, with `scope: 'params'`) or
+`exceptions().loader` (`loaderSchema`, with `scope: 'loader'`).
+`asyncStateNode` therefore requires a `SCHEMA_VALIDATION_ERROR` handler in
+`exception` for a source that declares a schema. With `accept`, the refusal
+never occurs and the handler is never rendered; this is the default in
+production.
+
+`state`, `query`, `mutation` and `asyncProcess` expose `hasSchema()`, a reader
+that is `true` when at least one schema is configured.
 
 ## Effect Schema
 
@@ -213,7 +242,10 @@ const Person = Schema.Struct({
 
 const people = yield* query('people', {
   loaderSchema: Schema.toStandardSchemaV1(Schema.Array(Person)),
-  loader: async () => fetchPeople(),
+  params: () => true,
+  loader: function* () {
+    return yield* PeopleApi.list();
+  },
 });
 ```
 

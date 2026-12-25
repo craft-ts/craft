@@ -3,172 +3,274 @@ url: https://craft-ts.github.io/craft/learn/08-forms.md
 ---
 # 8. Build a form
 
-**Goal:** a "new task" form with validation and a typed submit — derived from
-state, not declared next to it.
+**Goal:** a "new task" form with validation and submission, derived from state.
 
 ## A form is a state
 
-There is no `FormBuilder` here. You start from the state you already know, and
-`insertForm` derives the form from it:
+There is no `FormBuilder`. `insertForm` derives a form from a state:
+
+`src/app/tasks/task-list.service.ts`:
 
 ```ts
-import { craftService, state } from '@craft-ts/core';
 import {
-  cRequired,
   cMaxLength,
+  cRequired,
+  craftComputed,
+  craftException,
+  craftService,
+  formAttributes,
   insertForm,
-  insertFormAttributes,
-  insertNoopTypingAnchor,
-  insertSelectFormTree,
+  insertFormSubmit,
+  insertQueryPipe,
+  insertReactOnMutation,
+  mutation,
+  query,
+  selectFormTree,
+  state,
 } from '@craft-ts/core';
+import type { Task } from './task';
+import { createTask, fetchTasks, saveTask } from './task-api';
 
-export const { TaskForm } = craftService(
-  { name: 'TaskForm', providedIn: 'function' },
+export const { TaskList, provideTaskList } = craftService(
+  { name: 'TaskList', providedIn: 'toProvide' },
   function* () {
+    const addTask = yield* mutation('addTask', {
+      method: ({ title }: { title: string }) =>
+        title.trim() === ''
+          ? craftException({ _tag: 'TITLE_REQUIRED' }, { title })
+          : title.trim(),
+      loader: function* ({ params }) {
+        return yield* createTask(params);
+      },
+    });
+
     yield* state(
-      'taskForm',
-      { title: '', notes: '' },
-      insertForm(
-        insertSelectFormTree(
-          'title',
-          insertNoopTypingAnchor,
-          insertFormAttributes(() => ({
+      'newTask',
+      { title: '' },
+      insertForm(function* (form) {
+        yield* selectFormTree(form, 'title', function* (title) {
+          yield* formAttributes(title, {
             validators: [cRequired(), cMaxLength({ maxLength: 80 })],
-          })),
-        ),
-        insertSelectFormTree(
-          'notes',
-          insertNoopTypingAnchor,
-          insertFormAttributes(() => ({ validators: [] })),
-        ),
-      ),
+          });
+        });
+      }, insertFormSubmit(addTask)),
     );
 
+    const toggleTask = yield* mutation('toggleTask', {
+      method: (task: Task) => ({ ...task, done: !task.done }),
+      loader: function* ({ params }) {
+        return yield* saveTask(params);
+      },
+    });
+
+    // oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- nothing else reads these tasks
+    yield* query(
+      'tasks',
+      {
+        params: () => true,
+        loader: function* () {
+          return yield* fetchTasks();
+        },
+      },
+      insertQueryPipe(
+        insertReactOnMutation(addTask, {
+          reload: { onMutationResolved: true },
+        }),
+        insertReactOnMutation(toggleTask, {
+          optimisticUpdate: ({ queryResource, mutationParams }) =>
+            (queryResource.value() ?? []).map((task) =>
+              task.id === mutationParams.id ? mutationParams : task,
+            ),
+          reload: { onMutationException: true },
+        }),
+        function* ({ settledState }) {
+          yield* craftComputed('remaining', function* () {
+            return (yield* settledState()).filter((task) => !task.done).length;
+          });
+        },
+      ),
+    );
   },
 );
 ```
-Read it as: *the form is this shape, and here is what each field requires.* The
-field tree, the validity, and the exception types are all derived from the state
-type — you never restate them.
 
-```typescript
-const form = taskForm.form;
-const title = form.selectTitle();
+- `insertForm` takes a generator that receives the form. Each call in it is typed
+  by the context it is given.
+- `selectFormTree(form, 'title', …)` declares the field. It is lazy: the branch is
+  created when you call `selectTitle()`.
+- `formAttributes` adds the validators to that field.
+- `cRequired` and `cMaxLength` are built-in validators. Others are on
+  [Validation](/guide/forms/validation).
+- `insertFormSubmit(addTask)` wires submission to the mutation, so the form knows
+  when it is submitting. `addTask` now takes `{ title }`, the value of the form.
 
-title()().exceptions.list; // typed list of this field's exceptions
-title()().exceptions.byValidator['cRequired'];
+## The page
+
+The component becomes a generator again, to read the field:
+
+`src/app/tasks/tasks.ts`:
+
+```ts
+import {
+  asyncStateNode,
+  button,
+  craftComponent,
+  div,
+  fieldErrorNode,
+  form,
+  forNode,
+  heading,
+  input,
+  li,
+  p,
+  pendingNode,
+  ul,
+} from '@craft-ts/component';
+import { CraftFieldDirective, withProviders } from '@craft-ts/core';
+import { shell } from '../app.style';
+import { surface } from '../ui/ui.style';
+import { provideTaskList, TaskList } from './task-list.service';
+import { provideTaskStats, TaskStats } from './task-stats.service';
+import { taskList } from './tasks.style';
+
+export const TasksPage = craftComponent('TasksPage', function* () {
+  return div({ class: surface.card }, [
+    heading({ 'aria-label': 'Tasks' }, 'Tasks'),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskList.tasks, {
+        busy: () => p({ class: surface.note }, 'Loading tasks…'),
+      }),
+    ]),
+    form(
+      'newTaskForm',
+      {
+        noValidate: true,
+        *submit(event) {
+          event.preventDefault();
+          yield* TaskList.newTask.form.submit();
+        },
+      },
+      [
+        input('newTaskTitle', {
+          type: 'text',
+          placeholder: 'New task',
+          'aria-label': 'New task',
+        })
+          .pipe(CraftFieldDirective(yield* TaskList.newTask.form.selectTitle()))
+          .pipe(
+            fieldErrorNode.exhaustive({
+              required: () => p('A title is required.'),
+              maxLength: () => p('A title has 80 characters at most.'),
+            }),
+          ),
+        button(
+          'addTask',
+          { type: 'submit', disabled: TaskList.newTask.form.submitting },
+          'Add',
+        ),
+      ],
+    ),
+    div({ class: shell.status }, [
+      asyncStateNode(TaskList.addTask, {
+        busy: () => p({ class: surface.note }, 'Saving…'),
+        exception: {
+          TITLE_REQUIRED: () => p('A title is required.'),
+          DUPLICATE_TITLE: () => p('This task already exists.'),
+        },
+      }),
+      asyncStateNode(TaskList.toggleTask, {
+        busy: () => p({ class: surface.note }, 'Saving…'),
+      }),
+    ]),
+    div([
+      button(
+        'showAll',
+        {
+          type: 'button',
+          click: TaskStats.filters.showAll,
+        },
+        'All',
+      ),
+      button(
+        'showOpen',
+        {
+          type: 'button',
+          click: TaskStats.filters.showOpen,
+        },
+        'Open',
+      ),
+      button(
+        'showDone',
+        {
+          type: 'button',
+          click: TaskStats.filters.showDone,
+        },
+        'Done',
+      ),
+      p(function* () {
+        return `${yield* TaskList.tasks.remaining()} left`;
+      }),
+      p(function* () {
+        return `${yield* TaskStats.progress()}% done`;
+      }),
+      ul(
+        forNode(
+          TaskStats.visible,
+          { track: (task) => task.id, empty: () => li('Nothing to do') },
+          (task) =>
+            li(
+              {
+                class: taskList.item,
+                'data-done': function* () {
+                  const { done } = yield* task();
+                  return `${done}`;
+                },
+              },
+              [
+                input('toggleTask', {
+                  type: 'checkbox',
+                  'aria-label': 'Done',
+                  checked: function* () {
+                    const { done } = yield* task();
+                    return done;
+                  },
+                  *change() {
+                    yield* TaskList.toggleTask.mutate(yield* task());
+                  },
+                }),
+                p(function* () {
+                  const { title } = yield* task();
+                  return title;
+                }),
+              ],
+            ),
+        ),
+      ),
+    ]).pipe(pendingNode()),
+  ]);
+}).pipe(withProviders(() => [provideTaskList(), provideTaskStats()]));
+
+export default TasksPage;
 ```
 
-`insertSelectFormTree` is lazy. Calling `selectTitle()` materializes the branch
-and registers its validators. Use the returned selected field for DOM binding;
-reading the raw `form.title` field does not activate the branch insertions.
+- `CraftFieldDirective` binds the input to the field.
+- `fieldErrorNode.exhaustive` requires a message for every validator.
+- `noValidate` lets your messages replace the browser's own.
 
-::: warning `insertNoopTypingAnchor`
-It adds no behaviour. It is a TypeScript anchor that the inference needs to type
-the field and its exceptions. Every `insertSelectFormTree` needs one — it's a
-known wart, not a step you can skip.
-:::
+Submit an empty form to see the validation message, then a title that already
+exists. The input keeps its text after a successful submit.
 
-## Validators
+See [Forms](/guide/forms/) for nested forms and reshaping server errors.
 
-Built-ins cover the usual ground: `cRequired`, `cEmail`, `cMin` / `cMax`,
-`cMinLength` / `cMaxLength`, `cPattern`. Custom ones use `cValidate`, and
-`cAsyncValidate` for server-side checks. Details on
-[Validation](/guide/forms/validation).
+## Check it
 
-For rules that cover the complete value, add one Standard Schema insertion:
-
-```typescript
-insertForm(
-  insertFormSchema(taskSchema),
-  /* field insertions */
-);
+```shell
+npm run typecheck
+npm run lint
 ```
 
-Schema issues are projected onto fields by path. The form keeps its input value;
-if the schema transforms values, apply that schema again as the mutation's
-`methodSchema` at submit time.
-
-Attributes are derived too, so conditional UI is a function, not an effect:
-
-```typescript
-insertFormAttributes(() => ({
-  validators: [cRequired()],
-  disable: () => createTask.isLoading(),
-  hidden: () => !showAdvanced(),
-}));
-```
-
-## Submitting
-
-Submission is wired to the mutation you wrote in step 6 — that is the whole
-declaration:
-
-```typescript
-insertFormSubmit(createTask);
-```
-
-```typescript
-form('TaskForm', {
-  *submit(event) {
-    event.preventDefault();
-    yield* taskForm.form.submit();
-  },
-}, [
-  /* fields */
-]);
-```
-
-The form now knows when it is submitting (`form.submitting()`), whether a
-submit was attempted (`form.hasAttemptedSubmit()`), and — the point — **which
-exceptions submission can produce**, inferred from the mutation:
-
-```typescript
-taskForm.form.submitExceptions();
-```
-
-If your mutation declares a `TITLE_ALREADY_EXISTS` exception, that code is in the
-union. Rename it and the compiler tells you where you were handling it.
-
-## Reshaping submit exceptions
-
-Server codes are rarely what the UI wants to show. Refine them in an ordered
-pipeline:
-
-```typescript
-insertFormSubmit(createTask, {
-  exceptions: [
-    ({ omit }) => omit(['TITLE_ALREADY_EXISTS']),
-    ({ submitCraftResource }) => {
-      const clash = submitCraftResource.exceptions()?.loader
-        ?.TITLE_ALREADY_EXISTS;
-      if (!clash) return undefined;
-      return craftException({ _tag: 'PICK_ANOTHER_TITLE' }, clash.payload);
-    },
-  ],
-});
-```
-
-Returning an array replaces the list; returning one exception appends it.
-
-::: warning `success` is not a "then" callback
-The config also accepts `success`, but it runs **inside the derivation of the
-submit exception list** and its return value is appended to that list. It exists
-to raise an exception the server reported with a 200 — not to run side effects.
-Resetting the form, navigating or showing a toast from there means mutating
-state inside a computation, and it re-runs whenever the exceptions recompute.
-Drive those from your own code after `submit()`, or from the mutation.
-:::
-
-## What you gained
-
-A form whose validity, field tree and error types are consequences of your state
-and your mutation — so they cannot drift out of sync with them.
-
-::: details Nested and parallel forms
-Sub-forms with `insertSubFormField`, several independent forms over the same
-state, and the full validator reference are on [Forms](/guide/forms/).
-:::
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 
 [← 7. Put state in the URL](/learn/07-url-state)

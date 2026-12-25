@@ -3,47 +3,82 @@ url: https://craft-ts.github.io/craft/guide/forms/nested.md
 ---
 # Nested forms
 
-`insertSelectFormTree` targets a branch of the form, and `insertSubFormField`
+`selectFormTree` targets a branch of the form, and `insertSubFormField`
 declares a sub-form inside it — for state that is not flat.
 
 **Use them when** the state has nested objects or arrays of objects.
 **Not when** the form is one level deep — attach
 [`insertFormAttributes`](/guide/forms/) directly.
 
-## insertSelectFormTree
+## selectFormTree
 
-Selects and composes nested sub-forms.
+Selects and composes nested sub-forms. Call it inside the `insertForm`
+generator, then inside each level it opens. It takes one insertion: write
+several `yield*` calls in that generator to combine behaviours.
+
+For an array, `{ identifier }` selects the entries by identity, with an optional
+insertion applied to each one:
 
 ```ts
-interface ProductForm {
-  name: string;
-  variants: Array<{
-    color: string;
-    stock: number;
-  }>;
-}
-
-const { productFormState } = state(
-  'productFormState',
-  { name: '', variants: [] } as ProductForm,
-  insertForm(
-    insertSelectFormTree(
-      'variant',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({
-        validators: [cRequired(), cMin({ min: 0 })],
-      })),
-    ),
-  ),
+yield* selectFormTree(
+  lines,
+  'line',
+  { identifier: ({ item }) => item.sku },
+  insertion,
 );
-
-// Access sub-forms
-const form = productFormState.form;
-const variant0 = form.selectVariant(0);
-const allVariants = form.items();
 ```
 
-Selection is lazy: calling `selectVariant(...)`, `items()`, or an object
+A complete example:
+
+```ts
+import {
+  cMin,
+  craftGen,
+  craftUse,
+  formAttributes,
+  insertForm,
+  selectFormTree,
+  state,
+} from '@craft-ts/core';
+
+const orderForm = craftGen(function* () {
+  return yield* state(
+    'order',
+    {
+      lines: [
+        { sku: 'tea', qty: 1 },
+        { sku: 'jam', qty: 2 },
+      ],
+    },
+    insertForm(function* (form) {
+      yield* selectFormTree(form, 'lines', function* (lines) {
+        yield* selectFormTree(
+          lines,
+          'line',
+          { identifier: ({ item }) => item.sku },
+          function* (line) {
+            yield* selectFormTree(line, 'qty', function* (qty) {
+              yield* formAttributes(qty, { validators: [cMin({ min: 1 })] });
+            });
+          },
+        );
+      });
+    }),
+  );
+});
+```
+
+The root form then exposes `selectLines()`, and that sub-form exposes
+`selectLine(sku)` and `items()`:
+
+```ts
+      const lines = order.form.selectLines();
+      const jam = lines.selectLine('jam'); // by identifier, not by position
+```
+
+The older `insertSelectFormTree(name, ...)` insertion still works.
+
+Selection is lazy: calling `selectLines()`, `selectLine(...)`, `items()`, or an object
 selector such as `selectEmail()` materializes the selected branch and registers
 its insertions. Pass that selected field to DOM bindings; accessing the raw
 field tree alone does not run the branch insertions.
@@ -76,7 +111,7 @@ import {
   cRequired,
 } from '@craft-ts/core';
 
-const { appointmentFormState } = state(
+const appointmentFormState = yield* state(
   'appointmentFormState',
   '2026-05-10 12:00',
   insertForm(
@@ -101,7 +136,7 @@ console.log(timeField.value()); // '12:00'
 dateField.set('2026-05-11');
 timeField.set('09:30');
 
-console.log(appointmentFormState()); // '2026-05-11 09:30'
+console.log(yield* appointmentFormState()); // '2026-05-11 09:30'
 ```
 
 ## Editable keyed rows
@@ -123,40 +158,52 @@ forNode(items, { track: (item) => item.id }, (_item, index) =>
 ```
 
 Use `insertForm({ identifier })` for a root array and
-`insertSelectFormTree(name, { identifier })` for a nested array. Here the root
+`selectFormTree(context, name, { identifier })` for a nested array. Here the root
 form exposes `selectFields()`, and that sub-form exposes `selectField(id)` and
 `items()`:
 
 ```ts
+import { input } from '@craft-ts/component';
+import {
+  CraftFieldDirective,
+  craftGen,
+  craftUse,
+  insertForm,
+  selectFormTree,
+  state,
+} from '@craft-ts/core';
+
 type Field = { id: string; title: string };
 const fields: Field[] = [
   { id: 'a', title: 'Alpha' },
   { id: 'b', title: 'Beta' },
 ];
 
-// Inside a Craft service generator:
-const board =
-  yield* state(
+const boardForm = craftGen(function* () {
+  return yield* state(
     'board',
     { fields },
-    insertForm(
-      insertSelectFormTree(
-        'fields',
-        insertSelectFormTree<Field[], 'field', string>('field', {
+    insertForm(function* (form) {
+      yield* selectFormTree(form, 'fields', function* (list) {
+        yield* selectFormTree(list, 'field', {
           identifier: ({ item }) => item.id,
-        }),
-      ),
-    ),
+        });
+      });
+    }),
   );
+});
 
-const fieldList = board.form.selectFields();
-const beta = fieldList.selectField('b');
-if (beta) {
-  // The field handle can be passed directly to a template binding.
-  input('beta-title', { type: 'text', 'aria-label': 'Title' }).pipe(
-    CraftFieldDirective(beta.title),
-  );
-}
+```
+
+```ts
+      const fieldList = board.form.selectFields();
+      const beta = fieldList.selectField('b');
+      if (beta) {
+        // The field handle can be passed directly to a template binding.
+        input('beta-title', { type: 'text', 'aria-label': 'Title' }).pipe(
+          CraftFieldDirective(beta.title),
+        );
+      }
 ```
 
 An identifier must be unique within the array and must not change while editing.

@@ -4324,7 +4324,9 @@ non-interactive starters, configuration options, and first checks
 [App start](/guide/app/app-start) ·
 [Lazy services](/guide/app/lazy-services)
 
-[Server functions](/guide/app/server-functions)
+[Server functions](/guide/app/server-functions) ·
+[File uploads](/guide/app/file-uploads) ·
+[Forms without JavaScript](/guide/app/forms-without-javascript)
 
 ### Recommended approaches
 
@@ -7419,6 +7421,77 @@ do not put the work in a guard: use `asyncProcess`, `query` or `mutation`, then
 model the `pending`, success and failure outcomes as explicit machine steps. An
 asynchronous decision is a workflow state.
 
+## Leave a step after a delay
+
+`stepHeldFor(step, ms)` from `@craft-ts/stream` emits once the machine has been
+on `step` for `ms` milliseconds. Listen to it in the step the machine must go
+to:
+
+```ts
+import {
+  craftStateMachine,
+  initStateMachine,
+  on$,
+  source$,
+  transitionStep,
+} from '@craft-ts/core';
+import { stepHeldFor } from '@craft-ts/stream';
+
+const createProfileEditor = () =>
+  craftStateMachine(
+    'profileEditor',
+    function* () {
+      yield* source$<void, 'edit$'>('edit$');
+      yield* source$<void, 'saved$'>('saved$');
+    },
+    function* (context, transit) {
+      return {
+        reading: transitionStep(function* () {
+          yield* initStateMachine(() => transit());
+          // Back to reading once "saved" has been shown for 2 seconds.
+          yield* on$(stepHeldFor('saved', 2_000), () => transit());
+        }),
+        editing: transitionStep(function* () {
+          yield* on$(context.edit$, () => transit());
+        }),
+        saved: transitionStep(function* () {
+          yield* on$(context.saved$, () => transit());
+        }),
+      };
+    },
+    function* () {
+      return {};
+    },
+  );
+```
+
+- The delay starts when the machine enters `step`, and is cancelled when it
+  leaves. Entering the step again starts a new, full delay.
+- A transition to the current step does nothing, so it does not restart the
+  delay.
+- It fires once per entry: if a guard refuses the move, the machine stays.
+- After a restoration (history, session), the full delay starts again: the time
+  already spent on the step is not restored. Going back in the history to a
+  timed step therefore arms its delay again, and moving on then drops the forward
+  history.
+- A server render starts no delay and does not wait for it.
+- A step name the machine does not declare is a type error that names it.
+
+::: warning
+Do not delay the event that entered the step:
+
+```ts
+yield* on$(context.saved$.pipe(delay(2_000)), () => transit());
+```
+
+This delay knows nothing about the machine. If the user starts editing again
+after 500 ms, it still fires and moves them back to `reading`. A guard on the
+current step is not enough either: leaving `saved` and entering it again lets the
+first delay end the second visit early. The
+[`no-delayed-transition`](/guide/routing/oxlint-rules#no-delayed-transition)
+rule reports this.
+:::
+
 ## Composition and extensions
 
 The final machine insertion has the same role as an insertion on `state`,
@@ -7483,6 +7556,7 @@ primitives in its context when the workflow needs them.
 | `transitionStep`         | Declares how one step is entered                       |
 | `transit()`              | Creates an attempt to enter the surrounding step       |
 | `initStateMachine`       | Declares the attempt that establishes the initial step |
+| `stepHeldFor`            | Emits when a step has been held for a delay            |
 | `transitionGuard`        | Accepts or rejects a transition attempt                |
 | `currentStep`            | Reactive union of step names                           |
 | `currentStepWithContext` | Reactive discriminated union of step contexts          |
@@ -8029,7 +8103,9 @@ const userQuery = yield* query(
 );
 ```
 
-Full options on [Reacting to mutations](/guide/state/react-on-mutation).
+Full options on [Reacting to mutations](/guide/state/react-on-mutation). A
+reaction acts in the tab that wrote; to have the other tabs read again, see
+[Telling the other tabs](/guide/state/react-on-mutation#telling-the-other-tabs).
 
 ## Sharing entities between queries
 
@@ -8592,11 +8668,74 @@ insertion callback. See
 - [Reacting to mutations](/guide/state/react-on-mutation)
 - [Anatomy of a primitive](/guide/concepts/primitive-anatomy)
 
+## Cancelling a load
+
+A `query` aborts its load when `params` change or become `undefined`, on
+`reload`, `cancelLoading()`, `set` or `update`, and when its owner is destroyed.
+The aborted load publishes nothing: no value, no exception, no error state.
+
+What that interrupts depends on what the loader calls:
+
+- A [server function](/guide/app/server-functions#cancellation): **automatic**,
+  its request is aborted and there is nothing to write.
+- `CraftHttpClient` and a client made by `craftHttpClient`: **automatic for
+  `GET` and `HEAD`**, nothing to write. Any other method is aborted only when
+  the request has `signal: abortSignal`.
+- A third-party SDK: give it the loader's signal through
+  [`craftAwait`](#promise-based-sdks).
+
+```ts
+loader: function* ({ params }) {
+  return yield* CraftHttpClient.get(({ response }) => ({
+    url: `/users/${params}`,
+    success: response<User>(),
+  }));
+},
+```
+
+A `POST`, `PUT`, `PATCH` or `DELETE` is left to finish: the browser could drop a
+write the server has already processed. Its answer still reaches its exception
+rules and the HTTP traces, but the abandoned load publishes nothing of it. When
+such a request only reads, a search sent as a `POST` for instance, say so:
+
+```ts
+loader: function* ({ params, abortSignal }) {
+  return yield* CraftHttpClient.post(({ response }) => ({
+    url: '/users/search',
+    payload: params,
+    signal: abortSignal,
+    success: response<User[]>(),
+  }));
+},
+```
+
+Aborting closes the connection, it does not undo what the server already did.
+
+A `signal` written in the request config still applies: the request is aborted
+by whichever of the two comes first. Your own signal, or a `timeout`, fails a
+load that is still wanted with an `HttpError`, as anywhere else. A request cut
+with its abandoned load answers nothing: it rejects, and no exception rule runs.
+
+A request is only tied to its load while the loader runs. One kept after the
+load succeeded can be sent later.
+
+A `mutation` and an `asyncProcess` do not interrupt their requests or their
+server functions: the server could stop in the middle of a write. Do not pass
+`abortSignal` to a request that writes. A server function called from a `query`
+is aborted with it, so one that writes belongs in a `mutation` or an
+`asyncProcess`.
+
 ## Promise-based SDKs
 
 Use `craftAwait` inside a generator loader to await a third-party SDK or browser
 API. Pass the loader's `abortSignal` to the SDK; rejected promises become typed
 `CRAFT_PROMISE_REJECTED` exceptions.
+
+```ts
+loader: function* ({ params, abortSignal }) {
+  return yield* craftAwait(() => sdk.search(params, { signal: abortSignal }));
+},
+```
 
 ## Releasing what a loader acquired
 
@@ -10000,6 +10139,104 @@ const users = yield* query(
 ```
 
 Here `deleteUser` and `bulkDelete` both declare an `identifier`.
+
+## Telling the other tabs
+
+A reaction runs in the tab that wrote. Add `crossTab: true` for the other open
+tabs of the application to read the query again too:
+
+```ts
+import {
+  CraftHttpClient,
+  craftService,
+  insertReactOnMutation,
+  mutation,
+  query,
+} from '@craft-ts/core';
+
+export const { Animals } = craftService(
+  { name: 'animals', providedIn: 'global' },
+  function* () {
+    const addAnimal = yield* mutation('addAnimal', {
+      method: (name: string) => name,
+      loader: function* ({ params: name }) {
+        return yield* CraftHttpClient.post(({ response }) => ({
+          url: '/api/animals',
+          payload: { name },
+          success: response<{ name: string }>(),
+        }));
+      },
+    });
+
+    yield* query(
+      'animals',
+      {
+        params: () => 'all',
+        loader: function* () {
+          return yield* CraftHttpClient.get(({ response }) => ({
+            url: '/api/animals',
+            success: response<string[]>(),
+          }));
+        },
+      },
+      insertReactOnMutation(addAnimal, {
+        reload: { onMutationResolved: true },
+        // Another tab resolved `addAnimal`: this query reads again here too.
+        crossTab: true,
+      }),
+    );
+  },
+);
+```
+
+Once `addAnimal` resolves, this tab sends
+`{ v: 1, mutation: 'addAnimal' }` on a `BroadcastChannel`: no parameters, no
+result, nothing of the user. A tab that receives it reads again the queries
+declaring `crossTab` for that mutation, with its own session and its own rights.
+A signed-out tab learns nothing from the signal. A failed mutation sends
+nothing, and a received signal is never sent again.
+
+`crossTab: true` goes with `reload: { onMutationResolved: true }` and nothing
+else. `filter`, `update`, `patch`, the optimistic options, a `reload` function
+and the other triggers do not compile next to it: the other tab does not have
+this attempt's parameters or result. Declare them in a second
+`insertReactOnMutation` on the same query.
+
+Signals are grouped: a burst of writes does not become a burst of reads, and a
+hidden tab reads once, when it is shown again. A query that never loaded stays
+idle, and one that is loading starts over.
+
+The channel is named after the application's `<base href>`, so two applications
+under different paths of one origin do not hear each other. Name it yourself
+when they share a path:
+
+```typescript
+import { craftAppConfig, provideCraftCrossTabChannel, withProviders } from '@craft-ts/core';
+
+export const appConfig = craftAppConfig({}).pipe(
+  withProviders(() => [provideCraftCrossTabChannel('shop-back-office')]),
+);
+```
+
+### Limits
+
+- The tab that writes must have the query and its reaction: the signal is sent
+  by the reaction. Declare the mutation and the query in the same service.
+- No `identifier`, on the query or on the mutation: the signal does not say
+  which entry changed. It does not compile.
+- Two mutations with the same name are the same signal. The cost is one read too
+  many.
+- Every visible tab reads at the same time. Count it in the load of your server.
+- Do not trigger a `crossTab` mutation from the data its own query returns: two
+  tabs would keep answering each other.
+- It is not a sign-out. Telling the other tabs that the session ended is a
+  different need.
+- Same browser and same origin only. Another device learns nothing.
+- Nothing is sent or received on the server, during the replay of a recorded
+  session, or where `BroadcastChannel` is missing or blocked. There is no
+  `localStorage` fallback.
+- The channel is downloaded when a reaction first asks for it: a signal sent in
+  that short moment is missed.
 
 ## Pitfalls
 
@@ -14245,6 +14482,61 @@ The same normalization is applied to custom transports registered with
 `provideServerFunctionTransport(...)`. Business failures returned by the
 server keep their own typed tags and are not converted to `HttpError`.
 
+## Cancellation
+
+A server function called from a `query` loader is aborted with the load, with no
+option and nothing to write. From a `mutation` or an `asyncProcess` it is not.
+[Cancelling a load](/guide/state/server-state#cancelling-a-load) says when a
+load is aborted.
+
+A server function that writes is called from a `mutation`, since a `query`
+aborts its request when its load is abandoned.
+
+`createHttpServer` logs a client that left as `http.request.aborted`, at the
+`info` level. `http.request.failed` stays for errors and for its own `timeoutMs`.
+
+A custom transport receives the signal as its second argument, and has to pass it
+on:
+
+```ts
+const send = createServerFunctionFetchTransport({ endpoint: '/functions' });
+
+provideServerFunctionTransport((request, signal) => {
+  trace(request.id);
+  return send(request, signal);
+});
+```
+
+On the server, a client that leaves aborts the handler's `signal`, provided the
+HTTP adapter aborts the `Request` it builds when the response closes before
+being written. Aborting does not stop code by itself: the handler has to pass
+`signal` to what it calls. What it has already written stays written.
+
+## What HTTP serves
+
+A function is `exposure: 'server'` unless it says otherwise. `createServer`
+serves every entry of `functions` over HTTP, so each of them must declare
+`exposure: 'client'`. Otherwise creating the registry throws, and the message
+names every offending function. TypeScript refuses it too.
+
+A function that only this process calls (server-side rendering, a job, a test)
+goes in `internalFunctions`:
+
+```ts
+import { createServer } from '@craft-ts/core/server';
+
+const functions = createServer({
+  functions: [listPublicAnimals], // handle() and invoke()
+  internalFunctions: [rebuildIndex], // invoke() only
+});
+
+await functions.invoke('animals.rebuild-index', {});
+```
+
+Over HTTP, an internal function gets the same answer as an id that does not
+exist. `invoke` runs both lists, with the same input validation and permission
+checks, so never hand it an id that came from a request.
+
 ## Public function
 
 ```ts
@@ -14314,12 +14606,657 @@ before the `user` and `services` resolvers and before application middleware:
 
 The server-function protocol created by `createServer` also bounds its actual
 request body and requires JSON under its default security policy. Its protocol
-options are separate from the HTTP router options above.
+options are separate from the HTTP router options above. A single route or
+function can accept more, see [Large request bodies](#large-request-bodies).
+
+## Large request bodies
+
+One limit applies to every function: `runtimeOptions.maxBodyBytes`, 1 MiB by
+default. Raise it for the functions that need it, by identifier, instead of
+raising it for all of them:
+
+```ts
+import { createHttpServer, createServer } from '@craft-ts/core/server';
+
+const functions = createServer({
+  functions: [saveNote, importReport],
+  bodyLimits: { 'reports.import': 10 * 1_048_576 },
+  uploads: { maxConcurrent: 4, timeoutMs: 60_000 },
+});
+
+const app = createHttpServer({
+  routes: [
+    {
+      method: 'POST',
+      path: '/__server-functions',
+      maxBodyBytes: (request) => functions.bodyLimit(request),
+      handler: (request) => functions.handle(request),
+    },
+  ],
+});
+```
+
+A function named in `bodyLimits` must be one of `functions`, the ones served
+over HTTP; anything else is refused at start-up.
+
+A larger limit applies only to a call that names its function before the body
+is read: with the `x-craft-function-id` header, which the Craft client already
+sends, or with `?craft-function=<id>` in the URL. For such a call:
+
+- the origin and the permissions are checked before the first byte is read;
+- the body must name the same function, or the call is refused (`400`);
+- at most `uploads.maxConcurrent` of them run at once (4 by default), the next
+  one receiving `503` with `Retry-After`;
+- reading and running it must fit in `uploads.timeoutMs` (60 s by default).
+
+::: warning
+A function with a raised limit and no permission lets four slow anonymous
+clients hold every upload slot (4 by default) for up to 60 s, during which the
+other large calls receive `503`. Give such a function a permission that your
+`checkPermission` refuses to anonymous callers, or limit the simultaneous
+connections per client in front of the server. A rate limit is not enough: it
+counts requests, not the uploads still open.
+:::
+
+A call that names nothing keeps the global limit. A limit lower than the global
+one applies to every call of that function.
+
+`createHttpServer` has its own limit, which refuses the body before the registry
+sees it: give the route `maxBodyBytes`, a number or a function of the request.
+A route raised above the server limit does not let the guard read the body:
+identity and services receive the headers only, `auth: 'required'` and the
+route `csrf` check run first, and `uploads` of `createHttpServer` bounds how
+many run at once and for how long. A custom `handler` for the whole server
+keeps reading bodies as before.
+
+`multipart/form-data` is accepted only by a function that declares `files`, and
+refused (`415`) for any other, whatever the security mode. The limit of such a
+call comes from the declaration, and `bodyLimits` wins over it: see
+[File uploads](/guide/app/file-uploads). In HTTP traces and recordings, a file or
+binary value is reduced to its size and declared type, and its name is masked.
 
 ## Find the pieces
 
 Useful search terms are `auth`, `authentication`, `authorization`, `session`,
 `role`, `access policy` and `middleware`.
+
+---
+
+---
+url: https://craft-ts.github.io/craft/guide/app/file-uploads.md
+---
+# File uploads
+
+A server function takes files when it declares them in `files`, next to its
+input schema. Nothing else changes: the client runs an ordinary mutation, and
+only these functions accept `multipart/form-data`.
+
+## Declare the files
+
+```ts
+import { fileField, serverFunction } from '@craft-ts/core/server';
+
+export const addAnimal = serverFunction('animals.add', animalInput, {
+  exposure: 'client',
+  files: {
+    photo: fileField({ maxBytes: 2_000_000, accept: ['image/png', 'image/jpeg'] }),
+  },
+})
+  .use(requireAdminSession)
+  .handler(async ({ input, files }) => saveAnimal(input.name, files.photo))
+  .exposeErrors({});
+```
+
+The files stay outside the schema: a Standard Schema can validate a value, but
+it cannot say which of its fields are files, nor how large they may be, before
+the body is read.
+
+| Option     | Meaning                                                     |
+| ---------- | ----------------------------------------------------------- |
+| `maxBytes` | Largest size of one file. Required.                         |
+| `accept`   | Types the field takes, such as `image/png` or `image/*`.    |
+| `optional` | The call may send no file for this field.                   |
+| `multiple` | The field takes several files. `maxFiles` is then required. |
+
+A required `multiple` field needs at least one file. An empty list counts as no
+file. An optional one hands the
+handler an empty list when nothing was sent.
+
+A contract shared with the client can carry them: declare `files` in
+`serverFunctionContract`, then give the contract to `serverFunction(contract)`
+or `portableServerFunction(contract)`. Both handlers receive `files`.
+
+## Call it
+
+The caller passes the files with the input, as `File` values:
+
+```ts
+const add = yield* mutation('addAnimal', {
+  method: (animal: { name: string; photo: File }) => animal,
+  loader: ({ params }) => addAnimalClient(params),
+});
+```
+
+A missing file, a string where a file is expected, and a key declared both in
+the input and in `files` are type errors. `insertFormSubmit` passes the form
+value to the mutation as it does today, so the form can hold the `File`.
+
+The client sends one JSON part, `craft-request`, followed by one part per file.
+`signal` cancels an upload like any other call.
+
+`CraftFieldDirective` does not bind `<input type="file">`. Write the chosen file
+into the form when the input changes:
+
+```ts
+yield* craftMethod('choosePhoto', (event: Event) =>
+  animalForm.form.photo.set(eventFile(event)),
+);
+// eventFile returns event.target.files.item(0) of the HTMLInputElement
+```
+
+A persisted form is saved as JSON, which does not keep a `File`: the user picks
+it again after a reload.
+
+## Read it on the server
+
+The handler receives, under `files`:
+
+```ts
+type ServerFunctionFile = {
+  declaredName: string;
+  declaredType: string;
+  size: number;
+  stream: () => ReadableStream<Uint8Array>;
+  arrayBuffer: () => Promise<ArrayBuffer>;
+};
+```
+
+`declaredName` and `declaredType` are what the sender claims. Craft never builds
+a path or a header from them, and never takes a security decision on them. Do
+the same: choose the stored name yourself.
+
+::: warning
+`accept` is only a first filter. It compares the type the sender declares, which
+anyone can set to anything. Read the content before trusting it.
+:::
+
+```ts
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+const handler = async ({ files }) => {
+  const head = new Uint8Array(await files.photo.arrayBuffer()).subarray(0, 8);
+  if (!PNG.every((byte, index) => head[index] === byte)) {
+    return craftException({ _tag: 'NotAnImage', scope: 'ServerFunction' }, undefined);
+  }
+  return store(`${crypto.randomUUID()}.png`, files.photo.stream());
+};
+```
+
+The first bytes identify a format; they do not prove that the rest of the file is
+harmless.
+
+## Size limit
+
+The limit of an upload comes from the declaration:
+
+- the sum of `maxBytes` of every field, times `maxFiles` for a `multiple` one;
+- plus room for the JSON part: `runtimeOptions.maxBodyBytes`, 64 KiB at most;
+- plus 4 KiB per possible file, for the delimiters and part headers.
+
+`bodyLimits[id]` of `createServer` wins over this derived limit, whether it is
+higher or lower, and then applies to every call of the function. The global
+`maxBodyBytes` does not limit the files; it still limits the JSON part, unless
+`bodyLimits` names the function.
+
+With `createHttpServer`, the route must let the body through: give it
+`maxBodyBytes: (request) => functions.bodyLimit(request)`, as in
+[Large request bodies](/guide/app/server-functions#large-request-bodies).
+
+## Number of parts
+
+A small body can hold a very large number of parts, and parsing them blocks the
+server far more than their size suggests. The declaration gives the most parts a
+call may carry: every file it allows, plus the JSON part. The server counts the
+delimiters as the bytes arrive and stops before the parser sees anything once
+there are more than 8 parts beyond that. The margin lets a file or two too many
+be refused by name (`CRAFT_SERVER_FUNCTION_TOO_MANY_FILES`); above it, the body
+is refused as invalid. `bodyLimits` does not change this bound.
+
+The headers of a part are bounded the same way: more than 4,096 bytes from a
+delimiter to the blank line that ends them, which a long file name stays well
+under, and the body is refused as invalid. `bodyLimits` does not change it.
+
+The boundary must be 1 to 70 characters among letters, digits and `'()+_,./:=?-`,
+which is what browsers and Node send.
+
+## What is checked, and when
+
+An upload is a large call: the client names the function before the body, and it
+takes one of the `uploads.maxConcurrent` slots for at most `uploads.timeoutMs`.
+Before the first byte is read, the server checks that the function declares
+`files`, that the request comes from an allowed origin, that the permissions
+pass and that a slot is free. A multipart request carrying neither `Origin` nor
+`Sec-Fetch-Site` is refused. Bytes are then counted as they arrive, and reading
+stops at the limit.
+
+`security: { mode: 'off' }` removes the origin check. It removes neither the
+limits nor the slots.
+
+| Refusal                                        | Status | Code                                             |
+| ---------------------------------------------- | ------ | ------------------------------------------------ |
+| Function without `files`, or not `form-data`   | 415    | `CRAFT_SERVER_FUNCTION_CONTENT_TYPE_UNSUPPORTED` |
+| Foreign or missing origin                      | 403    | `CRAFT_SERVER_FUNCTION_ORIGIN_REJECTED`          |
+| No slot left                                   | 503    | `CRAFT_SERVER_FUNCTION_OVERLOADED`               |
+| Body above the limit                           | 413    | `CRAFT_SERVER_FUNCTION_BODY_TOO_LARGE`           |
+| Boundary, JSON part or number of parts invalid | 400    | `CRAFT_SERVER_FUNCTION_MULTIPART_INVALID`        |
+| Part the function does not declare             | 400    | `CRAFT_SERVER_FUNCTION_FILE_FIELD_UNKNOWN`       |
+| Text where a file is expected                  | 400    | `CRAFT_SERVER_FUNCTION_FILE_EXPECTED`            |
+| Required file missing                          | 400    | `CRAFT_SERVER_FUNCTION_FILE_MISSING`             |
+| Too many files for a field                     | 400    | `CRAFT_SERVER_FUNCTION_TOO_MANY_FILES`           |
+| File above `maxBytes`                          | 413    | `CRAFT_SERVER_FUNCTION_FILE_TOO_LARGE`           |
+| Declared type outside `accept`                 | 415    | `CRAFT_SERVER_FUNCTION_FILE_TYPE_NOT_ACCEPTED`   |
+
+`createHttpServer` refuses a body above the limit of its route first, with
+`HTTP_BODY_TOO_LARGE`. A file refusal names the declared field, never a file
+name or a content. HTTP traces and recordings keep the size and the declared
+type of a file, and mask its name.
+
+`invoke` applies the same file checks to in-process calls.
+
+## Memory
+
+An upload is held in memory while the function runs; it is not written to disk.
+Measured on a Node server with a 20 MB limit:
+
+- an accepted 20 MB file raised memory by about 77 MB at its peak, and four at
+  once by about 150 MB;
+- a refused 500 MB body was cut after about the limit, with a peak of about
+  40 MB, and repeated refusals retained nothing.
+
+Plan for three to four times the accepted size per simultaneous upload, and keep
+`maxBytes` and `uploads.maxConcurrent` as small as the application allows.
+
+## Deployment
+
+- **Node**: the generated adapter streams the body and stops at the refusal.
+- **Workers**: the request is handed over as it is.
+- **AWS Lambda**: give the adapter `trustedHosts`, so that the origin of a
+  browser can be compared. Lambda caps the request payload (about 6 MB, binary
+  bodies being base64-encoded), whatever `maxBytes` says.
+
+To post the same function from a form without JavaScript, see
+[Forms without JavaScript](/guide/app/forms-without-javascript).
+
+A complete example, with its browser test, is in `apps/demo-ssr` under
+`src/app/upload`.
+
+---
+
+---
+url: https://craft-ts.github.io/craft/guide/app/forms-without-javascript.md
+---
+# Forms without JavaScript
+
+A form of a server-rendered page can reach its server function before the
+application hydrates, or with JavaScript turned off. The browser posts it, the
+server checks it, runs the function and redirects. With JavaScript, nothing
+changes: `insertFormSubmit` and the mutation call the function as usual.
+
+It needs a server render: a prerendered page cannot hold the token of a request.
+
+## The function
+
+The first level of its input may only hold texts, lists of texts and files.
+Convert anything else in the schema.
+
+```ts
+import type { StandardSchemaV1 } from '@craft-ts/core';
+import { fileField, serverFunction } from '@craft-ts/core/server';
+
+type Animal = { readonly name: string };
+
+const animalInput: StandardSchemaV1<Animal, Animal> = {
+  '~standard': {
+    version: 1,
+    vendor: 'shelter',
+    validate: (value) => {
+      const name =
+        typeof value === 'object' &&
+        value !== null &&
+        'name' in value &&
+        typeof value.name === 'string'
+          ? value.name.trim()
+          : '';
+      return name.length >= 2
+        ? { value: { name } }
+        : { issues: [{ message: 'Two letters at least.', path: ['name'] }] };
+    },
+  },
+};
+
+export const addAnimal = serverFunction('animals.add', animalInput, {
+  exposure: 'client',
+  files: { photo: fileField({ maxBytes: 200_000, accept: ['image/png'] }) },
+})
+  .handler(({ input }) => ({ name: input.name }))
+  .exposeErrors({});
+```
+
+## Declare the form
+
+Only a declared function can be reached by a form.
+
+```ts
+import {
+  createServer,
+  createServerForms,
+  serverForm,
+} from '@craft-ts/core/server';
+
+const functions = createServer({
+  functions: [addAnimal],
+  runtimeOptions: { timeoutMs: 10_000, maxBodyBytes: 16_384 },
+});
+
+export const forms = createServerForms({
+  server: functions,
+  // Every text field of the input; files come from the function.
+  forms: [serverForm(addAnimal, { name: 'text' })],
+  secret: process.env['FORM_SECRET'],
+  // Or `(request) => ...`, the identifier of its signed-in session.
+  sessionId: 'none',
+});
+```
+
+A field is `'text'`, `'password'` or `'list'`. A field that is not declared is
+refused. The value of a `'password'` field is never written back into a page.
+
+| Option            | Meaning                                                         |
+| ----------------- | --------------------------------------------------------------- |
+| `server`          | What `createServer` returned. Its limits and permissions apply. |
+| `forms`           | The `serverForm` declarations.                                  |
+| `secret`          | At least 32 bytes. Without it, the process does not start.      |
+| `previousSecrets` | Still accepted to verify, never to sign.                        |
+| `sessionId`       | Required: the signed-in session of a request, or `'none'`.      |
+| `allowedOrigins`  | Added to `security.allowedOrigins`.                             |
+| `tokenTtlMs`      | Life of a token. One hour by default.                           |
+
+Generate a secret with `openssl rand -base64 48`. To rotate it, move the current
+value to `previousSecrets` and set a new `secret`; drop the old one once its
+tokens have expired.
+
+With a function, a token is bound to the session it returns: it stops working
+when the visitor signs in, out or as someone else. With `'none'` nothing is bound
+to a session, so a token taken before signing in still works afterwards: send
+[`forms.rotate()`](#the-token) when the session changes.
+
+A message of your schema or of an exposed error that holds the submitted
+password, whatever its case or spaces, is replaced with `Invalid value.`. That
+comparison cannot see a hashed, truncated or otherwise transformed password:
+never quote a password in a message.
+
+## The form
+
+`formProps` gives the `action`, `method` and `enctype` of the form. `formResult`
+gives what the server refused, only on the page that answers such a post.
+
+```ts
+import {
+  craftUnique,
+  createServerFunctionClient,
+  CraftFieldDirective,
+  formProps,
+  formResult,
+  insertForm,
+  insertFormSubmit,
+  insertNoopTypingAnchor,
+  insertSelectFormTree,
+  mutation,
+  state,
+} from '@craft-ts/core';
+import {
+  button,
+  craftComponent,
+  form,
+  input,
+  p,
+  provideCraftRootComponent,
+} from '@craft-ts/component';
+
+const addAnimalClient = createServerFunctionClient<typeof addAnimal>(
+  craftUnique('animals.add'),
+);
+
+const AnimalForm = craftComponent('AnimalForm', function* () {
+  const attributes = yield* formProps(addAnimalClient, { files: true });
+  const refused = yield* formResult(addAnimalClient);
+
+  const add = yield* mutation('add', {
+    method: (draft: { name: string; photo: File | undefined }) => draft,
+    loader: function* ({ params: { name, photo } }) {
+      return photo ? yield* addAnimalClient({ name, photo }) : undefined;
+    },
+  });
+  const animal = yield* state(
+    'animal',
+    {
+      name: refused?.values.name ?? '',
+      photo: undefined as File | undefined,
+    },
+    insertForm(
+      insertFormSubmit(add),
+      insertSelectFormTree('name', insertNoopTypingAnchor),
+    ),
+  );
+  return form(
+    'animal',
+    {
+      ...attributes,
+      *submit(event) {
+        event.preventDefault();
+        yield* animal.form.submit();
+      },
+    },
+    [
+      input('name', { name: 'name' }).pipe(
+        CraftFieldDirective(animal.form.selectName()),
+      ),
+      p(refused?.errors.fields.name?.join(' ') ?? ''),
+      input('photo', {
+        name: 'photo',
+        type: 'file',
+        change: (event) =>
+          animal.form.photo.set(
+            event.target instanceof HTMLInputElement
+              ? (event.target.files?.item(0) ?? undefined)
+              : undefined,
+          ),
+      }),
+      button('add', { type: 'submit' }, 'Add'),
+    ],
+  );
+});
+
+export const config = {
+  providers: [provideCraftRootComponent(AnimalForm)],
+};
+```
+
+- `{ files: true }` is required, by the types, when the input holds a file.
+- Every control that is sent needs a `name` equal to its key. Give the submit
+  button none: it would be an unknown field.
+- To keep the typed texts after hydration, start the form state from
+  `refused?.values`.
+- `renderCraft` adds the hidden token to the form, and writes the `value` of a
+  `textarea` and of a `select` where HTML expects them.
+
+`formProps` takes a client made by `createServerFunctionClient` without client
+middleware: a posted form runs none. A function whose middleware needs a client
+context is refused at start-up.
+
+## Serve the page and the post
+
+Render the page with the forms of its request, then send its headers:
+
+```ts
+import { renderCraft } from '@craft-ts/component';
+
+// Nothing of the server state is sent to the browser.
+const securityPolicy = { transfer: { mode: 'allowlist', allow: [] } } as const;
+
+export async function showForm(request: Request) {
+  const page = await forms.page(request);
+  const { pathname, search } = new URL(request.url);
+  const { html } = await renderCraft({
+    config,
+    url: pathname + search,
+    form: page.form,
+    securityPolicy,
+  });
+  return new Response(documentShell(html), {
+    headers: page.headers({ 'content-type': 'text/html; charset=utf-8' }),
+  });
+}
+```
+
+`page.headers` adds `Cache-Control: private, no-store` to a page that holds a
+token, and the cookie of a new visitor. Never put such a page in a cache. Call it
+**after** the render, as above: once the headers were read no token can be signed,
+and the render fails with `CRAFT_FORM_HEADERS_READ`.
+Without `form`, rendering a page that uses `formProps` fails with
+`CRAFT_FORM_CONTEXT_MISSING`, which covers prerendering.
+
+Mount the post on `forms.path` (`/__server-forms`):
+
+```ts
+import { createHttpServer } from '@craft-ts/core/server';
+
+export const application = createHttpServer({
+  routes: [
+    {
+      method: 'POST',
+      path: forms.path,
+      maxBodyBytes: (request) => forms.bodyLimit(request),
+      refuseBeforeBody: forms.refuseBeforeBody,
+      async handler(request, context) {
+        const outcome = await forms.handle(request);
+        if (outcome.type !== 'invalid') return outcome.response;
+        const { html } = await renderCraft({
+          config,
+          url: outcome.path,
+          form: outcome.page.form,
+          securityPolicy,
+          cspNonce: context.cspNonce,
+        });
+        return new Response(documentShell(html), {
+          status: outcome.status,
+          headers: outcome.page.headers({
+            'content-type': 'text/html; charset=utf-8',
+          }),
+        });
+      },
+    },
+  ],
+});
+```
+
+| `outcome.type` | What happened              | Answer                         |
+| -------------- | -------------------------- | ------------------------------ |
+| `redirect`     | The function ran.          | `303` to the signed path.      |
+| `invalid`      | The input was refused.     | Render `outcome.path` again.   |
+| `refused`      | Nothing ran, or it failed. | A short text, with its status. |
+
+A refused input renders the page that held the form again (`outcome.path`), and a
+success is redirected to it. To go elsewhere after a success, or to add a marker
+the page reads, give `returnPath` to `forms.page`: it must be a local path. Both
+paths are signed in the token; `Referer` and posted values never choose them.
+Leading slashes of the request's own path are collapsed into one.
+
+`refuseBeforeBody` answers what the URL and the headers already refuse (form,
+content type, origin, missing cookie, announced size) before `createHttpServer`
+reads the body or gives the post an upload slot. `forms.handle` makes the same
+checks again, and on its own too.
+
+The `422` answer has the address of the endpoint. `hydrateCraft` puts the
+address of the page back before the application starts.
+
+## The token
+
+The cookie is `__Host-craft-form`: 32 random bytes, `HttpOnly`, `Secure`,
+`SameSite=Lax`. The token is an HMAC-SHA-256 of the version, that cookie, the
+session identifier, the function identifier, the return path, the page path and
+the expiry. It
+is checked before the function runs, in constant time. It adds to the origin
+check, and `security: { mode: 'off' }` does not remove it.
+
+Send `forms.rotate()` as `Set-Cookie` with the response that signs someone in or
+out: the tokens of the previous cookie stop working.
+
+## Refusals
+
+| Status | Cause                                                             |
+| ------ | ----------------------------------------------------------------- |
+| 400    | Unknown form, unknown or repeated field, unreadable body.         |
+| 403    | Foreign or missing origin, invalid or expired token, permissions. |
+| 405    | Not a `POST`.                                                     |
+| 413    | Body above the limit of the function.                             |
+| 415    | Another content type, or multipart for a function without files.  |
+| 422    | Refused by the schema, the files or the handler (page rendered).  |
+| 503    | No upload slot left.                                              |
+
+An exposed business error keeps its own status. An unexpected error answers
+`500` and says nothing to the sender; `craft.form.failed`, with the function and
+the name of the error, is written to the logger of `createHttpServer`, or to the
+console without it.
+
+## Behind a proxy, or on Lambda
+
+The origin of a browser is compared with the URL of the request. When TLS ends
+before your process, or the host is rewritten, give the public origin:
+
+```ts
+createServerForms({
+  server: functions,
+  forms: [serverForm(addAnimal, { name: 'text' })],
+  secret: process.env.FORM_SECRET,
+  sessionId: 'none',
+  allowedOrigins: ['https://app.example.com'],
+});
+```
+
+Give the same list to `createHttpServer` (`allowedOrigins`), which checks the
+origin first, and keep `trustedHosts` set. On AWS Lambda, give the adapter
+`trustedHosts`; Lambda also caps the request payload (about 6 MB).
+
+## Local development
+
+Browsers treat `http://localhost` as a secure context, and Chromium accepts the
+`__Host-` cookie there; this is covered by the browser tests of the demo. Other
+browsers may not: use HTTPS locally if the post answers `403`. A plain HTTP
+address other than `localhost` never receives the cookie.
+
+## Limits
+
+- Anyone can send a well-formed cookie, and a visitor with one can upload
+  slowly and hold the upload slots: limit the duration and the number of
+  concurrent requests per client at your proxy.
+- A list in a multipart form holds about 64 values: above 64 parts beyond one per
+  declared field and file, the post answers `400`.
+- A token is not single-use, so a form sent twice runs the function twice: make
+  the function idempotent.
+- When a visitor without a cookie opens two tabs at the same time, the second
+  cookie invalidates the token of the first.
+- A `Referrer-Policy: no-referrer` added by your application makes browsers send
+  `Origin: null`, and the post can answer `403`.
+- A token lasts an hour by default. A form left open longer answers `403`, and
+  what was typed is lost unless the browser's back button restores it.
+- Refusals other than `422` are plain texts, not pages.
+- Reloading a `422` page posts the form again, after the browser's warning.
+- After hydration, `formResult` keeps returning the refused input until the next
+  full page load.
+
+A complete example, with its browser tests, is in `apps/demo-ssr` under
+`src/app/animal`.
 
 ---
 
@@ -15141,6 +16078,7 @@ Full setup — analysis tsconfig, catalog, Nx target — is on
 - [CLI automation](/guide/routing/automation) — let the CLI write routes for you
 - [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the proofs armed
 - [Route guards](/guide/routing/guards) — the next thing you'll add
+- [Head per route](/guide/routing/head) — title, description, canonical and JSON-LD
 - [Scaling routes](/guide/routing/scaling) — when one routes file gets too big
 
 ---
@@ -17026,6 +17964,9 @@ never flashes a blank screen or a loader:
    changing;
 3. **pending** — the **pending component** (loader) is shown until the chain settles.
 
+While the chain runs, the [head](/guide/routing/head) stays the one of the page
+still on screen.
+
 On success the outlet writes the resolved data and mounts the **target**; on exception it applies
 the route's [`handleExceptions`](/guide/concepts/exceptions) outcome.
 
@@ -17048,6 +17989,36 @@ so a chain that settles right after it appears does not blink it in and out.
 The previous page is kept **alive** (not re-created) during `stay`: the outlet renders through a
 single component slot it leaves untouched until the phase changes, so the old component instance
 keeps its state for the duration of the window.
+
+## The link that was followed: `data-status="pending"`
+
+The pending component says that a page is loading; the link says which one.
+While a page is waited for, every `CraftRouterLink` leading to its URL (same
+path, search params and `#hash`) carries `data-status="pending"`. There is
+nothing to wire, only to style:
+
+```css
+a[data-status='pending'] {
+  opacity: 0.6;
+  text-decoration-style: dotted;
+}
+```
+
+- The attribute stays until the page is **on screen**: it covers the lazy
+  `loadComponent` / `loadChildren` download, the guards, `holdUntil` and the
+  pages of nested outlets.
+- A page shown at once never renders it, so nothing flickers.
+- It does not depend on who navigated: Back/Forward and `navigate` mark the
+  links to that URL too.
+- It goes away however the navigation ends: shown, replaced by another one,
+  redirected, refused by a guard, `stay()`, load failure. After a redirection,
+  only the links to the new URL can be pending.
+- A `data-status` your application sets on the link is kept as it is.
+- It is never rendered on the server.
+
+The link stays usable, and neither focus, `aria-current`, `aria-busy` nor
+`aria-disabled` change: announcing the wait is the job of the pending component.
+Do not rely on color alone to show the state.
 
 ## Configuration
 
@@ -17308,9 +18279,263 @@ if that pending proof is missing or not armed with `CanRun`.
 ---
 
 ---
+url: https://craft-ts.github.io/craft/guide/routing/head.md
+---
+# Head per route
+
+A route says what its document is called, what describes it and which address
+is the canonical one. The server writes it into `<head>`, and the browser keeps
+it up to date as the visitor navigates.
+
+```ts
+craftRoute('animals', {
+  component: AnimalsPage,
+  head: craftRouteHead(function* () {
+    return { title: 'Our animals', canonical: '/animals' };
+  }),
+});
+```
+
+## The fields
+
+| Field         | What it writes                                                     |
+| ------------- | ------------------------------------------------------------------ |
+| `title`       | `<title>`                                                          |
+| `description` | `<meta name="description">`                                        |
+| `canonical`   | `<link rel="canonical">`, from a path or an absolute `http(s)` URL |
+| `alternates`  | one `<link rel="alternate" hreflang="…">` per language             |
+| `jsonLd`      | one `<script type="application/ld+json">` per object               |
+| `openGraph`   | one `<meta property="og:…">` per field                             |
+
+`craftRouteHead` takes a generator without parameters, like `holdUntil`: the
+services it yields are dependencies of the route, checked like the others. It is
+reactive as long as its route is on screen.
+
+The wrapper is required: a bare generator does not compile, and is refused when
+the routes are declared. It also brings the code that writes the head, so an
+application with no `head` does not ship it.
+
+## Open Graph
+
+A page gets `og:*` tags when one of its routes declares `openGraph`, even as `{}`.
+
+```ts
+head: craftRouteHead(function* () {
+  return {
+    title: 'Rex',
+    canonical: '/animals/42',
+    openGraph: { type: 'article', image: '/photos/rex.jpg' },
+  };
+}),
+```
+
+| Field         | Property         | When it is missing       |
+| ------------- | ---------------- | ------------------------ |
+| `type`        | `og:type`        | no tag                   |
+| `title`       | `og:title`       | the `title` of the page  |
+| `description` | `og:description` | its `description`        |
+| `url`         | `og:url`         | its `canonical`          |
+| `image`       | `og:image`       | no tag                   |
+| `imageAlt`    | `og:image:alt`   | no tag; needs an `image` |
+| `siteName`    | `og:site_name`   | no tag                   |
+
+Nested routes merge field by field, the deepest wins: a root route can declare
+`siteName` and `type` once. `url` and `image` follow the rules of
+[the public origin](#the-public-origin). No Twitter (`twitter:*`) tag is written.
+
+## From the data of the page
+
+`head` reads the queries the route already holds. There is no second loader.
+
+```ts
+import {
+  craftRoute,
+  craftRoutes,
+  craftService,
+  type CraftSecurityPolicyInput,
+  provideCraftPublicOrigin,
+  provideCraftRouter,
+  query,
+  craftRouteHead,
+} from '@craft-ts/core';
+import {
+  craftComponent,
+  CraftRouterOutlet,
+  p,
+  provideCraftRootComponent,
+} from '@craft-ts/component';
+
+export const { AnimalDetails } = craftService(
+  { name: 'AnimalDetails', providedIn: 'global' },
+  function* () {
+    yield* query('animal', {
+      params: () => true as const,
+      loader: async () => ({
+        id: '42',
+        name: 'Rex',
+        summary: 'A calm dog looking for a garden.',
+      }),
+    });
+  },
+);
+
+const AnimalPage = craftComponent('AnimalPage', () => p('Rex'));
+
+export const { shelterRoutes } = craftRoutes('shelter', [
+  craftRoute('animals/:id', {
+    component: AnimalPage,
+    holdUntil: function* () {
+      return (yield* AnimalDetails()).animal;
+    },
+    head: craftRouteHead(function* () {
+      const animal = yield* (yield* AnimalDetails()).animal.settledValue();
+      return {
+        title: `${animal.name} | Shelter`,
+        description: animal.summary,
+        canonical: `/animals/${animal.id}`,
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'Thing',
+          name: animal.name,
+        },
+      };
+    }),
+  }),
+]);
+
+const App = craftComponent('ShelterApp', () => CraftRouterOutlet());
+
+export const config = {
+  providers: [
+    provideCraftRootComponent(App),
+    provideCraftRouter(shelterRoutes.toRoutes()),
+    provideCraftPublicOrigin('https://shelter.example'),
+  ],
+};
+```
+
+A query that is not named by `holdUntil` may still be loading when the page
+appears. `head` then publishes nothing until the value is there, and the head of
+the parent route applies meanwhile (in development, a warning says so). Hold the
+query when the server has to write it.
+
+## The server render
+
+`renderCraft` returns `headHtml` next to `html`. It is evaluated once the data
+is ready, escaped, and counted in `maxHtmlBytes`. Hydration reuses these tags.
+Pass the security policy of the application: without one, no data is transferred
+to the browser.
+
+```ts
+import { renderCraft } from '@craft-ts/component';
+
+export async function renderDocument(
+  url: string,
+  cspNonce: string,
+  securityPolicy: CraftSecurityPolicyInput,
+) {
+  const { html, headHtml } = await renderCraft({
+    config,
+    url,
+    cspNonce,
+    securityPolicy,
+  });
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    ${headHtml}
+  </head>
+  <body>${html}</body>
+</html>`;
+}
+```
+
+Do not write your own `<title>`, description or canonical next to `headHtml`:
+the document would hold two. Craft marks its tags with `data-craft-head` and
+never changes or removes a tag without it.
+
+## The public origin
+
+A path such as `/animals/42` is completed with the origin given to
+`provideCraftPublicOrigin('https://example.com')`. The `Host` header of the
+request is never used. Without an origin, the tag is left out and a warning says
+so in development. Any other URL (`javascript:`, `data:`, `//host`) is refused.
+
+## Languages
+
+`alternatesFor`, from `@craft-ts/i18n`, takes exactly the languages the runtime
+declares: a missing or an unknown one does not compile.
+
+```ts
+import {
+  alternatesFor,
+  createI18nRuntime,
+  defineLocale,
+  msg,
+} from '@craft-ts/i18n';
+
+const i18n = createI18nRuntime({
+  locales: [
+    defineLocale('fr', { title: msg`Refuge` }),
+    defineLocale('en', { title: msg`Shelter` }),
+  ],
+});
+
+export const alternates = alternatesFor(i18n, {
+  fr: '/fr/animaux',
+  en: '/en/animals',
+});
+```
+
+## Which head applies
+
+| Situation                                              | Head of the document                                            |
+| ------------------------------------------------------ | --------------------------------------------------------------- |
+| Nested routes                                          | the deepest wins field by field; `jsonLd` adds up               |
+| Guards and `holdUntil` still running                   | the one of the page still on screen                             |
+| `redirectTo`                                           | only the one of the target                                      |
+| `renderComponent`, `globalError()`, a failed lazy load | the parents', plus the static `title` of the route refused      |
+| `stay()`                                               | unchanged                                                       |
+| `noop()` on a query in error                           | the page is shown; its `head` is interrupted, the parents apply |
+| `head` fails                                           | the parents apply; the page never fails because of `head`       |
+| Navigation replaced by another                         | its result is discarded                                         |
+| Route left                                             | its tags are removed                                            |
+
+When no route on screen gives a title, the original title of the document comes
+back. After a server render the browser does not know it: give a `title` to a
+root or parent route.
+
+## `title`
+
+`title` is a string. A title computed from data is `head.title`, which wins over
+the static `title` of the same route. A function `title` does not compile, and is
+refused when the routes are declared.
+
+While no route on screen declares a `head`, a static `title` behaves as before.
+
+## Titles in the server document
+
+`headHtml` is empty when no route of the rendered page declares `head`, static
+`title` included. When one does, the static titles of the other routes of the
+page are merged with it. To have every static title written by the server, give
+the root route a `head`, even an empty one:
+
+```ts
+head: craftRouteHead(function* () {
+  return {};
+}),
+```
+
+---
+
+---
 url: https://craft-ts.github.io/craft/guide/routing/navigation-behaviour.md
 ---
 # Leaving a page, scroll and search params
+
+While a page is waited for, the links leading to it carry
+`data-status="pending"`: see [the pending link](/guide/routing/pending-ui#the-link-that-was-followed-data-status-pending).
 
 Three router behaviours that no route declaration states by itself: keeping the
 user on a page with unsaved work, giving Back/Forward their scroll position
@@ -34755,6 +35980,30 @@ const resumableTicks = toStream(running).pipe(
 );
 ```
 
+### `no-delayed-transition` {#no-delayed-transition}
+
+A warning. A delayed stream keeps running after the machine has left the step
+that was waiting for it, then moves the machine from wherever it is:
+
+```ts
+// Before: still fires if the user left `saved` in the meantime.
+yield* on$(context.saved$.pipe(delay(2_000)), () => transit());
+
+// After: cancelled as soon as the machine leaves `saved`.
+yield* on$(stepHeldFor('saved', 2_000), () => transit());
+```
+
+It reports an `on$` inside `transitionStep(...)` when its source goes through
+`.pipe(...)` with `delay`, `debounce`, `timer` or `interval` from
+`@craft-ts/stream`, and its reaction calls `transit`. A guard does not silence
+it. A delayed reaction that does not move the machine is accepted.
+
+If the delay does not depend on the step (debouncing what the user types, then
+moving), disable the rule on that line and say why. A delayed source built in the
+machine context or imported from another file is not seen. There is no autofix:
+only you know which step the delay is tied to. See
+[Leave a step after a delay](/guide/state/state-machines#leave-a-step-after-a-delay).
+
 ## Check the runtime boundary
 
 - **`server-function-client-match`** (`recommended`): in a `*.fn-client.ts`,
@@ -38665,6 +39914,11 @@ poll$.pipe(repeat({ delayMs: 10_000 }));
 - These operators add a `RuntimeTemporalAwaitRequest` to the stream's type: it is
   asynchronous, so a synchronous host cannot consume it in place.
 
+To leave a [state machine](/guide/state/state-machines) step after a delay, use
+`stepHeldFor(step, ms)` rather than `delay`, `debounce`, `timer` or `interval`:
+those keep running after the machine has left the step. See
+[Leave a step after a delay](/guide/state/state-machines#leave-a-step-after-a-delay).
+
 ### Grouping and sampling
 
 ```typescript
@@ -39818,6 +41072,11 @@ from a template does. Pass the reader.
 that yields no request is still a `t` key — the type and the runtime draw the
 same line.
 
+## Alternate addresses
+
+`alternatesFor(runtime, { fr: '/fr/…', en: '/en/…' })` gives the `alternates`
+of a [route head](/guide/routing/head#languages), one path per declared language.
+
 ## Loading catalogues
 
 ```ts
@@ -40180,6 +41439,12 @@ export default defineCraftDeployment({
     readyPath: '/ready',
   },
   env: [
+    {
+      name: 'FORM_SECRET',
+      required: true,
+      description:
+        'At least 32 random bytes that sign the tokens of the forms without JavaScript.',
+    },
     {
       name: 'HOST',
       required: false,
@@ -40935,6 +42200,10 @@ All app initializers are run before the server render. Aborting the request
 rejects pending SSR work with the signal reason. A blocking render that exceeds
 `timeoutMs` rejects with `CraftSsrTimeoutError` and lists the pending sources.
 A route policy may set a shorter `timeoutMs` for the sources it blocks.
+
+The title, description, canonical link and JSON-LD of the matched routes are not
+part of `html`: write `rendered.headHtml` inside `<head>`. See
+[Head per route](/guide/routing/head).
 
 ## Per-request state
 
@@ -42427,17 +43696,19 @@ Coding agents: [llms.txt](https://craft-ts.github.io/craft/llms.txt) and
 
 ## Primitives
 
-| Symbol              | What it does                                             | Page                                                               |
-| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------ |
-| `state`             | Signal-based state you own                               | [Local state](/guide/state/local-state)                            |
-| `craftStateMachine` | Declarative finite-state workflow                        | [State machines](/guide/state/state-machines)                      |
-| `query`             | Server data, re-fetched from reactive `params`           | [query](/guide/state/server-state)                                 |
-| `mutation`          | Server write, triggered explicitly                       | [Mutations](/guide/state/mutations)                                |
-| `queryParams`       | State that lives in the URL query string                 | [queryParams](/guide/state/url-state)                              |
-| `pathParams`        | A typed, route-scoped dynamic path segment               | [Path parameters](/guide/state/url-state#path-parameters)          |
-| `asyncProcess`      | One-off async operation with lifecycle state             | [asyncProcess](/guide/state/async-process)                         |
-| `craftAwait`        | Await a third-party Promise in a generator loader        | [Promise-based SDKs](/guide/state/server-state#promise-based-sdks) |
-| `craftUse`          | Drives a primitive outside a generator (component field) | [Learn 1](/learn/01-first-state)                                   |
+| Symbol                                                                       | What it does                                                 | Page                                                                     |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `state`                                                                      | Signal-based state you own                                   | [Local state](/guide/state/local-state)                                  |
+| `craftStateMachine`                                                          | Declarative finite-state workflow                            | [State machines](/guide/state/state-machines)                            |
+| `stepHeldFor` (`@craft-ts/stream`)                                           | Leaves a step once it has been held for a delay              | [State machines](/guide/state/state-machines#leave-a-step-after-a-delay) |
+| `CraftStepHeldRequest`, `CraftMachineHeldStepRequirement` (`@craft-ts/core`) | Carry the step a delay is tied to, and refuse an unknown one | [State machines](/guide/state/state-machines#leave-a-step-after-a-delay) |
+| `query`                                                                      | Server data, re-fetched from reactive `params`               | [query](/guide/state/server-state)                                       |
+| `mutation`                                                                   | Server write, triggered explicitly                           | [Mutations](/guide/state/mutations)                                      |
+| `queryParams`                                                                | State that lives in the URL query string                     | [queryParams](/guide/state/url-state)                                    |
+| `pathParams`                                                                 | A typed, route-scoped dynamic path segment                   | [Path parameters](/guide/state/url-state#path-parameters)                |
+| `asyncProcess`                                                               | One-off async operation with lifecycle state                 | [asyncProcess](/guide/state/async-process)                               |
+| `craftAwait`                                                                 | Await a third-party Promise in a generator loader            | [Promise-based SDKs](/guide/state/server-state#promise-based-sdks)       |
+| `craftUse`                                                                   | Drives a primitive outside a generator (component field)     | [Learn 1](/learn/01-first-state)                                         |
 
 Not sure which one: [Which primitive should I use?](/guide/concepts/choose-primitive)
 
@@ -42495,6 +43766,7 @@ already receive those methods as arguments — see
 | `ResourceAttemptCancellation`                                                                                                                  | The `reason` of a `cancelled` attempt event on `events$`                                                                                                                                      | [Reacting to an attempt](/guide/state/server-state#reacting-to-an-attempt)                               |
 | `ResourceAttemptStartCause`                                                                                                                    | The `cause` of a `started` attempt event: `'mutation'` for a reload a mutation asked for                                                                                                      | [Reacting to an attempt](/guide/state/server-state#reacting-to-an-attempt)                               |
 | `insertReactOnMutation`                                                                                                                        | Reloads / optimistically patches on a mutation                                                                                                                                                | [React on mutation](/guide/state/react-on-mutation)                                                      |
+| `provideCraftCrossTabChannel`                                                                                                                  | Names the `BroadcastChannel` behind `crossTab: true`                                                                                                                                          | [Telling the other tabs](/guide/state/react-on-mutation#telling-the-other-tabs)                          |
 | `insertPaginationPlaceholderData`                                                                                                              | Placeholder rows while a page loads                                                                                                                                                           | [Pagination placeholder](/guide/state/pagination-placeholder)                                            |
 | `craftEntityCache`, `CraftEntityCache`, `CraftEntityCacheOptions`, `EntityCacheId`, `EntityCacheMerge`                                         | Declares, in a service, the entity cache that the queries below it share                                                                                                                      | [Sharing entities between queries](/guide/state/server-state#sharing-entities-between-queries)           |
 | `insertEntityCache`                                                                                                                            | Feeds and reads the entity cache from a query: `entities` for a list, `entity` for a detail                                                                                                   | [Sharing entities between queries](/guide/state/server-state#sharing-entities-between-queries)           |
@@ -42541,38 +43813,45 @@ already receive those methods as arguments — see
 
 ## Routing
 
-| Symbol                                                                                                                                   | What it does                                                                       | Page                                                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `craftRoute`, `craftRoutes`                                                                                                              | Declares typed routes and collections                                              | [Setup](/guide/routing/setup)                                                                                                 |
-| `CraftRouteRegistry`, `CraftRouteRegistryMismatch`, `AssertCraftRouteRegistry`                                                           | A path registry written out, checked against the routes                            | [Learn step 9](/learn/09-routing#the-check-that-pays-for-all-of-this)                                                         |
-| `queryParams`, `QueryParamsDefinition`                                                                                                   | Creates local query state or a lazy route definition read with `yield*`            | [Route parameters](/guide/routing/route-providers)                                                                            |
-| `RouteProvidedNamesOf`, `AnyQueryParamsConfig`, `QueryParamsTrackedDependencies`                                                         | Types supporting route provided services and query parameter definitions           | [Route parameters](/guide/routing/route-providers)                                                                            |
-| `queryParamCodec`, `QueryParamsCodec`, `queryParamsDebounce`, `queryParamsThrottle`, `withQueryParamsDefaults`, `QueryParamsDefaults`    | Built-in URL codecs, URL write rate limits and app-wide `queryParams` defaults     | [queryParams](/guide/state/url-state#built-in-codecs)                                                                         |
-| `RouteCheckedDI`, `CanRun`                                                                                                               | Compile-time DI check for a routed component                                       | [Setup](/guide/routing/setup)                                                                                                 |
-| `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                  | Pins a child collection to its mount                                               | [Scaling routes](/guide/routing/scaling)                                                                                      |
-| `CraftRouteLazyLoadHelpers.withRetry`                                                                                                    | Retryable lazy `loadComponent` / `loadChildren`                                    | [Setup](/guide/routing/setup)                                                                                                 |
-| `provideCraftRouter`, `provideCraftLoading`                                                                                              | Router with craft loading features                                                 | [Pending UI](/guide/routing/pending-ui)                                                                                       |
-| `withHashLocation`                                                                                                                       | Keep client routes after `#` for fixed-path static hosting                         | [Hash location](/guide/routing/hash-location)                                                                                 |
-| `withA11yNavigationFocus`, `CraftTitleStrategy`                                                                                          | Focus after nav; route `title` → document                                          | [Accessibility](/guide/components/accessibility)                                                                              |
-| `heading`, `headingSection`, `headingRoot`, `skipLink`, `liveRegion`, `fieldControl`, `disclosureControl`, `buttonControl`, `clickFocus` | Relative outline, skip link, live regions, accessible control props, focus         | [Accessibility](/guide/components/accessibility)                                                                              |
-| `withErrorComponent`, `withRouteLoadError`, `withTransitionTimings`                                                                      | Router features                                                                    | [Route load errors](/guide/routing/route-load-errors)                                                                         |
-| `CraftRouterOutlet`                                                                                                                      | Non-blocking outlet                                                                | [Pending UI](/guide/routing/pending-ui)                                                                                       |
-| `CraftRouterLink`                                                                                                                        | Type-safe navigation target                                                        | [Setup](/guide/routing/setup)                                                                                                 |
-| `withScrollRestoration`, `CraftScrollRestorationFeature`                                                                                 | Router feature: scroll back on Back/Forward                                        | [Navigation behaviour](/guide/routing/navigation-behaviour#restore-the-scroll-on-back-forward-withscrollrestoration)          |
-| `CraftNavigationBlocker`, `CraftNavigationBlockerOptions`                                                                                | Handle and options of `router.block`, which holds back a navigation                | [Navigation behaviour](/guide/routing/navigation-behaviour#block-a-navigation-router-block)                                   |
-| `CraftSearchMiddleware`, `applyCraftSearchMiddleware`                                                                                    | Retain / strip rules for search params (`retainSearchParams`, `stripSearchParams`) | [Navigation behaviour](/guide/routing/navigation-behaviour#search-params-a-link-carries-retainsearchparams-stripsearchparams) |
-| `assertExhaustiveRouteExceptions`                                                                                                        | Exhaustiveness proof for route exceptions                                          | [Exceptions](/guide/concepts/exceptions)                                                                                      |
+| Symbol                                                                                                                                                   | What it does                                                                       | Page                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `craftRoute`, `craftRoutes`                                                                                                                              | Declares typed routes and collections                                              | [Setup](/guide/routing/setup)                                                                                                 |
+| `CraftRouteRegistry`, `CraftRouteRegistryMismatch`, `AssertCraftRouteRegistry`                                                                           | A path registry written out, checked against the routes                            | [Learn step 9](/learn/09-routing#the-check-that-pays-for-all-of-this)                                                         |
+| `queryParams`, `QueryParamsDefinition`                                                                                                                   | Creates local query state or a lazy route definition read with `yield*`            | [Route parameters](/guide/routing/route-providers)                                                                            |
+| `RouteProvidedNamesOf`, `AnyQueryParamsConfig`, `QueryParamsTrackedDependencies`                                                                         | Types supporting route provided services and query parameter definitions           | [Route parameters](/guide/routing/route-providers)                                                                            |
+| `queryParamCodec`, `QueryParamsCodec`, `queryParamsDebounce`, `queryParamsThrottle`, `withQueryParamsDefaults`, `QueryParamsDefaults`                    | Built-in URL codecs, URL write rate limits and app-wide `queryParams` defaults     | [queryParams](/guide/state/url-state#built-in-codecs)                                                                         |
+| `RouteCheckedDI`, `CanRun`                                                                                                                               | Compile-time DI check for a routed component                                       | [Setup](/guide/routing/setup)                                                                                                 |
+| `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                                  | Pins a child collection to its mount                                               | [Scaling routes](/guide/routing/scaling)                                                                                      |
+| `CraftRouteLazyLoadHelpers.withRetry`                                                                                                                    | Retryable lazy `loadComponent` / `loadChildren`                                    | [Setup](/guide/routing/setup)                                                                                                 |
+| `provideCraftRouter`, `provideCraftLoading`                                                                                                              | Router with craft loading features                                                 | [Pending UI](/guide/routing/pending-ui)                                                                                       |
+| `withHashLocation`                                                                                                                                       | Keep client routes after `#` for fixed-path static hosting                         | [Hash location](/guide/routing/hash-location)                                                                                 |
+| `withA11yNavigationFocus`, `CraftTitleStrategy`                                                                                                          | Focus after nav; route `title` → document                                          | [Accessibility](/guide/components/accessibility)                                                                              |
+| `craftRouteHead`, `CraftRouteHead`, `CraftRouteHeadDefinition`, `CraftRouteHeadFactory`, `CraftJsonObject`, `CraftJsonValue`, `provideCraftPublicOrigin` | The `head` of a route and the origin that completes its URLs                       | [Head per route](/guide/routing/head)                                                                                         |
+| `heading`, `headingSection`, `headingRoot`, `skipLink`, `liveRegion`, `fieldControl`, `disclosureControl`, `buttonControl`, `clickFocus`                 | Relative outline, skip link, live regions, accessible control props, focus         | [Accessibility](/guide/components/accessibility)                                                                              |
+| `withErrorComponent`, `withRouteLoadError`, `withTransitionTimings`                                                                                      | Router features                                                                    | [Route load errors](/guide/routing/route-load-errors)                                                                         |
+| `CraftRouterOutlet`                                                                                                                                      | Non-blocking outlet                                                                | [Pending UI](/guide/routing/pending-ui)                                                                                       |
+| `CraftRouterLink`                                                                                                                                        | Type-safe navigation target                                                        | [Setup](/guide/routing/setup)                                                                                                 |
+| `withScrollRestoration`, `CraftScrollRestorationFeature`                                                                                                 | Router feature: scroll back on Back/Forward                                        | [Navigation behaviour](/guide/routing/navigation-behaviour#restore-the-scroll-on-back-forward-withscrollrestoration)          |
+| `CraftNavigationBlocker`, `CraftNavigationBlockerOptions`                                                                                                | Handle and options of `router.block`, which holds back a navigation                | [Navigation behaviour](/guide/routing/navigation-behaviour#block-a-navigation-router-block)                                   |
+| `CraftSearchMiddleware`, `applyCraftSearchMiddleware`                                                                                                    | Retain / strip rules for search params (`retainSearchParams`, `stripSearchParams`) | [Navigation behaviour](/guide/routing/navigation-behaviour#search-params-a-link-carries-retainsearchparams-stripsearchparams) |
+| `assertExhaustiveRouteExceptions`                                                                                                                        | Exhaustiveness proof for route exceptions                                          | [Exceptions](/guide/concepts/exceptions)                                                                                      |
 
 ## Server functions
 
 Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`.
 
-| Symbol                                                    | What it does                                                         | Page                                            |
-| --------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------- |
-| `serverFunction`, `portableServerFunction`                | Declares a server function and its transport contract                | [Server functions](/guide/app/server-functions) |
-| `craftMiddleware`, `craftRequestContext`, `clientContext` | Server middlewares and the request context they verify               | [Server functions](/guide/app/server-functions) |
-| `serverLayer`, `createServer`, `createHttpServer`         | Assembles the functions and serves them over HTTP, Lambda or Workers | [Server functions](/guide/app/server-functions) |
-| `createServerFunctionClient` (`@craft-ts/core`)           | Calls server functions from the browser with typed failures          | [Server functions](/guide/app/server-functions) |
+| Symbol                                                                                                                                             | What it does                                                         | Page                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `serverFunction`, `portableServerFunction`                                                                                                         | Declares a server function and its transport contract                | [Server functions](/guide/app/server-functions)                          |
+| `craftMiddleware`, `craftRequestContext`, `clientContext`                                                                                          | Server middlewares and the request context they verify               | [Server functions](/guide/app/server-functions)                          |
+| `serverLayer`, `createServer`, `createHttpServer`                                                                                                  | Assembles the functions and serves them over HTTP, Lambda or Workers | [Server functions](/guide/app/server-functions)                          |
+| `createServerFunctionClient` (`@craft-ts/core`)                                                                                                    | Calls server functions from the browser with typed failures          | [Server functions](/guide/app/server-functions)                          |
+| `ServerFunctionUploadOptions`                                                                                                                      | Bounds the large request bodies a registry reads at once             | [Large request bodies](/guide/app/server-functions#large-request-bodies) |
+| `fileField`, `FileField`, `FileFieldOptions`, `ServerFunctionFile`, `ServerFunctionFiles`                                                          | Declares the files a server function takes, and what it receives     | [File uploads](/guide/app/file-uploads)                                  |
+| `ServerFunctionFileError`, `ServerFunctionFileErrorCode`                                                                                           | The refusal of a file, with its code, status and declared field      | [File uploads](/guide/app/file-uploads#what-is-checked-and-when)         |
+| `ServerFunctionFileInputs`, `ServerFunctionContractFileInputs`, `ServerFunctionDistinctFileKeys`, `ServerFunctionReceivedFiles`                    | Types of the files on the caller and handler sides                   | [File uploads](/guide/app/file-uploads#call-it)                          |
+| `createServerForms`, `serverForm`, `ServerForms`, `ServerFormsOptions`, `ServerForm`, `ServerFormFieldKind`, `ServerFormPage`, `ServerFormOutcome` | Serves forms that work without JavaScript, with their signed token   | [Forms without JavaScript](/guide/app/forms-without-javascript)          |
+| `formProps`, `formResult`, `CraftFormProps`, `CraftFormResult`, `CraftFormResultOf`, `CraftFormRender`, `CRAFT_FORM_ENDPOINT` (`@craft-ts/core`)   | The attributes of such a form, and what the server refused           | [Forms without JavaScript](/guide/app/forms-without-javascript#the-form) |
 
 ## Server rendering
 
@@ -42713,6 +43992,7 @@ parameter with a Standard Schema. The package imports core for types only.
 | `number`, `integer`, `percent`, `compactNumber`, `money`, `dateShort`, `dateLong`, `dateTime`, `relativeTime` | The shipped semantic tokens, formatted through `Intl`                                | [Tokens](/guide/i18n/tokens)                                          |
 | `defineToken`, `defineTokenFactory`, `formatters`, `TokenFormatter`, `FormatterContext`                       | Project tokens, and the factory the shipped ones are built from                      | [Tokens](/guide/i18n/tokens)                                          |
 | `createI18nRuntime`, `I18nRuntime.translate` / `I18nRuntime.t`, `I18nRuntime.setLocale`, `I18nRuntime.locale` | The runtime and its one active locale                                                | [The runtime](/guide/i18n/runtime)                                    |
+| `alternatesFor`                                                                                               | One path per declared language, for the `alternates` of a route `head`               | [Head per route](/guide/routing/head#languages)                       |
 | `TranslationDependencies`, `StaticTranslationKey`                                                             | The services a message resolves, and the keys `t` can render alone                   | [The runtime](/guide/i18n/runtime#di-inside-a-translation)            |
 | `TokenSchema`, `TokenSchemaInput`, `TokenSchemaOutput`, `TokenFactory`                                        | Declaring a parameter with a Standard Schema                                         | [Tokens](/guide/i18n/tokens)                                          |
 | `I18nRuntime.bind`, `createReactiveTranslator`                                                                | A translator that re-reads when the locale state changes                             | [The runtime](/guide/i18n/runtime#reactive-translation)               |
@@ -43282,6 +44562,130 @@ Services and primitives are identified by their runtime name, so two views canno
 both declare a state called `filters`: prefix the name with its feature
 (`ordersFilters`). The architecture suite checks it with
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
+
+## Upgrading to 0.20
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### `createServer` serves only functions declared `exposure: 'client'`
+
+`createServer({ functions })` used to serve over HTTP every function it
+received, including those left to the default `exposure: 'server'`. It now
+throws at start-up and names them. Check each one before changing it, since it
+was callable from the web until now.
+
+```typescript
+// Before: both functions were served over HTTP
+serverFunction('orders.list', inputSchema, { output: ordersSchema });
+createServer({ functions: [listOrders, purgeOrders] });
+```
+
+For a function a browser calls, declare it:
+
+```typescript
+serverFunction('orders.list', inputSchema, {
+  exposure: 'client',
+  output: ordersSchema,
+});
+```
+
+A client-exposed function also needs its `output` schema, or the
+`craft-ts/require-server-function-codec` rule reports it.
+
+Move a function that only the server calls to `internalFunctions`, which
+`invoke` runs and `handle` never does:
+
+```typescript
+createServer({
+  functions: [listOrders],
+  internalFunctions: [purgeOrders],
+});
+```
+
+See [What HTTP serves](/guide/app/server-functions#what-http-serves).
+
+### A route `title` is a string
+
+A function `title` no longer compiles, and is refused when the routes are
+declared. A computed title is now the `title` of the route `head`.
+
+```typescript
+// Before
+craftRoute('account', {
+  component: AccountPage,
+  title: () => accountTitle(),
+});
+```
+
+```typescript
+// After
+craftRoute('account', {
+  component: AccountPage,
+  head: craftRouteHead(function* () {
+    return { title: accountTitle() };
+  }),
+});
+```
+
+`head` is synchronous. An `async` title becomes a query of the route, which
+`head` reads: see [Head per route](/guide/routing/head). A server render writes
+what `head` declares in `headHtml`, to insert in the `<head>` of the document.
+
+### An abandoned `query` load aborts its requests
+
+When a `query` load is superseded, cancelled or destroyed, its server function
+call and its `GET` and `HEAD` requests made with `CraftHttpClient` are now
+aborted, and the load publishes nothing. A server function that writes must be
+called from a `mutation` or an `asyncProcess`, which do not abort it:
+
+```typescript
+// Before: a write inside a query
+query({
+  params: () => orderId(),
+  loader: function* ({ params }) {
+    return yield* markOrderAsRead({ id: params });
+  },
+});
+```
+
+```typescript
+// After
+mutation({
+  method: (id: string) => id,
+  loader: function* ({ params }) {
+    return yield* markOrderAsRead({ id: params });
+  },
+});
+```
+
+A load you abort no longer leaves an exception on the query, even when the
+request has `signal: abortSignal`. A custom server function transport receives
+the signal as a second argument and has to pass it on:
+
+```typescript
+// Before
+provideServerFunctionTransport((request) => send(request));
+
+// After
+provideServerFunctionTransport((request, signal) => send(request, signal));
+```
+
+See [Cancelling a load](/guide/state/server-state#cancelling-a-load).
+
+### Smaller changes
+
+- The `graphHash` of an architecture catalogue no longer depends on the
+  directory of the checkout. Run your architecture tests once and commit the
+  regenerated `catalog.ts`. A folder layout approved with `craft attest` has to
+  be approved again.
+- HTTP traces, recordings and replay reduce a file or binary value to its size
+  and declared type, mask its name and omit `FormData` values. Record again the
+  traces that hold such values.
+- `createHttpServer` logs a client that left as `http.request.aborted`, at the
+  `info` level, instead of `http.request.failed`. Update the alerts that count
+  on the second one.
+- The `maxHtmlBytes` limit of `renderCraft` now also counts `headHtml`.
 
 ## Upgrading to 0.19
 

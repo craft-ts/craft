@@ -308,6 +308,77 @@ do not put the work in a guard: use `asyncProcess`, `query` or `mutation`, then
 model the `pending`, success and failure outcomes as explicit machine steps. An
 asynchronous decision is a workflow state.
 
+## Leave a step after a delay
+
+`stepHeldFor(step, ms)` from `@craft-ts/stream` emits once the machine has been
+on `step` for `ms` milliseconds. Listen to it in the step the machine must go
+to:
+
+```ts
+import {
+  craftStateMachine,
+  initStateMachine,
+  on$,
+  source$,
+  transitionStep,
+} from '@craft-ts/core';
+import { stepHeldFor } from '@craft-ts/stream';
+
+const createProfileEditor = () =>
+  craftStateMachine(
+    'profileEditor',
+    function* () {
+      yield* source$<void, 'edit$'>('edit$');
+      yield* source$<void, 'saved$'>('saved$');
+    },
+    function* (context, transit) {
+      return {
+        reading: transitionStep(function* () {
+          yield* initStateMachine(() => transit());
+          // Back to reading once "saved" has been shown for 2 seconds.
+          yield* on$(stepHeldFor('saved', 2_000), () => transit());
+        }),
+        editing: transitionStep(function* () {
+          yield* on$(context.edit$, () => transit());
+        }),
+        saved: transitionStep(function* () {
+          yield* on$(context.saved$, () => transit());
+        }),
+      };
+    },
+    function* () {
+      return {};
+    },
+  );
+```
+
+- The delay starts when the machine enters `step`, and is cancelled when it
+  leaves. Entering the step again starts a new, full delay.
+- A transition to the current step does nothing, so it does not restart the
+  delay.
+- It fires once per entry: if a guard refuses the move, the machine stays.
+- After a restoration (history, session), the full delay starts again: the time
+  already spent on the step is not restored. Going back in the history to a
+  timed step therefore arms its delay again, and moving on then drops the forward
+  history.
+- A server render starts no delay and does not wait for it.
+- A step name the machine does not declare is a type error that names it.
+
+::: warning
+Do not delay the event that entered the step:
+
+```ts
+yield* on$(context.saved$.pipe(delay(2_000)), () => transit());
+```
+
+This delay knows nothing about the machine. If the user starts editing again
+after 500 ms, it still fires and moves them back to `reading`. A guard on the
+current step is not enough either: leaving `saved` and entering it again lets the
+first delay end the second visit early. The
+[`no-delayed-transition`](/guide/routing/oxlint-rules#no-delayed-transition)
+rule reports this.
+:::
+
 ## Composition and extensions
 
 The final machine insertion has the same role as an insertion on `state`,
@@ -372,6 +443,7 @@ primitives in its context when the workflow needs them.
 | `transitionStep`         | Declares how one step is entered                       |
 | `transit()`              | Creates an attempt to enter the surrounding step       |
 | `initStateMachine`       | Declares the attempt that establishes the initial step |
+| `stepHeldFor`            | Emits when a step has been held for a delay            |
 | `transitionGuard`        | Accepts or rejects a transition attempt                |
 | `currentStep`            | Reactive union of step names                           |
 | `currentStepWithContext` | Reactive discriminated union of step contexts          |

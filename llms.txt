@@ -75,6 +75,8 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/a
 - [App start](https://craft-ts.github.io/craft/guide/app/app-start.md): onAppStart declares work that must run — and finish — before the application renders, owned by the service that needs it rather than by a global bootstrap file.
 - [Lazy services](https://craft-ts.github.io/craft/guide/app/lazy-services.md): craftLazy(load) code-splits a service, the way loadComponent code-splits a component — and reuses the same retry and cache-busting engine.
 - [Public and protected server functions](https://craft-ts.github.io/craft/guide/app/server-functions.md): serverFunction is a transport contract.
+- [File uploads](https://craft-ts.github.io/craft/guide/app/file-uploads.md): A server function takes files when it declares them in files, next to its input schema.
+- [Forms without JavaScript](https://craft-ts.github.io/craft/guide/app/forms-without-javascript.md): A form of a server-rendered page can reach its server function before the application hydrates, or with JavaScript turned off.
 - [craftRegisterFor](https://craft-ts.github.io/craft/guide/app/register.md): craftRegisterFor exposes, within a Craft injection scope, the services, components and directives that are currently alive in it.
 - [Target wrapper](https://craft-ts.github.io/craft/guide/app/target-wrapper.md): provideCraftTargetWrapper wraps the registration of every Craft component or directive created in the current injector, giving you a hook at the moment each one comes to life.
 
@@ -86,7 +88,8 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/a
 - [Route guards](https://craft-ts.github.io/craft/guide/routing/guards.md): A guard is a bare function* on canActivate / canMatch.
 - [Route exception handling](https://craft-ts.github.io/craft/guide/routing/exception-handling.md): When a guard, a matcher or a held query (holdUntil) raises a declared exception, this page is where you say what happens next: redirect, render a dedicated component, stay put, or carry on.
 - [Non-blocking navigation](https://craft-ts.github.io/craft/guide/routing/pending-ui.md): By default, a slow guard or a slow held query (holdUntil) can leave the current screen unchanged with no feedback.
-- [Leaving a page, scroll and search params](https://craft-ts.github.io/craft/guide/routing/navigation-behaviour.md): Three router behaviours that no route declaration states by itself: keeping the user on a page with unsaved work, giving Back/Forward their scroll position back, and deciding which search params a …
+- [Head per route](https://craft-ts.github.io/craft/guide/routing/head.md): A route says what its document is called, what describes it and which address is the canonical one.
+- [Leaving a page, scroll and search params](https://craft-ts.github.io/craft/guide/routing/navigation-behaviour.md): While a page is waited for, the links leading to it carry data-status="pending": see the pending link.
 - [Global error component](https://craft-ts.github.io/craft/guide/routing/global-error-component.md): One component, declared once, for every failure a route decided not to handle locally.
 - [Route load errors](https://craft-ts.github.io/craft/guide/routing/route-load-errors.md): This is the failure mode nothing else covers: the route is valid, the guards passed, and the JavaScript chunk itself never arrives — a stale hash after a deploy, a flaky network, an offline user.
 - [Scaling routes](https://craft-ts.github.io/craft/guide/routing/scaling.md): RouteCheckedDI validates one routed component at a time.

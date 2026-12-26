@@ -3,6 +3,9 @@ url: https://craft-ts.github.io/craft/guide/routing/navigation-behaviour.md
 ---
 # Leaving a page, scroll and search params
 
+While a page is waited for, the links leading to it carry
+`data-status="pending"`: see [the pending link](/guide/routing/pending-ui#the-link-that-was-followed-data-status-pending).
+
 Three router behaviours that no route declaration states by itself: keeping the
 user on a page with unsaved work, giving Back/Forward their scroll position
 back, and deciding which search params a link carries.

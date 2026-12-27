@@ -27,7 +27,8 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/a
 - [Live page MCP](https://craft-ts.github.io/craft/guide/ai/dev-page.md): The running development tab publishes its named controls.
 - [Guided resume](https://craft-ts.github.io/craft/guide/ai/guided-resume.md): Resume a recorded debug session in the live app: an AI reads what the person did up to an event, brings a fresh tab to the same state, hands the tab back for what only the person can do (signing in…
 - [Send application context to AI](https://craft-ts.github.io/craft/guide/ai/send-context-webhook.md): provideSendContextToAi (from @craft-ts/ai) adds a developer-oriented context inspector to a Craft application.
-- [Agent demo: from a user's report to a proven fix](https://craft-ts.github.io/craft/guide/ai/agent-demo.md): This demo shows, on the e-commerce example (apps/demo-ecommerce), what CraftTS gives an AI agent that other stacks cannot: a bug a person met in the browser, found down to its line and proven fixed…
+- [Agent demo: from a user's report to a checked fix](https://craft-ts.github.io/craft/guide/ai/agent-demo.md): This demo shows, on the e-commerce example (apps/demo-ecommerce), what CraftTS gives an AI agent: a bug a person met in the browser, found down to its line and checked against their own recording w…
+- [Recording and privacy](https://craft-ts.github.io/craft/guide/ai/recording-and-privacy.md): Session recording is opt-in: no session is recorded until your application provides one of these two providers from @craft-ts/ai.
 
 ## Overview
 
@@ -57,7 +58,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/a
 - [Reacting to mutations](https://craft-ts.github.io/craft/guide/state/react-on-mutation.md): insertReactOnMutation declares the link between a write and the reads it affects: patch the query optimistically, reload it, or both — without calling refetch() from the mutation's call site.
 - [Collections](https://craft-ts.github.io/craft/guide/state/collections.md): insertEntities generates typed collection methods — add, remove, update, upsert — directly on a primitive holding an array of entities, including arrays nested inside an object.
 - [Collection utilities](https://craft-ts.github.io/craft/guide/state/collections-utils.md): The immutable array helpers behind insertEntities — addOne, updateMany, upsertOne and friends.
-- [Persistence and cache](https://craft-ts.github.io/craft/guide/state/persistence.md): insertQueryCache is the one insertion that decides how long a primitive's value is fresh, how long an unused entry is kept in memory, and — when you give it an identity — whether the value is saved…
+- [Persistence and cache](https://craft-ts.github.io/craft/guide/state/persistence.md): Two insertions, one engine: Primitive Insertion What it does query insertQueryCache A cache: freshness, memory lifetime and, with an identity, storage.
 - [GlobalPersisterHandler](https://craft-ts.github.io/craft/guide/state/persistence-handler.md): Clears everything @craft-ts has persisted through the active StoragePersister, in one call.
 - [Pagination placeholders](https://craft-ts.github.io/craft/guide/state/pagination-placeholder.md): insertPaginationPlaceholderData keeps the previous page on screen while the next one loads, so paging through a list never flashes an empty state.
 - [Schema validation](https://craft-ts.github.io/craft/guide/state/schema-validation.md): Primitives accept any schema implementing StandardSchemaV1, so Zod, Valibot, ArkType, Effect Schema or a hand-written schema all work — and none of them becomes a dependency of @craft-ts.
@@ -77,6 +78,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/a
 - [Public and protected server functions](https://craft-ts.github.io/craft/guide/app/server-functions.md): serverFunction is a transport contract.
 - [File uploads](https://craft-ts.github.io/craft/guide/app/file-uploads.md): A server function takes files when it declares them in files, next to its input schema.
 - [Forms without JavaScript](https://craft-ts.github.io/craft/guide/app/forms-without-javascript.md): A form of a server-rendered page can reach its server function before the application hydrates, or with JavaScript turned off.
+- [Content Security Policy and Trusted Types](https://craft-ts.github.io/craft/guide/app/content-security-policy.md): A Content Security Policy (CSP) is a response header that tells the browser what a page may load and run.
 - [craftRegisterFor](https://craft-ts.github.io/craft/guide/app/register.md): craftRegisterFor exposes, within a Craft injection scope, the services, components and directives that are currently alive in it.
 - [Target wrapper](https://craft-ts.github.io/craft/guide/app/target-wrapper.md): provideCraftTargetWrapper wraps the registration of every Craft component or directive created in the current injector, giving you a hook at the moment each one comes to life.
 
@@ -97,6 +99,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/a
 ## Components & templates
 
 - [Components](https://craft-ts.github.io/craft/guide/components.md): A Craft component is a function, not a class.
+- [Generic components](https://craft-ts.github.io/craft/guide/components/generic-components.md): craftGenericComponent declares a component whose template has type parameters.
 - [Typed CSS variables](https://craft-ts.github.io/craft/guide/components/css-variables.md): A component's styling API is a set of typed custom properties declared with cssVars in its sheet.
 - [Fine-grained reactivity](https://craft-ts.github.io/craft/guide/components/fine-grained-reactivity.md): Craft templates are reactive at the binding level.
 - [Progressive rendering with scheduleFor](https://craft-ts.github.io/craft/guide/components/schedule-for.md): forNode renders synchronously by default.
@@ -171,7 +174,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/a
 - [Queries and mutations must reach server state](https://craft-ts.github.io/craft/guide/testing/architecture/server-state-loader.md): assertQueryMutationHasServerState verifies that query and mutation loaders reach an approved server-state boundary, such as CraftHttpClient or a client-exposed server-function family: export functi…
 - [Primitive loader requirements](https://craft-ts.github.io/craft/guide/testing/architecture/primitive-loader-requirements.md): assertPrimitiveLoaderRequirements is the configurable form of the server-state rule.
 - [Query params belong to their route](https://craft-ts.github.io/craft/guide/testing/architecture/query-params-route-ownership.md): export function keepQueryParamsRouteOwned(graph: ArchitectureGraph) { assertQueryParamsRouteOwnership(graph.graph); } assertQueryParamsRouteOwnership keeps URL-backed state within the route that ow…
-- [Unique runtime entity names](https://craft-ts.github.io/craft/guide/testing/architecture/runtime-entity-names.md): export function keepRuntimeEntityNamesUnique(graph: ArchitectureGraph) { assertRuntimeEntityNamesUnique(graph.graph); } assertRuntimeEntityNamesUnique requires every Craft service and every primiti…
+- [Unique runtime entity names](https://craft-ts.github.io/craft/guide/testing/architecture/runtime-entity-names.md): export function keepRuntimeEntityNamesUnique(graph: ArchitectureGraph) { assertRuntimeEntityNamesUnique(graph.graph); } assertRuntimeEntityNamesUnique requires every Craft service to have a distinc…
 - [Every state axis is fed by schema data](https://craft-ts.github.io/craft/guide/testing/architecture/state-axis-schema-bound.md): state-axis-schema-bound reports a data-* axis (defineStateAxis) that no derived data case drives.
 
 ## Tooling
@@ -226,6 +229,7 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/a
 - [Migrating an existing application](https://craft-ts.github.io/craft/resources/migration.md): Already using CraftTS?
 - [Migrating to _tag and providedIn](https://craft-ts.github.io/craft/guide/migration/wave-1-tag-and-provided-in.md): Two renames on the public API: // exceptions craftException({ code: 'UserNotFound' }, payload) craftException({ _tag: 'UserNotFound' }, payload) // after // services craftService({ name: 'UserApi',…
 - [Migrating insertions to yields](https://craft-ts.github.io/craft/guide/migration/insertions-yield.md): Insertions used to return an object, in several syntaxes: an arrow function returning an object literal, a generator returning one, or a craftPipe call.
+- [0.21: production builds are no longer taken for development](https://craft-ts.github.io/craft/guide/migration/production-mode.md): Up to 0.20, a browser has no process, and isCraftDevMode() read that as development: a built app ran with the development checks, unless it set the mode itself.
 - [Benchmarks](https://craft-ts.github.io/craft/resources/benchmarks.md): How fast CraftTS mounts, updates and tears down a page, measured against SolidJS and plain DOM code, how the numbers were taken, and how to take them again.
 - [Press Kit](https://craft-ts.github.io/craft/resources/press-kit.md): Resources and information about @craft-ts/core for articles, presentations, and sharing.
 - [Backlog](https://craft-ts.github.io/craft/resources/backlog.md): [ ] For query/mutation/AsyncProcess insertions, expose a set and state similar to other primitive states that will simplify creating reusable insertions.
@@ -237,4 +241,4 @@ After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/a
 - [Resource params should prefer URL-backed state](https://craft-ts.github.io/craft/guide/testing/architecture/resource-params-query-state.md): assertResourceParamsPreferQueryParams rejects query and asyncProcess params that depend on a local state.
 - [Unused primitive methods](https://craft-ts.github.io/craft/guide/testing/architecture/unused-primitive-method.md): assertNoUnusedPrimitiveMethods requires every method exposed by a primitive insertion to have at least one call site in the project.
 - [Folder layout](https://craft-ts.github.io/craft/guide/testing/folder-layout.md): Every file of a CraftTS app has one folder it belongs in, and that folder is computed from the app's imports — not from file names, and not from where the file sits today.
-- [/](https://craft-ts.github.io/craft/): Packages The toolkit is split into focused packages.
+- [/](https://craft-ts.github.io/craft/): import { button, craftComponent, div, p } from '@craft-tscomponent'; import { craftComputed, craftMethod, craftService, state, withProviders, } from '@craft-ts/core'; const { Cart, provideCart } = …

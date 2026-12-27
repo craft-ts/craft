@@ -73,6 +73,108 @@ yield* craftMethod('choosePhoto', (event: Event) =>
 A persisted form is saved as JSON, which does not keep a `File`: the user picks
 it again after a reload.
 
+## Preview a chosen image {#preview}
+
+The renderer refuses `blob:` and `data:` image URLs. Open them for `<img src>`
+with `allowLocalImages`:
+
+```ts
+import {
+  craftComponent,
+  div,
+  img,
+  input,
+  safeLocalImageUrl,
+} from '@craft-ts/component';
+import {
+  craftComputed,
+  craftEffect,
+  craftMethod,
+  craftService,
+  craftUse,
+  provideCraftSecurityPolicy,
+  state,
+  withProviders,
+} from '@craft-ts/core';
+
+const previewTypes = ['image/png', 'image/jpeg', 'image/webp'];
+
+const chosenFile = ({ target }: Event) =>
+  target instanceof HTMLInputElement ? target.files?.[0] : undefined;
+
+const { PhotoChoice, providePhotoChoice } = craftService(
+  { name: 'PhotoChoice', providedIn: 'toProvide' },
+  function* () {
+    const photo = yield* state(
+      'photo',
+      undefined as File | undefined,
+      function* ({ set, state: current }) {
+        yield* craftMethod('choose', (file: File | undefined) => set(file));
+        yield* craftComputed('url', function* () {
+          const file = yield* current();
+          return file && previewTypes.includes(file.type)
+            ? URL.createObjectURL(file)
+            : undefined;
+        });
+      },
+    );
+
+    // Runs again when the URL changes, and cleans up with the service.
+    yield* craftEffect('releaseUrl', function* () {
+      return (onCleanup) => {
+        const current = craftUse(photo.url());
+        onCleanup(() => {
+          if (current) URL.revokeObjectURL(current);
+        });
+      };
+    });
+  },
+);
+
+export const PhotoField = craftComponent('PhotoField', () =>
+  div([
+    input('photo', {
+      type: 'file',
+      accept: previewTypes.join(','),
+      'aria-label': 'Photo',
+      *change(event: Event) {
+        yield* PhotoChoice.photo.choose(chosenFile(event));
+      },
+    }),
+    img({
+      alt: 'Chosen photo',
+      *src() {
+        return safeLocalImageUrl(yield* PhotoChoice.photo.url());
+      },
+    }),
+  ]),
+).pipe(withProviders(() => [providePhotoChoice()]));
+
+export const providers = [
+  provideCraftSecurityPolicy({ dom: { allowLocalImages: true } }),
+];
+```
+
+`safeLocalImageUrl` accepts only these URLs, and leaves an absent one absent.
+`safeUrl` and `safeResourceUrl` refuse them.
+
+On the server, give the same option to the security middleware, so that the
+Content Security Policy lets `blob:` images load:
+
+```ts
+import { createSecurityMiddleware } from '@craft-ts/core/server';
+
+createSecurityMiddleware({ allowLocalImages: true });
+```
+
+Only `<img src>` changes. It takes a `blob:` URL, or a base64 `data:` URL of a
+PNG, JPEG, GIF, WebP or AVIF image. A `data:` SVG is still refused.
+
+::: warning
+Craft cannot check what a `blob:` URL holds. Create one only for a file whose
+type you accept, never for an SVG, and release it with `URL.revokeObjectURL`.
+:::
+
 ## Read it on the server
 
 The handler receives, under `files`:

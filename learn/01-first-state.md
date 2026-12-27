@@ -111,7 +111,7 @@ import {
   div,
   span,
 } from '@craft-ts/component';
-import { deepYieldable } from '@craft-ts/core';
+import { deepYieldable, emitOutput } from '@craft-ts/core';
 
 type User = { name: string };
 
@@ -131,7 +131,7 @@ const UserCard = craftComponent(
         {
           type: 'button',
           *click() {
-            onRemove(yield* user());
+            yield* emitOutput(onRemove, yield* user());
           },
         },
         'Remove',
@@ -142,7 +142,8 @@ const UserCard = craftComponent(
 ```
 
 An `Input<T>` is a yieldable reader: `yield* user()` reads the current value, and
-`deepYieldable` keeps `user.name` a reader. An `Output<H>` is a plain callback.
+`deepYieldable` keeps `user.name` a reader. An `Output<H>` is a callback: call it
+with `yield* emitOutput(onRemove, value)`.
 At the call site you pass the reader itself, as in
 `UserCard({ user: task, onRemove })`.
 

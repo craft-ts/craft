@@ -23,7 +23,7 @@ import {
   craftMethod,
   craftPipe,
   insertSelect,
-  insertQueryCache,
+  insertPersisted,
   state,
 } from '@craft-ts/core';
 ```
@@ -139,7 +139,7 @@ state(
 state('cells', initialCells, function* (context) {
   yield* craftPipe(
     context,
-    insertQueryCache(craftUnique({
+    insertPersisted(craftUnique({
       storeName: 'app',
       key: 'cells',
     })),

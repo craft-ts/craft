@@ -83,4 +83,3 @@ Created and maintained by Romain Geffrault.
 ## Contact
 
 - **Issues**: [GitHub Issues](https://github.com/craft-ts/craft-ts/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/craft-ts/craft-ts/discussions)

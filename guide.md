@@ -1,5 +1,6 @@
 ---
 url: https://craft-ts.github.io/craft/guide.md
+description: The CraftTS guide, organised by task, with the pages to read first.
 ---
 # Guide
 

@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/concepts/generators.md
+description: "Why CraftTS uses generators: each yield* records a dependency in
+  the type, so the compiler and the tests can see it."
 ---
 # Generators and `yield*`
 

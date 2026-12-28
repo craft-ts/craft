@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/routing/setup.md
+description: Set up routes so that a missing provider, a misspelled input or a
+  route that points at nothing fails the type check.
 ---
 # Routing setup
 
@@ -67,9 +69,14 @@ type _CanRunApp = CanRun<_CheckAppDI>;
 If a route depends on a service that is not provided, or if a routed component expects an input that
 the route does not supply, `_CanRunApp` turns that mismatch into a TypeScript error in the routes file.
 
+The message names the correction when `withProviders` is one. It gives none for a service whose
+provider takes an argument (a `$provided` input, an `abstract` service, a value the route creates),
+for a `manuallyProvidedAtRoot` or `appStart` service, or for a name that is not an identifier. The
+helper named is the one `craftService` returns: if you renamed it while destructuring, use your name.
+
 Typical errors look like:
 
-- `The Counter service is not provided in path: "some-path"`
+- `Missing provider for the Counter service in path: "some-path". Fix: withProviders(() => [provideCounter()])`
 - `Input "userId" is not provided in path: "some-path"`
 
 ## 2. Define routes with `craftRoute` and collect them with `craftRoutes`

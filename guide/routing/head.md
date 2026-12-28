@@ -3,9 +3,9 @@ url: https://craft-ts.github.io/craft/guide/routing/head.md
 ---
 # Head per route
 
-A route says what its document is called, what describes it and which address
-is the canonical one. The server writes it into `<head>`, and the browser keeps
-it up to date as the visitor navigates.
+A route says what its document is called, what describes it, which address is
+the canonical one and in which language it is. The server renders it, and the
+browser keeps it up to date as the visitor navigates.
 
 ```ts
 craftRoute('animals', {
@@ -21,6 +21,7 @@ craftRoute('animals', {
 | Field         | What it writes                                                     |
 | ------------- | ------------------------------------------------------------------ |
 | `title`       | `<title>`                                                          |
+| `lang`        | `<html lang="…">`                                                  |
 | `description` | `<meta name="description">`                                        |
 | `canonical`   | `<link rel="canonical">`, from a path or an absolute `http(s)` URL |
 | `alternates`  | one `<link rel="alternate" hreflang="…">` per language             |
@@ -34,6 +35,36 @@ reactive as long as its route is on screen.
 The wrapper is required: a bare generator does not compile, and is refused when
 the routes are declared. It also brings the code that writes the head, so an
 application with no `head` does not ship it.
+
+## The language of the page
+
+The deepest route that gives a `lang` wins, and an empty string counts as none.
+When no route on screen gives one, the `lang` the document had before comes back.
+After a server render that is the one the server wrote: give a `lang` to a root
+route. While no route gives a `lang`, `<html lang>` is never touched.
+
+`lang` is not linked to `@craft-ts/i18n`: give it the active language yourself,
+from the state that holds it (see
+[Reactive translation](/guide/i18n/runtime#reactive-translation)). The document
+follows it.
+
+```ts
+import { state } from '@craft-ts/core';
+
+export const { Language } = craftService(
+  { name: 'Language', providedIn: 'global' },
+  function* () {
+    yield* state('active', 'fr' as 'fr' | 'en');
+  },
+);
+
+export const localizedHead = craftRouteHead(function* () {
+  return { lang: yield* (yield* Language()).active() };
+});
+```
+
+The browser writes the attribute. On the server, your application writes
+`<html>`: see [The server render](#the-server-render). No `dir` is written.
 
 ## Open Graph
 
@@ -110,6 +141,7 @@ export const { shelterRoutes } = craftRoutes('shelter', [
     head: craftRouteHead(function* () {
       const animal = yield* (yield* AnimalDetails()).animal.settledValue();
       return {
+        lang: 'en',
         title: `${animal.name} | Shelter`,
         description: animal.summary,
         canonical: `/animals/${animal.id}`,
@@ -143,6 +175,13 @@ query when the server has to write it.
 
 `renderCraft` returns `headHtml` next to `html`. It is evaluated once the data
 is ready, escaped, and counted in `maxHtmlBytes`. Hydration reuses these tags.
+The browser writes its own head only once hydration is over, even when your
+server left `headHtml` out.
+
+It also returns `htmlLang`, `undefined` when no route gives a `lang`. Craft
+does not change your document, and this value is **not escaped**: escape it as
+any attribute value. Craft exports no function for that. A language tag holds
+only letters, digits and hyphens, so refusing anything else is enough.
 Pass the security policy of the application: without one, no data is transferred
 to the browser.
 
@@ -154,14 +193,16 @@ export async function renderDocument(
   cspNonce: string,
   securityPolicy: CraftSecurityPolicyInput,
 ) {
-  const { html, headHtml } = await renderCraft({
+  const { html, headHtml, htmlLang } = await renderCraft({
     config,
     url,
     cspNonce,
     securityPolicy,
   });
+  // `htmlLang` is not escaped. A language tag holds nothing but these characters.
+  const lang = htmlLang?.match(/^[a-z\d-]+$/i)?.[0] ?? 'en';
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
   <head>
     <meta charset="UTF-8" />
     ${headHtml}

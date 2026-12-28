@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/create-project.md
+description: "Create a CraftTS application with craft create: routing, a typed
+  API example, linting, tests and architecture checks."
 ---
 # Create a CraftTS project
 

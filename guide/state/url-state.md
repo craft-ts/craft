@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/state/url-state.md
+description: Keep filters or pagination in the query string with queryParams,
+  and read path segments with pathParams.
 ---
 # URL state: `queryParams` and `pathParams`
 

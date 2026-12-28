@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/resources/benchmarks.md
+description: Mount, update and teardown times of CraftTS compared with SolidJS
+  and plain DOM code, with the method and its limits.
 ---
 # Benchmarks
 

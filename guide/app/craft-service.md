@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/app/craft-service.md
+description: Declare a service with a name and a scope, expose its primitives,
+  and compose it with other services.
 ---
 # craftService
 
@@ -341,7 +343,8 @@ Dependencies used only inside that callback are still tracked on the parent serv
 ## Pitfalls
 
 **Reaching for `global` by default.** A global service is a singleton for the
-whole app, whether or not that was intended. Start at `function` — see
+whole app, whether or not that was intended. Use `toProvide` for state or
+context, and `function` for reusable per-call logic — see
 [Service scopes](/guide/app/service-scopes).
 
 **`toProvide` without the provider.** A missing provider fails at runtime, unless

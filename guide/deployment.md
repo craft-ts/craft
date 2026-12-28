@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/deployment.md
+description: Describe a deployment in a typed manifest, check it and hand it to
+  a provider. This tooling is experimental.
 ---
 # Deploying a CraftTS application
 

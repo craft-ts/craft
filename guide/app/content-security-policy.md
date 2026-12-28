@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/app/content-security-policy.md
+description: The default Content Security Policy of the CraftTS server, its
+  nonce, and Trusted Types.
 ---
 # Content Security Policy and Trusted Types
 

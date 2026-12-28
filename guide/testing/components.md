@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/testing/components.md
+description: Test the behaviour of a component through its service, and its
+  rendering with the template test utilities.
 ---
 # Testing components
 

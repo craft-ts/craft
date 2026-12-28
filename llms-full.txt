@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/learn.md
+description: A step-by-step tutorial that builds one task list, from a first
+  state to server data, a form, a route and tests.
 ---
 # Learn @craft-ts
 
@@ -644,8 +646,11 @@ export const { TaskList, provideTaskList } = craftService(
         yield* craftMethod('remove', ({ id }: Task) =>
           update((current) => current.filter((task) => task.id !== id)),
         );
-        yield* craftComputed('remaining', function* () {
+        const remaining = yield* craftComputed('remaining', function* () {
           return (yield* state()).filter((task) => !task.done).length;
+        });
+        yield* craftComputed('remainingLabel', function* () {
+          return `${yield* remaining()} left`;
         });
       }),
     );
@@ -657,6 +662,8 @@ A service is the same shape as a component without the nodes. It has a **name**,
 a **scope** and no `return`: every named primitive it yields is exposed under its
 name, so `TaskList` exposes `tasks`. `remaining` is a `craftComputed`: a value
 derived from the state, which yields `state()` so the read is recorded on it.
+`remainingLabel` is a second one. It reads `remaining` and builds the text to
+show, so the page does not build it.
 
 ## Using it
 
@@ -682,9 +689,7 @@ import { taskList } from './tasks.style';
 export const TasksPage = craftComponent('TasksPage', () =>
   div({ class: surface.card }, [
     heading({ 'aria-label': 'Tasks' }, 'Tasks'),
-    p(function* () {
-      return `${yield* TaskList.tasks.remaining()} left`;
-    }),
+    p(TaskList.tasks.remainingLabel),
     input('newTask', {
       type: 'text',
       placeholder: 'New task, then Enter',
@@ -749,7 +754,8 @@ export default TasksPage;
 (`.pipe(withProviders(...))`).
 
 The component is now a plain function: it binds `TaskList.tasks` and its methods
-directly. Items are read with `yield* task()`, then destructured.
+directly. `p(TaskList.tasks.remainingLabel)` shows the text as it is. Items are
+read with `yield* task()`, then destructured.
 
 ## Picking a scope
 
@@ -802,10 +808,13 @@ export const { TaskStats, provideTaskStats } = craftService(
   function* () {
     const { tasks } = yield* TaskList();
 
-    yield* craftComputed('progress', function* () {
+    const progress = yield* craftComputed('progress', function* () {
       const all = yield* tasks();
       const done = all.filter((task) => task.done).length;
       return all.length === 0 ? 0 : Math.round((done / all.length) * 100);
+    });
+    yield* craftComputed('progressLabel', function* () {
+      return `${yield* progress()}% done`;
     });
   },
 );
@@ -825,7 +834,8 @@ resolves it and records it. In practice the whole rule is:
 > each one records **its** dependencies with `yield*`.
 
 `progress` does not own `tasks`, so it yields it, inside the computed, so that the
-read is recorded on `progress` and not on the factory.
+read is recorded on `progress` and not on the factory. `progressLabel` yields
+`progress` in the same way, and adds the text around the number.
 
 ::: warning A primitive is single-use
 Each `state(...)` or `query(...)` call produces one generator, consumed exactly
@@ -834,7 +844,7 @@ once. Do not store one and `yield*` it twice.
 
 ## Show it
 
-Provide the new service on the page, next to the first one, and display the value:
+Provide the new service on the page, next to the first one, and bind the label:
 
 `src/app/tasks/tasks.ts`:
 
@@ -859,12 +869,8 @@ import { taskList } from './tasks.style';
 export const TasksPage = craftComponent('TasksPage', () =>
   div({ class: surface.card }, [
     heading({ 'aria-label': 'Tasks' }, 'Tasks'),
-    p(function* () {
-      return `${yield* TaskList.tasks.remaining()} left`;
-    }),
-    p(function* () {
-      return `${yield* TaskStats.progress()}% done`;
-    }),
+    p(TaskList.tasks.remainingLabel),
+    p(TaskStats.progressLabel),
     input('newTask', {
       type: 'text',
       placeholder: 'New task, then Enter',
@@ -999,8 +1005,11 @@ export const { TaskList, provideTaskList } = craftService(
         },
       },
       function* ({ settledState }) {
-        yield* craftComputed('remaining', function* () {
+        const remaining = yield* craftComputed('remaining', function* () {
           return (yield* settledState()).filter((task) => !task.done).length;
+        });
+        yield* craftComputed('remainingLabel', function* () {
+          return `${yield* remaining()} left`;
         });
       },
     );
@@ -1031,10 +1040,13 @@ export const { TaskStats, provideTaskStats } = craftService(
   function* () {
     const { tasks } = yield* TaskList();
 
-    yield* craftComputed('progress', function* () {
+    const progress = yield* craftComputed('progress', function* () {
       const all = yield* settled(tasks);
       const done = all.filter((task) => task.done).length;
       return all.length === 0 ? 0 : Math.round((done / all.length) * 100);
+    });
+    yield* craftComputed('progressLabel', function* () {
+      return `${yield* progress()}% done`;
     });
   },
 );
@@ -1075,12 +1087,8 @@ export const TasksPage = craftComponent('TasksPage', () =>
       }),
     ]),
     div([
-      p(function* () {
-        return `${yield* TaskList.tasks.remaining()} left`;
-      }),
-      p(function* () {
-        return `${yield* TaskStats.progress()}% done`;
-      }),
+      p(TaskList.tasks.remainingLabel),
+      p(TaskStats.progressLabel),
       ul(
         forNode(
           TaskList.tasks.settledValue,
@@ -1241,8 +1249,11 @@ export const { TaskList, provideTaskList } = craftService(
           reload: { onMutationException: true },
         }),
         function* ({ settledState }) {
-          yield* craftComputed('remaining', function* () {
+          const remaining = yield* craftComputed('remaining', function* () {
             return (yield* settledState()).filter((task) => !task.done).length;
+          });
+          yield* craftComputed('remainingLabel', function* () {
+            return `${yield* remaining()} left`;
           });
         },
       ),
@@ -1313,12 +1324,8 @@ export const TasksPage = craftComponent('TasksPage', () =>
       }),
     ]),
     div([
-      p(function* () {
-        return `${yield* TaskList.tasks.remaining()} left`;
-      }),
-      p(function* () {
-        return `${yield* TaskStats.progress()}% done`;
-      }),
+      p(TaskList.tasks.remainingLabel),
+      p(TaskStats.progressLabel),
       ul(
         forNode(
           TaskList.tasks.settledValue,
@@ -1429,8 +1436,11 @@ export const { TaskList, provideTaskList } = craftService(
           reload: { onMutationException: true },
         }),
         function* ({ settledState }) {
-          yield* craftComputed('remaining', function* () {
+          const remaining = yield* craftComputed('remaining', function* () {
             return (yield* settledState()).filter((task) => !task.done).length;
+          });
+          yield* craftComputed('remainingLabel', function* () {
+            return `${yield* remaining()} left`;
           });
         },
       ),
@@ -1662,10 +1672,13 @@ export const { TaskStats, provideTaskStats } = craftService(
         : all.filter((task) => task.done === (show === 'done'));
     });
 
-    yield* craftComputed('progress', function* () {
+    const progress = yield* craftComputed('progress', function* () {
       const all = yield* settled(tasks);
       const done = all.filter((task) => task.done).length;
       return all.length === 0 ? 0 : Math.round((done / all.length) * 100);
+    });
+    yield* craftComputed('progressLabel', function* () {
+      return `${yield* progress()}% done`;
     });
   },
 );
@@ -1749,12 +1762,8 @@ export const TasksPage = craftComponent('TasksPage', () =>
         },
         'Done',
       ),
-      p(function* () {
-        return `${yield* TaskList.tasks.remaining()} left`;
-      }),
-      p(function* () {
-        return `${yield* TaskStats.progress()}% done`;
-      }),
+      p(TaskList.tasks.remainingLabel),
+      p(TaskStats.progressLabel),
       ul(
         forNode(
           TaskStats.visible,
@@ -1901,8 +1910,11 @@ export const { TaskList, provideTaskList } = craftService(
           reload: { onMutationException: true },
         }),
         function* ({ settledState }) {
-          yield* craftComputed('remaining', function* () {
+          const remaining = yield* craftComputed('remaining', function* () {
             return (yield* settledState()).filter((task) => !task.done).length;
+          });
+          yield* craftComputed('remainingLabel', function* () {
+            return `${yield* remaining()} left`;
           });
         },
       ),
@@ -2024,12 +2036,8 @@ export const TasksPage = craftComponent('TasksPage', function* () {
         },
         'Done',
       ),
-      p(function* () {
-        return `${yield* TaskList.tasks.remaining()} left`;
-      }),
-      p(function* () {
-        return `${yield* TaskStats.progress()}% done`;
-      }),
+      p(TaskList.tasks.remainingLabel),
+      p(TaskStats.progressLabel),
       ul(
         forNode(
           TaskStats.visible,
@@ -2332,12 +2340,8 @@ export const TasksPage = craftComponent('TasksPage', function* () {
         },
         'Done',
       ),
-      p(function* () {
-        return `${yield* TaskList.tasks.remaining()} left`;
-      }),
-      p(function* () {
-        return `${yield* TaskStats.progress()}% done`;
-      }),
+      p(TaskList.tasks.remainingLabel),
+      p(TaskStats.progressLabel),
       ul(
         forNode(
           TaskStats.visible,
@@ -2792,6 +2796,8 @@ and the Agent Skills.
 
 ---
 url: https://craft-ts.github.io/craft/guide/ai.md
+description: The documentation, MCP tools and application context that give an
+  AI agent access to CraftTS.
 ---
 # AI agents
 
@@ -3065,7 +3071,7 @@ CraftTS API or conventions.
 WebSocket to the running development tab:
 
 ```bash
-npm run registry:mcp
+npx -y @craft-ts/function-registry-mcp
 ```
 
 The [Live page MCP](/guide/ai/dev-page) page explains the named-control
@@ -3265,10 +3271,10 @@ want to mutate a primitive without the UI — use `app.state` and the
 ## Connect the local MCP
 
 The tool lives on `@craft-ts/function-registry-mcp`, not on the published
-`@craft-ts/mcp` docs server. From the craft-ts repo:
+`@craft-ts/mcp` docs server. It needs Node 24.11 or later:
 
 ```sh
-npm run registry:mcp
+npx -y @craft-ts/function-registry-mcp
 ```
 
 Point Cursor at that stdio server. It already listens on `ws://127.0.0.1:3333`
@@ -3281,7 +3287,7 @@ Each tab has a `clientId` in `sessionStorage`. Duplicating a tab copies it; the
 broker assigns a new id (`hello/ok`) so the two tabs do not fight.
 
 Omit `clientId` when **exactly one tab is `ready`**. A ghost `reloading` card
-(HMR, F5) does not count. Two `ready` tabs → pass `clientId` from
+(a dev-server reload, F5) does not count. Two `ready` tabs → pass `clientId` from
 `registry.clients` (id, status, url). Never pick “latest”. The error is
 `Multiple ready page clients; clientId is required. Available clients: <id> ready <url>, <id> ready <url>`.
 Zero ready with several ghosts is
@@ -4492,6 +4498,7 @@ panel ends the current clip.
 
 ---
 url: https://craft-ts.github.io/craft/guide.md
+description: The CraftTS guide, organised by task, with the pages to read first.
 ---
 # Guide
 
@@ -4629,6 +4636,8 @@ The [API index](/reference/) lists every export with a one-line description.
 
 ---
 url: https://craft-ts.github.io/craft/guide/create-project.md
+description: "Create a CraftTS application with craft create: routing, a typed
+  API example, linting, tests and architecture checks."
 ---
 # Create a CraftTS project
 
@@ -4978,6 +4987,8 @@ that has no `package.json` yet.
 
 ---
 url: https://craft-ts.github.io/craft/guide/concepts/mental-model.md
+description: "The principles of CraftTS: declare named state, read dependencies
+  with yield*, and derive the rest."
 ---
 # The mental model
 
@@ -5234,6 +5245,8 @@ if nobody does. See [Exceptions as values](/guide/concepts/exceptions).
 
 ---
 url: https://craft-ts.github.io/craft/guide/concepts/choose-primitive.md
+description: Choose between state, query, mutation, queryParams, pathParams and
+  asyncProcess from where a value lives and what triggers it.
 ---
 # Which primitive should I use?
 
@@ -5568,6 +5581,8 @@ other advanced patterns.
 
 ---
 url: https://craft-ts.github.io/craft/guide/concepts/generators.md
+description: "Why CraftTS uses generators: each yield* records a dependency in
+  the type, so the compiler and the tests can see it."
 ---
 # Generators and `yield*`
 
@@ -6419,6 +6434,8 @@ is the union of the members' values.
 
 ---
 url: https://craft-ts.github.io/craft/guide/concepts/exceptions.md
+description: Declared failures are returned as values with a code, so the set of
+  failures to handle is part of the type.
 ---
 # Exceptions as values
 
@@ -7113,6 +7130,8 @@ requirements are `R`. Four things differ:
 
 ---
 url: https://craft-ts.github.io/craft/guide/state/local-state.md
+description: Hold a value owned by the application with state, and attach its
+  methods and derived values to it.
 ---
 # Local state
 
@@ -7837,6 +7856,8 @@ primitives in its context when the workflow needs them.
 
 ---
 url: https://craft-ts.github.io/craft/guide/state/server-state.md
+description: Read server data with query, which tracks loading and failures and
+  reloads when its params change.
 ---
 # query
 
@@ -8593,7 +8614,7 @@ export const providePersistence = () => [
 
 Without that provider the service that declares the cache has an unprovided
 dependency, and a route or a component that uses it does not compile
-(`The StoragePersister service is not provided in path: "…"`).
+(`Missing provider for the StoragePersister service in path: "…"`).
 
 - **What is kept:** the whole cache, as JSON (entities must be serializable),
   each time a query changes it, and nothing before a query wrote. It expires as
@@ -9044,6 +9065,11 @@ Use `craftAwait` inside a generator loader to await a third-party SDK or browser
 API. Pass the loader's `abortSignal` to the SDK; rejected promises become typed
 `CRAFT_PROMISE_REJECTED` exceptions.
 
+An HTTP request does not need it: a loader already waits for the request it
+returns, so write `return yield* CraftHttpClient.get(…)`. The
+[`no-redundant-craft-await`](/guide/routing/oxlint-rules#return-an-http-request-without-craftawait)
+Oxlint rule reports the wrapper.
+
 ```ts
 loader: function* ({ params, abortSignal }) {
   return yield* craftAwait(() => sdk.search(params, { signal: abortSignal }));
@@ -9133,6 +9159,8 @@ Oxlint rule reports both ❌ forms.
 
 ---
 url: https://craft-ts.github.io/craft/guide/state/mutations.md
+description: Write server data with mutation, which tracks its own loading and
+  failures and can update a query.
 ---
 # Mutations
 
@@ -9374,6 +9402,8 @@ and `patch` for wrappers, WebMCP tools, and other advanced patterns. See
 
 ---
 url: https://craft-ts.github.io/craft/guide/state/url-state.md
+description: Keep filters or pagination in the query string with queryParams,
+  and read path segments with pathParams.
 ---
 # URL state: `queryParams` and `pathParams`
 
@@ -13315,6 +13345,8 @@ close to the code that uses it.
 
 ---
 url: https://craft-ts.github.io/craft/guide/app/craft-service.md
+description: Declare a service with a name and a scope, expose its primitives,
+  and compose it with other services.
 ---
 # craftService
 
@@ -13656,7 +13688,8 @@ Dependencies used only inside that callback are still tracked on the parent serv
 ## Pitfalls
 
 **Reaching for `global` by default.** A global service is a singleton for the
-whole app, whether or not that was intended. Start at `function` — see
+whole app, whether or not that was intended. Use `toProvide` for state or
+context, and `function` for reusable per-call logic — see
 [Service scopes](/guide/app/service-scopes).
 
 **`toProvide` without the provider.** A missing provider fails at runtime, unless
@@ -13837,7 +13870,7 @@ resolved. `appStart: true` makes the service eager during app initialization.
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Component                   | `.pipe(withProviders(inputs => [...]))`; `.pipe(withDynamicProviders(...))` when a condition picks the providers |
 | Route                       | `craftRoute(...).withProviders(helpers => [...])`                                                                |
-| Service                     | `providers` in the `craftService` config; its `$provided` values are passed through `provideX({ ... })`          |
+| Service                     | `.pipe(withProviders(() => [...]))` on the definition `craftService` returns                                     |
 | Primitive and `craftMethod` | `.pipe(withProviders(() => [...]))` on `state`, `query`, `mutation`, `asyncProcess`, `craftMethod`               |
 | Insertion                   | no attachment point of its own: it inherits the scope of its primitive                                           |
 | App                         | `craftAppConfig().pipe(withProviders(() => [...]))`                                                              |
@@ -13849,10 +13882,10 @@ keep their builder's separate `.withProviders(...)` method and route helpers.
 Use fixed lists for providers that satisfy a dependency. On a primitive, a
 conditional or widened list does not prove that a service will be present.
 
-**Services.** A service is not piped: `craftService` returns a destructured
-object of helpers, so `providers` stays in its config. One alternative would be
-a composable definition written before the helpers, so that a service would
-also take `.pipe(withProviders(...))`; it is not implemented.
+**Services.** `craftService` returns a definition you can pipe: see
+[Scoping providers to the service](/guide/app/craft-service#scoping-providers-to-the-service).
+`abstract` services have no factory, so they cannot be piped. Configuration is a
+separate thing: `$provided` values are passed through `provideX({ ... })`.
 
 A component's `withProviders` callback receives its typed `Input<T>` readers;
 a route's `.withProviders` callback instead receives the route's helpers.
@@ -14442,6 +14475,9 @@ export const appConfig = craftAppConfig().pipe(
 
 Prefer `onAppStart` when the work belongs to a service: its dependencies are
 then tracked and visible in the service graph.
+
+The returned value only serves to wait for startup: a returned function is never
+called, so clean up through `inject(DestroyRef).onDestroy(...)`.
 
 ## Waiting for the first render
 
@@ -15807,6 +15843,8 @@ A complete example, with its browser tests, is in `apps/demo-ssr` under
 
 ---
 url: https://craft-ts.github.io/craft/guide/app/content-security-policy.md
+description: The default Content Security Policy of the CraftTS server, its
+  nonce, and Trusted Types.
 ---
 # Content Security Policy and Trusted Types
 
@@ -15932,7 +15970,7 @@ instead. A registry trades explicitness for reach.
 The registry is typed from the Craft targets it accepts:
 
 ```ts
-import { craftComputed, craftRegisterFor } from '@craft-ts/core';
+import { craftRegisterFor } from '@craft-ts/core';
 
 const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
   'Counter',
@@ -15947,38 +15985,9 @@ lets several registries coexist in one scope without name collisions.
 With a single target, the array can be omitted:
 
 ```ts
-const { RegisterForCounter } = craftRegisterFor(
+const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
   'Counter',
   Counter,
-  ({ Counter }) => ({
-    total: craftUse(craftComputed('total', function* () {
-      return (yield* Counter())?.length ?? 0;
-    })),
-  }),
-);
-
-const counters = yield* RegisterForCounter();
-const total = craftUse(craftComputed('total', function* () {
-  return (yield* counters())?.length ?? 0;
-}));
-```
-
-If a projection uses several groups, every target must be declared:
-
-```ts
-craftRegisterFor(
-  'Counter',
-  [Counter, CounterChild],
-  ({ Counter, CounterChild }) => ({
-    total: craftUse(craftComputed('total', function* () {
-      return (yield* Counter())?.length ?? 0;
-    })),
-    incrementAll: function* () {
-      for (const { ref } of (yield* CounterChild()) ?? []) {
-        yield* ref.increment();
-      }
-    },
-  }),
 );
 ```
 
@@ -15986,8 +15995,8 @@ Then add the providers returned by `provideRegisterForCounter()` to the scope
 that should observe the instances:
 
 ```ts
-export const RegisterForDemo = craftComponent(
-  'RegisterForDemo',
+export const CounterBoard = craftComponent(
+  'CounterBoard',
   // ...
 ).pipe(withProviders(() => [provideRegisterForCounter()]));
 ```
@@ -16005,10 +16014,27 @@ additional targets get their own property, e.g.
 
 ## The common case — driving child components
 
-Each child creates a `toProvide` service, and the parent providing the registry
-observes them:
+Each child provides its own `Counter`. The parent registers that service, and its
+view service reads the group:
 
 ```ts
+import {
+  button,
+  craftComponent,
+  div,
+  forNode,
+  p,
+  section,
+} from '@craft-ts/component';
+import {
+  craftComputed,
+  craftMethod,
+  craftRegisterFor,
+  craftService,
+  state,
+  withProviders,
+} from '@craft-ts/core';
+
 const { Counter, provideCounter } = craftService(
   { name: 'Counter', providedIn: 'toProvide' },
   function* () {
@@ -16019,43 +16045,54 @@ const { Counter, provideCounter } = craftService(
   },
 );
 
-const CounterChild = craftComponent(
-  'CounterChild',
-  function* () {
-    // The shortcut is bound as is: the renderer reads it and stays reactive.
-    return div(Counter.counter);
-  },
+const CounterChild = craftComponent('CounterChild', () =>
+  div(Counter.counter),
 ).pipe(withProviders(() => [provideCounter()]));
 
 const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
   'Counter',
-  [Counter, CounterChild],
+  Counter,
 );
 
-const CounterBoard = craftComponent(
-  'CounterBoard',
+const { CounterBoardView, provideCounterBoardView } = craftService(
+  { name: 'counterBoardView', providedIn: 'toProvide' },
   function* () {
     const counters = yield* RegisterForCounter();
-    const children = yield* RegisterForCounter.CounterChild();
 
-    const incrementAll = yield* craftMethod('incrementAll', function* () {
-      for (const { ref } of (yield* counters()) ?? []) {
-        yield* ref.increment();
+    yield* state('childIds', [1, 2, 3], function* ({ update }) {
+      yield* craftMethod('removeLast', () => update((ids) => ids.slice(0, -1)));
+    });
+    yield* craftComputed('childCountLabel', function* () {
+      return `Active children: ${counters()?.length ?? 0}`;
+    });
+    yield* craftMethod('incrementAll', function* () {
+      for (const { ref } of counters() ?? []) {
+        yield* ref.counter.increment();
       }
     });
-    const childCount = yield* craftComputed('childCount', function* () {
-      return (yield* children())?.length ?? 0;
-    });
-
-    return section([
-      button({ click: incrementAll }, 'Increment every child'),
-      p(function* () {
-        return `Active children: ${yield* childCount()}`;
-      }),
-      forNode([1, 2, 3], () => CounterChild({})),
-    ]);
   },
-).pipe(withProviders(() => [provideRegisterForCounter()]));
+);
+
+export const CounterBoard = craftComponent('CounterBoard', () =>
+  section([
+    button(
+      'incrementAll',
+      { type: 'button', click: CounterBoardView.incrementAll },
+      'Increment every child',
+    ),
+    button(
+      'removeLast',
+      { type: 'button', click: CounterBoardView.childIds.removeLast },
+      'Remove a child',
+    ),
+    p(CounterBoardView.childCountLabel),
+    forNode(CounterBoardView.childIds, { track: (id) => id }, () =>
+      CounterChild({}),
+    ),
+  ]),
+).pipe(
+  withProviders(() => [provideCounterBoardView(), provideRegisterForCounter()]),
+);
 ```
 
 When a child is added, its `Counter` appears in the group. When it leaves the
@@ -16070,17 +16107,19 @@ destroyed:
 ```ts
 const counters = yield* RegisterForCounter();
 
-const incrementAll = function* () {
-  for (const { ref } of (yield* counters()) ?? []) {
-    yield* ref.increment();
+yield* craftMethod('incrementAll', function* () {
+  for (const { ref } of counters() ?? []) {
+    yield* ref.counter.increment();
   }
-};
+});
 ```
+
+The group itself is a plain signal: call it, `counters()`, without `yield*`.
 
 Each entry carries:
 
-- `ref` — the value produced by the service, or the context returned by the
-  component/directive factory;
+- `ref` — the value produced by the service. A component or a directive exposes
+  no instance: to drive it, register the service it provides;
 - `hostName` — the name of the host scope that created the entry.
 
 The signal is live: the parent never re-subscribes when a child appears or
@@ -16093,27 +16132,21 @@ first argument stays `undefined` to keep the yieldable-helper syntax, and
 `$self` is the group's full signal:
 
 ```ts
-const childComponents = yield* RegisterForCounter.CounterChild(
-  undefined,
-  ({ $self }) => ({
-    total: craftUse(craftComputed('total', function* () {
-      return (yield* $self())?.length ?? 0;
-    })),
-    incrementAll: function* () {
-      for (const { ref } of (yield* $self()) ?? []) {
-        yield* ref.increment();
-      }
-    },
-    decrementAll: function* () {
-      for (const { ref } of (yield* $self()) ?? []) {
-        yield* ref.decrement();
-      }
-    },
-  }),
-);
+    const board = yield* RegisterForCounter(undefined, ({ $self }) => ({
+      total: craftUse(
+        craftComputed('total', function* () {
+          return $self()?.length ?? 0;
+        }),
+      ),
+      decrementAll: function* () {
+        for (const { ref } of $self() ?? []) {
+          yield* ref.counter.decrement();
+        }
+      },
+    }));
 ```
 
-The parent then keeps only `total`, `incrementAll` and `decrementAll`. The
+The parent then keeps only `total` and `decrementAll`. The
 dependency stays precise — the computed values read the group's signal, and
 instances are still added and removed automatically.
 
@@ -16127,54 +16160,59 @@ const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
   'Counter',
   [Counter, CounterChild],
   ({ Counter, CounterChild }) => ({
-    totalCounter: craftUse(craftComputed('totalCounter', function* () {
-      return (yield* Counter())?.length ?? 0;
-    })),
-    incrementAllCounterChild: function* () {
-      for (const { ref } of (yield* CounterChild()) ?? []) {
-        yield* ref.increment();
-      }
-    },
-    decrementAllCounterChild: function* () {
-      for (const { ref } of (yield* CounterChild()) ?? []) {
-        yield* ref.decrement();
+    totalChildren: craftUse(
+      craftComputed('totalChildren', function* () {
+        return CounterChild()?.length ?? 0;
+      }),
+    ),
+    incrementAll: function* () {
+      for (const { ref } of Counter() ?? []) {
+        yield* ref.counter.increment();
       }
     },
   }),
 );
 ```
 
+Every group the projection uses must be declared as a target.
+
 Each derived property becomes a yieldable helper:
 
 ```ts
-const totalCounter = yield* RegisterForCounter.totalCounter();
-console.log(yield* totalCounter());
+    const totalChildren = yield* RegisterForCounter.totalChildren();
+    const incrementAll = yield* RegisterForCounter.incrementAll();
 
-// A method's shortcut calls it.
-yield* RegisterForCounter.incrementAllCounterChild();
+    yield* craftComputed('childrenLabel', function* () {
+      return `Children: ${yield* totalChildren()}`;
+    });
+    yield* craftMethod('incrementEveryChild', function* () {
+      yield* incrementAll();
+    });
 ```
 
-For a single-target registry, the main call also returns the signal enriched
-with those derived properties — so the value stays callable for the raw entries
-while exposing `total` and the added methods:
+The main call also returns the signal enriched with those derived properties —
+so the value stays callable for the raw entries while exposing the shared
+projections:
 
 ```ts
-const childComponents = yield* RegisterForCounterChild();
+    const counters = yield* RegisterForCounter();
 
-const entries = yield* childComponents();
-const total = yield* childComponents.total();
-yield* childComponents.incrementAllChildCounter();
-yield* childComponents.decrementAllChildCounter();
+    yield* craftComputed('summary', function* () {
+      const entries = counters();
+      return `${entries?.length ?? 0} counters, ${yield* counters.totalChildren()} children`;
+    });
 ```
 
-In a Craft template, pass a method straight to an event and call signals inside
-a reactive callback:
+In a Craft template, pass a method straight to an event and a named
+`craftComputed` to a text:
 
 ```ts
-button({ click: childComponents.incrementAllChildCounter }, 'Increment all');
-span(function* () {
-  return `Children: ${yield* childComponents.total()}`;
-});
+    button(
+      'incrementAll',
+      { type: 'button', click: BoardView.incrementEveryChild },
+      'Increment all',
+    ),
+    span(BoardView.childrenLabel),
 ```
 
 The main group, the additional groups and the derived properties can all be used
@@ -16192,26 +16230,20 @@ const { RegisterForCounter } = craftRegisterFor('Counter', [
 ]);
 
 const debugDirectives = yield* RegisterForCounter.CounterDebugDirective();
-const debugEntries = yield* debugDirectives();
-debugEntries?.forEach(({ hostName, ref }) => {
-  console.debug('directive active', hostName, ref);
+
+yield* craftComputed('debugHosts', function* () {
+  return (debugDirectives() ?? []).map(({ hostName }) => hostName);
 });
 ```
 
-A functional directive has no class instance, so `ref` is what the decorated
-component registered — the service it exposes. Its `hostName` remains specific
-to the directive and its instance, which is what lets you tell several identical
-directives apart on the same screen.
+A directive has no instance to call: its entry tells that it is alive, and
+where. Its `hostName` is specific to the directive and its instance, which is
+what lets you tell several identical directives apart on the same screen.
 
 ## Lifecycle and references
 
 Services are registered when their yield resolves. The runtime attaches their
 removal to the destruction of the injector that carries them.
-
-Craft components and directives are functions with no class instance, so `ref`
-is what they registered. For a directive used with `.pipe(...)`, the final
-component's registration is exposed, because that is the execution scope the
-directive shares.
 
 Every Craft component automatically gets a host tag of the form
 `component:<ComponentName>#<id>`, so `provideHostName` is not needed in a
@@ -16497,6 +16529,8 @@ business need, while reusing the same lifecycle as `craftRegisterFor`.
 
 ---
 url: https://craft-ts.github.io/craft/guide/routing/setup.md
+description: Set up routes so that a missing provider, a misspelled input or a
+  route that points at nothing fails the type check.
 ---
 # Routing setup
 
@@ -16564,9 +16598,14 @@ type _CanRunApp = CanRun<_CheckAppDI>;
 If a route depends on a service that is not provided, or if a routed component expects an input that
 the route does not supply, `_CanRunApp` turns that mismatch into a TypeScript error in the routes file.
 
+The message names the correction when `withProviders` is one. It gives none for a service whose
+provider takes an argument (a `$provided` input, an `abstract` service, a value the route creates),
+for a `manuallyProvidedAtRoot` or `appStart` service, or for a name that is not an identifier. The
+helper named is the one `craftService` returns: if you renamed it while destructuring, use your name.
+
 Typical errors look like:
 
-- `The Counter service is not provided in path: "some-path"`
+- `Missing provider for the Counter service in path: "some-path". Fix: withProviders(() => [provideCounter()])`
 - `Input "userId" is not provided in path: "some-path"`
 
 ## 2. Define routes with `craftRoute` and collect them with `craftRoutes`
@@ -17163,7 +17202,7 @@ type _CanRunApp = CanRun<_CheckApp>;
 - **The route creates the state for its own URL** and provides it to the page it renders. There is
   no abstract service to declare and no `.withProviders(...)` bridge to copy.
 - **`RouteCheckedDI` and `ValidateCascadeRoutesFile` know it.** A page that reads a definition its
-  route does not list is refused: `The ContactsQueryParams service is not provided in path:
+  route does not list is refused: `Missing provider for the ContactsQueryParams service in path:
 "contacts/:userId"`. For a hand-written per-route proof, `RouteProvidedNamesOf<typeof route>`
   is the union of the names a route provides.
 - **The keys type the navigation.** `navigate({ to: 'contacts', queryParams: { page } })` is checked
@@ -17294,7 +17333,7 @@ route's dependency graph used by [`RouteCheckedDI`](/guide/routing/setup):
   surfaces as a missing-provider error, e.g.:
 
   ```
-  The SomeService service is not provided in path: "query/:userId"
+  Missing provider for the SomeService service in path: "query/:userId". Fix: withProviders(() => [provideSomeService()])
   ```
 
 - The provider's own name (`User` above) is registered as **self-provided**, so a component on that
@@ -17915,10 +17954,12 @@ const { CurrentUser, provideCurrentUser } = craftService(
 );
 
 const ProfilePage = craftComponent('ProfilePage', () =>
-  heading(function* () {
-    const user = yield* CurrentUser();
-    return `Profile of ${user.name}`;
-  }),
+  heading([
+    'Profile of ',
+    function* () {
+      return (yield* CurrentUser()).name;
+    },
+  ]),
 );
 
 export const { profileRoutes } = craftRoutes('profile', [
@@ -18419,6 +18460,8 @@ Each handler receives a context and returns an outcome constructor:
 A redirect and `stay()` **replace** the history entry of the refused address, so Back does not
 return to it. No [navigation blocker](./navigation-behaviour.md#block-a-navigation-router-block) holds
 them. A navigation the handler calls itself (`navigate`, `navigateByUrl`) is an ordinary one.
+A blocker can therefore hold it: with `noop()` after it, the page of a live guard that refuses would
+stay on screen. Answer a refusal with a redirect, and keep unsaved work with `insertPersisted`.
 
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A
@@ -18957,7 +19000,7 @@ type _CanRunPending = CanRun<_CheckPendingDI>;
 ```
 
 A service the skeleton injects but nothing provides becomes a TypeScript error on `_CanRunPending`
-(`The X service is not provided in pending component: photos/:photoId`). The
+(`Missing provider for the X service in pending component: photos/:photoId`). The
 `craft-ts/require-pending-component-di-check` Oxlint rule **generates and refreshes this whole block**
 from `pendingComponent` on `--fix` — resolving the skeleton's dependency metadata and deriving the
 auto-provided service names from the route's path params + payload.
@@ -18979,9 +19022,9 @@ url: https://craft-ts.github.io/craft/guide/routing/head.md
 ---
 # Head per route
 
-A route says what its document is called, what describes it and which address
-is the canonical one. The server writes it into `<head>`, and the browser keeps
-it up to date as the visitor navigates.
+A route says what its document is called, what describes it, which address is
+the canonical one and in which language it is. The server renders it, and the
+browser keeps it up to date as the visitor navigates.
 
 ```ts
 craftRoute('animals', {
@@ -18997,6 +19040,7 @@ craftRoute('animals', {
 | Field         | What it writes                                                     |
 | ------------- | ------------------------------------------------------------------ |
 | `title`       | `<title>`                                                          |
+| `lang`        | `<html lang="…">`                                                  |
 | `description` | `<meta name="description">`                                        |
 | `canonical`   | `<link rel="canonical">`, from a path or an absolute `http(s)` URL |
 | `alternates`  | one `<link rel="alternate" hreflang="…">` per language             |
@@ -19010,6 +19054,36 @@ reactive as long as its route is on screen.
 The wrapper is required: a bare generator does not compile, and is refused when
 the routes are declared. It also brings the code that writes the head, so an
 application with no `head` does not ship it.
+
+## The language of the page
+
+The deepest route that gives a `lang` wins, and an empty string counts as none.
+When no route on screen gives one, the `lang` the document had before comes back.
+After a server render that is the one the server wrote: give a `lang` to a root
+route. While no route gives a `lang`, `<html lang>` is never touched.
+
+`lang` is not linked to `@craft-ts/i18n`: give it the active language yourself,
+from the state that holds it (see
+[Reactive translation](/guide/i18n/runtime#reactive-translation)). The document
+follows it.
+
+```ts
+import { state } from '@craft-ts/core';
+
+export const { Language } = craftService(
+  { name: 'Language', providedIn: 'global' },
+  function* () {
+    yield* state('active', 'fr' as 'fr' | 'en');
+  },
+);
+
+export const localizedHead = craftRouteHead(function* () {
+  return { lang: yield* (yield* Language()).active() };
+});
+```
+
+The browser writes the attribute. On the server, your application writes
+`<html>`: see [The server render](#the-server-render). No `dir` is written.
 
 ## Open Graph
 
@@ -19086,6 +19160,7 @@ export const { shelterRoutes } = craftRoutes('shelter', [
     head: craftRouteHead(function* () {
       const animal = yield* (yield* AnimalDetails()).animal.settledValue();
       return {
+        lang: 'en',
         title: `${animal.name} | Shelter`,
         description: animal.summary,
         canonical: `/animals/${animal.id}`,
@@ -19119,6 +19194,13 @@ query when the server has to write it.
 
 `renderCraft` returns `headHtml` next to `html`. It is evaluated once the data
 is ready, escaped, and counted in `maxHtmlBytes`. Hydration reuses these tags.
+The browser writes its own head only once hydration is over, even when your
+server left `headHtml` out.
+
+It also returns `htmlLang`, `undefined` when no route gives a `lang`. Craft
+does not change your document, and this value is **not escaped**: escape it as
+any attribute value. Craft exports no function for that. A language tag holds
+only letters, digits and hyphens, so refusing anything else is enough.
 Pass the security policy of the application: without one, no data is transferred
 to the browser.
 
@@ -19130,14 +19212,16 @@ export async function renderDocument(
   cspNonce: string,
   securityPolicy: CraftSecurityPolicyInput,
 ) {
-  const { html, headHtml } = await renderCraft({
+  const { html, headHtml, htmlLang } = await renderCraft({
     config,
     url,
     cspNonce,
     securityPolicy,
   });
+  // `htmlLang` is not escaped. A language tag holds nothing but these characters.
+  const lang = htmlLang?.match(/^[a-z\d-]+$/i)?.[0] ?? 'en';
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
   <head>
     <meta charset="UTF-8" />
     ${headHtml}
@@ -19835,7 +19919,7 @@ type _CanRunAppRoutes = CanRun<
 The error names the broken route:
 
 ```
-The craftServiceUserDetailView service is not provided in path: "craft-service/user-detail"
+Missing provider for the craftServiceUserDetailView service in path: "craft-service/user-detail". Fix: withProviders(() => [provideCraftServiceUserDetailView()])
 Input "userId" is not provided in path: "users"
 ```
 
@@ -19902,7 +19986,7 @@ What does **not** discharge a requirement:
 
 So one provider with an open output in an application's `withProviders` cannot
 turn the proof off: a service nobody provides is still refused with
-`The B service is not provided in path: "page"`. The type budget keeps this
+`Missing provider for the B service in path: "page". Fix: withProviders(() => [provideB()])`. The type budget keeps this
 (`empty-provider-refuses` in `npm run type-budget`).
 
 ## When a proof cannot be computed
@@ -20099,6 +20183,8 @@ parent/child mount pin, and a second way to declare a nested route next to
 
 ---
 url: https://craft-ts.github.io/craft/guide/components.md
+description: Write components as TypeScript functions, with inputs, outputs,
+  their own providers and no separate template.
 ---
 # Components
 
@@ -20271,14 +20357,16 @@ absent, the instance is mounted again instead, and its local state starts over.
 
 Nodes are built with hyperscript helpers — `div`, `ul`, `button`, `video`,
 `source`, `canvas`, `kbd`… — and `h(tag, …)` for anything without one.
-Pass a yieldable reader to a binding. Use a generator when the binding must format
-or call a method:
+Pass a yieldable reader to a binding. When a text needs formatting, build it in a
+named `craftComputed` and pass that reader:
 
 ```typescript
+const title = yield* craftComputed('title', function* () {
+  return `Tasks — ${yield* tasks.remaining()} left`;
+});
+
 return [
-  h1(function* () {
-    return `Tasks — ${yield* tasks.remaining()} left`;
-  }),
+  h1(title),
   h1(`Tasks — static`), // static text needs no reader
 ];
 ```
@@ -20444,9 +20532,15 @@ const users = craftSignal([
 ]);
 const NumberedList = craftComponent('NumberedList', () =>
   forNode(users, { track: (user) => user.id }, (user, index) =>
-    p(function* () {
-      return `${(yield* index()) + 1}. ${(yield* user()).name}`;
-    }),
+    p([
+      function* () {
+        return (yield* index()) + 1;
+      },
+      '. ',
+      function* () {
+        return (yield* user()).name;
+      },
+    ]),
   ),
 );
 ```
@@ -21133,8 +21227,8 @@ the DOM they served.
 
 1. Move comparisons, formatting, and display decisions into named derived
    primitive values such as `items.isEmpty`.
-2. Pass yieldable readers to text bindings (`p(counter)`), or use a generator
-   when the binding must format: `p(function* () { return \`Count: ${yield\* counter()}\`; })`.
+2. Pass yieldable readers to text bindings (`p(counter)`). When a text needs
+   formatting, build it in a named `craftComputed` and pass it (`p(countLabel)`).
 3. Pass yieldable readers to DOM properties such as `value`, `disabled`, and
    `title`.
 4. Return complete reactive class and style readers from the primitive.
@@ -21159,13 +21253,18 @@ the index and reruns when it changes. Keep reads inside bindings when only a
 small part of the row uses the position.
 
 ```ts
+const { PositionView, providePositionView } = craftService(
+  { name: 'PositionView', providedIn: 'toProvide' },
+  function* (inputs: { $provided: { position: CraftServiceInput<number> } }) {
+    yield* craftComputed('label', function* () {
+      return `Position ${(yield* inputs.$provided.position()) + 1}`;
+    });
+  },
+);
 const Position = craftComponent(
   'Position',
-  (inputs: { position: Input<number> }) =>
-    p(function* () {
-      return `Position ${(yield* inputs.position()) + 1}`;
-    }),
-);
+  (_inputs: { position: Input<number> }) => p(PositionView.label),
+).pipe(withProviders(({ position }) => [providePositionView({ position })]));
 const Positions = craftComponent('Positions', () =>
   forNode(users, { track: (user) => user.id }, (_user, index) =>
     Position({ position: index }),
@@ -21703,7 +21802,9 @@ Field({
 });
 ```
 
-The input is typed: a number field is refused here.
+The input is typed: a number field is refused here. It receives a selected field.
+For `form.a`, read from the form without a selector, see
+[Give a field to a component](/guide/forms/#give-a-field-to-a-component).
 
 ## Composition rules
 
@@ -22682,6 +22783,8 @@ Tests: the shared vitest setup `instant-async-timings.vitest-setup` provides
 
 ---
 url: https://craft-ts.github.io/craft/guide/components/accessibility.md
+description: How types, lint rules, the renderer and tests help a CraftTS
+  application target WCAG 2.2 level AA.
 ---
 # Accessibility
 
@@ -27285,6 +27388,8 @@ evidence.
 
 ---
 url: https://craft-ts.github.io/craft/guide/forms.md
+description: Derive a form from a state, with typed field validation and
+  submission to a mutation.
 ---
 # Forms
 
@@ -27653,8 +27758,6 @@ const emailField = form.selectEmail();
 const valid = yield* form.valid(); // false: both fields are empty
 ```
 
-> Note: It only works with the `state` primitive from now.
-
 > Note: the members of the form tree (`valid`, `value`, `errors`, `submitting`,
 > `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on `form.name`,
 > are yieldable readers. Read them with `yield*` inside a Craft generator, for
@@ -27731,6 +27834,99 @@ declares one, and the template's value otherwise.
 For a custom control, provide `CRAFT_FIELD_VALUE_CONTROL` or
 `CRAFT_FIELD_CHECKBOX_CONTROL` on the component root. Native Craft nodes use the
 functional directive directly.
+
+### Give a field to a component
+
+A component call takes no directive: give the component the field as an input.
+There are two views of a field, and the input type says which one it receives.
+
+| The caller gives                         | The input type                                        | Read a member          |
+| ---------------------------------------- | ----------------------------------------------------- | ---------------------- |
+| A selected field, `form.selectPrice`     | `CraftField<number>` or `CraftFieldTree<number>`      | `field.value()`        |
+| A field read from the form, `form.price` | `YieldableReactiveProperties<CraftFieldTree<number>>` | `yield* field.value()` |
+
+```ts
+import { craftComponent, div, input, p, type Input } from '@craft-ts/component';
+import {
+  type CraftField,
+  CraftFieldDirective,
+  type CraftFieldTree,
+  type YieldableReactiveProperties,
+} from '@craft-ts/core';
+
+// 1. A selected field: its members are called directly.
+export const Price = craftComponent(
+  'Price',
+  (inputs: { readonly field: Input<CraftField<number>> }) =>
+    p(function* () {
+      return (yield* inputs.field()).value();
+    }),
+);
+
+// 2. A field read from the form: its members are read with `yield*`.
+export const Note = craftComponent(
+  'Note',
+  function* (inputs: {
+    readonly field: Input<YieldableReactiveProperties<CraftFieldTree<string>>>;
+  }) {
+    const field = yield* inputs.field();
+    return div([
+      input('note', { type: 'text' }).pipe(CraftFieldDirective(field)),
+      p(field.value),
+    ]);
+  },
+);
+```
+
+The caller gives each one the view it expects:
+
+```ts
+import { craftComponent, div } from '@craft-ts/component';
+import {
+  craftService,
+  insertForm,
+  insertNoopTypingAnchor,
+  insertSelectFormTree,
+  state,
+  withProviders,
+} from '@craft-ts/core';
+import { Note, Price } from './order-fields';
+
+const { Order, provideOrder } = craftService(
+  { name: 'Order', providedIn: 'toProvide' },
+  function* () {
+    yield* state(
+      'draft',
+      { price: 12, note: 'gift' },
+      insertForm(insertSelectFormTree('price', insertNoopTypingAnchor)),
+    );
+  },
+);
+
+const OrderForm = craftComponent('OrderForm', () =>
+  div([
+    Price({ field: Order.draft.form.selectPrice }),
+    Note({ field: Order.draft.form.note }),
+  ]),
+).pipe(withProviders(() => [provideOrder()]));
+```
+
+`CraftFieldDirective` takes either view. The types refuse to mix them: a field
+read from the form is not a `CraftField`, because each of its members returns a
+generator.
+
+A field of a local `state` goes through a reader:
+
+```ts
+Note({
+  field: function* () {
+    return orderForm.form.note;
+  },
+});
+```
+
+`selectPrice` runs the insertions declared by `selectFormTree`, such as
+validators. Give the selected field when the branch has any.
 
 ### Render validation exceptions exhaustively
 
@@ -29031,6 +29227,8 @@ const addressBookForm = craftGen(function* () {
 
 ---
 url: https://craft-ts.github.io/craft/guide/testing/services.md
+description: Test a service with a register of its dependencies that the
+  compiler checks for completeness.
 ---
 # Testing services
 
@@ -29262,6 +29460,8 @@ deterministic platform behavior.
 
 ---
 url: https://craft-ts.github.io/craft/guide/testing/components.md
+description: Test the behaviour of a component through its service, and its
+  rendering with the template test utilities.
 ---
 # Testing components
 
@@ -30818,9 +31018,12 @@ boolean check per primitive.
 
 The window is 10 seconds. A poll every 5 seconds makes 2 requests in it, so a
 legitimate poll is nowhere near a threshold, while a remount loop makes tens of
-requests per second and trips within a second. Creations a few milliseconds
-apart count as **one wave**: a list drawing 200 rows at once is one creation
-wave, not 200.
+requests per second and trips within a second. Creations made in the same
+browser task, or less than 2 ms apart, count as **one wave**: a list drawing 200
+rows at once is one creation wave, not 200, however slow the machine. For
+`instantiation`, destroying an instance ends the wave, so a loop that remounts
+synchronously is still counted. The first run of each instance's loader is not a
+restart: 30 rows that each load their own detail raise no `loader-restart`.
 
 A suspicion is reported once per key per window, so a persisting loop shows its
 growing frequency and not a flood:
@@ -31658,6 +31861,8 @@ Vitest on the Craft graph. Copy that layout from
 
 ---
 url: https://craft-ts.github.io/craft/guide/testing/architecture.md
+description: Test which parts of an application may depend on each other, from
+  its static graph, without starting it.
 ---
 # Architecture rules
 
@@ -36389,7 +36594,7 @@ What each rule does:
 - `craft-ts/no-external-state-mutator`: rejects storing a `state(...)` insertion mutator (`set`, `update`, `patch`, `reload`, `cancelLoading`, or `reset`) in a variable or property declared outside that insertion. Keep the capability private and expose a named method that calls it; aliases and destructured context bindings are followed.
 - `craft-ts/no-imported-state-actions`: rejects mutable actions on imported bindings, including inside Craft callbacks. Resolve the owner through Craft DI and pass the needed capability as an explicit function input; the rule has no autofix.
 - `craft-ts/no-state-facade`: rejects custom callable state types that combine a synchronous mutation method with a reader. Expose state operations through a `state(...)` insertion and delegate writes with `yield*`.
-- `craft-ts/require-reactive-template-bindings`: requires signals, named Craft values, and component inputs to be read inside granular binding callbacks instead of during VNode construction; also keeps derived helper calls and data transformations out of those bindings. Static values, Craft readers, presentation conversions, message-catalog interpolation, renderer calls, and event/output callbacks remain valid.
+- `craft-ts/require-reactive-template-bindings`: requires signals, named Craft values, and component inputs to be read inside granular binding callbacks instead of during VNode construction; also keeps derived helper calls, data transformations, composed text and calculations out of those bindings. Static values, Craft readers, presentation conversions, message-catalog interpolation, renderer calls, and event/output callbacks remain valid.
 - `craft-ts/require-settled-template-read`: rejects raw Craft async results rendered without an explicit state read. Bind `settledValue` so TypeScript can check loading and exception boundaries.
 - `craft-ts/no-craft-use`: warns when `craftUse(...)` appears outside a test file. In business code, prefer a named Craft primitive and `yield*` in its generator. Keep `craftUse` for synchronous test boundaries, including focused tests of a generator. `craftUse(emitOutput(...))` is accepted: a listener or a subscriber that cannot be a generator has no other way to run an output.
 - `craft-ts/require-emit-output`: requires a component output to be run with `yield* emitOutput(output, ...args)`. A direct call drops a generator or `craftMethod` handler without running it. The rule autofixes a call statement inside a generator and adds the import; elsewhere make the handler a generator, or use `craftUse(emitOutput(output))` in a listener or subscriber that cannot be one. It needs type information.
@@ -36864,6 +37069,7 @@ and handling location; vague or empty exemptions fail lint.
 - `craft-ts/no-recursive-craft-schedule`: reports a function passed to `schedule(...)` from inside that same function, including direct variable aliases. Use `timer(...)` from `@craft-ts/stream` as the resource `method` to declare recurring query, mutation, or async process triggers. The rule does not autofix because it cannot infer cadence, initial trigger timing, or emitted request parameters; see [the stream migration example](#declare-recurring-resource-triggers-as-streams).
 - `craft-ts/require-generator-resource-loader`: requires `query`, `mutation`, and `asyncProcess` loaders to be generator functions because a plain or async return hides remote dependencies from the resource lifecycle; use `yield*` to keep each suspension tracked
 - `craft-ts/no-dead-abort-check-in-query-loader`: reports abort checks and `finally` cleanup in the body of a `query` loader, which is never resumed once aborted; see [the replacement](#do-not-clean-up-after-the-fact-in-a-query-loader)
+- `craft-ts/no-redundant-craft-await`: reports `craftAwait` around an HTTP request that a resource loader returns at once; see [the replacement](#return-an-http-request-without-craftawait)
 - `craft-ts/no-throw`: forbids `throw` in Craft code because it bypasses the typed resource exception channel, and offers a Quick Fix that returns `craftException({ _tag: 'UNEXPECTED_ERROR' }, { error: ... })`; keep technical boundaries and tests outside this rule when their contracts require thrown errors
 - `craft-ts/no-imperative-craft-resource-trigger`: forbids `query.call(...)`, `mutation.mutate(...)`, and `asyncProcess.method(...)` in a `craftEffect` dependency graph, including through `craftGen(...)`. The graph-wide counterpart, including `state` / `source$` writes, is [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture#assertcrafteffectnoimperativesync).
 - `craft-ts/no-attempt-params-replay`: forbids handing the `params` of an `events$` event to `mutate`, `call`, `method` or an `emit`, and forbids letting them decide a `reload()`. They describe what happened; replaying them from a reaction is an imperative retry in disguise. See [Attempt params](#no-attempt-params-replay).
@@ -36938,7 +37144,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action. To act on a list item, read the item and call one action with its data: see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/no-dom-closest-in-template-handler`: forbids `.closest(...)` inside a template event handler (a DOM event property, `onXxx`, or a generator prop such as `trigger: function* () {}`). It is the symptom of an item's data written into the DOM (`value`, `data-id`) and read back from `event.target`; read the item in the handler instead, see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/prefer-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. An `asyncProcess` whose `loader` writes browser storage is left alone: it saves, and has nothing to put in the URL. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
-- `craft-ts/no-imperative-storage-in-async-process`: warns when the `loader` of an `asyncProcess` writes browser storage (`setItem`, `removeItem`, `clear`); reading is accepted, and so is an injected adapter inside a Craft service. Persist the state with `insertPersisted(craftUnique({ storeName, key }))` instead.
+- `craft-ts/no-imperative-storage-in-async-process`: warns when the `loader` of an `asyncProcess` writes browser storage (`setItem`, `removeItem`, `clear`); reading is accepted. Persist the state with `insertPersisted(craftUnique({ storeName, key }))` instead. When the key is built from the params, one per item, declare the `asyncProcess` in a `craftService` and write through the boundary: ``yield* LocalStorage.setItem(`snooze-${params}`, value)``. The browser global `localStorage` stays reported.
 - `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertPersisted(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `oxlint --fix` does not decide which replacement matches the intent.
 - `craft-ts/no-transition-actions`: forbids `query.call(...)`, `mutation.mutate(...)`, `asyncProcess.method(...)`, `state.restore(...)`, and `source$.emit(...)` inside `transitionStep(...)`. Trace the event's producer first: emit external events at their real boundary and consume them with `on$(source$, ...)`; for values derived by `on$(toChanges(...), ...)`, keep the value in the machine, register the reaction under its destination `transitionStep(...)`, and pass it to `transit(value)` with a `transitionGuard(({ from, event }) => ...)`. `transit()` targets the step that declares it. If this requires an insertion-level `currentStep()` router or state changes after acceptance, treat it as an API gap. See [Recomputations as transition triggers](/guide/state/state-machines#recomputations-as-transition-triggers).
 - `craft-ts/require-craft-resource-trigger-yield`: requires those triggers to use `yield*` inside generator functions, while ordinary UI callbacks may keep imperative calls. It also reports a `reload()` or `refresh()` of a resource whose result is dropped, in any function: on the public face of a resource these are generators, so `users.reload();` runs nothing (write `yield* users.reload()`). The receiver is a resource created in the file, the `resource` an insertion receives, or, with type information, any value typed as a resource action. `location.reload()`, `page.reload()` and the `reload` of an insertion context are left alone
@@ -37787,6 +37993,49 @@ file; it does not follow the signal into a helper or an imported
 loader. There is no autofix, because only you know what has to be released. See
 [Releasing what a loader acquired](/guide/state/server-state#releasing-what-a-loader-acquired).
 
+### Return an HTTP request without craftAwait
+
+A `query`, `mutation` or `asyncProcess` loader already waits for the request it
+returns. `craftAwait` gives the same value, the same `HttpError` and the same
+cancellation, and adds a `CRAFT_PROMISE_REJECTED` exception to the resource.
+
+```ts
+// Incorrect: the wrapper adds nothing.
+loader: function* ({ params }) {
+  return yield* craftAwait(yield* getItem(params));
+},
+
+// Correct.
+loader: function* ({ params }) {
+  return yield* getItem(params);
+},
+
+// Correct: the response is read in the loader, so it has to be awaited.
+loader: function* ({ params }) {
+  const item = yield* craftAwait(yield* getItem(params));
+  return item.id;
+},
+```
+
+`no-redundant-craft-await` finds the request by its type, so it sees
+`CraftHttpClient`, a client made with `craftHttpClient` and a service method. It
+needs a `tsconfig.json` that holds the file, and stays silent without one.
+
+It offers a suggestion, not an autofix: the resource loses
+`CRAFT_PROMISE_REJECTED`, so remove the reaction that names it, if there is one.
+
+The rule leaves these alone:
+
+- a response read or handled in the loader (`.pipe(catchTag(...))`);
+- a promise from an SDK or a browser API, and `craftAwait` with options;
+- a return inside a `try`, and a loader followed by `.pipe(...)`, where the
+  failure can be caught;
+- a loader that is exported or also called by other code.
+
+It also misses a loader imported from another file, a helper the loader delegates
+to with `yield*`, a return such as `ok ? yield* craftAwait(request) : undefined`,
+and `craftAwait(() => request)`.
+
 ### Keep transport and types honest
 
 ```ts
@@ -38063,13 +38312,16 @@ div({ class: { active: isActive() } });
 ```
 
 Keep each read inside the callback owned by its DOM binding. Pass a yieldable
-reader, or use a generator when the binding must format:
+reader. When a text needs formatting, build it in a named `craftComputed` and
+pass that reader:
 
 ```ts
-p(count);
-p(function* () {
+const countLabel = yield* craftComputed('countLabel', function* () {
   return `Count: ${yield* count()}`;
 });
+
+p(count);
+p(countLabel);
 button({ disabled: isDisabled }, 'Save');
 div({ class: isActiveClass });
 ```
@@ -38108,6 +38360,69 @@ span({ class: ui.listLinkTitle }, function* () {
   return (yield* item()).createdAtLabel;
 });
 ```
+
+#### Composed text and calculations
+
+A binding reads a value; it does not build one. The rule also rejects text
+composed with `yield*` (template literal or `+`) and arithmetic on reactive
+values.
+
+Before:
+
+```ts
+p(function* () {
+  return `Painted cells: ${yield* paintedCount()}/${total}`;
+});
+progress({
+  value: function* () {
+    return (yield* done()) * 100;
+  },
+});
+```
+
+After:
+
+```ts
+const paintedLabel = yield* craftComputed('paintedLabel', function* () {
+  return `Painted cells: ${yield* paintedCount()}/${total}`;
+});
+const percent = yield* craftComputed('percent', function* () {
+  return (yield* done()) * 100;
+});
+
+p(paintedLabel);
+progress({ value: percent });
+```
+
+For a list row, prepare the label in the computed that builds the rows. For a
+component input, compute it in a service provided by the component, or let the
+parent pass the finished label.
+
+With [`@craft-ts/i18n`](/guide/i18n/runtime#reactive-translation), the message
+in the catalogue composes the text. Give the translation directly to the
+template, passing a reader for each reactive parameter. Keep the computed for a
+summary that is reused:
+
+```ts
+// catalogue: items: plural(count, { one: msg`${count} item`, other: msg`${count} items` })
+p(I18n.translate('cart.items', { count: Cart.count }));
+
+const summary = yield* craftComputed('summary', function* () {
+  return yield* t('cart.items', { count: count })();
+});
+p(summary);
+```
+
+These remain valid:
+
+- technical identifiers: `id`, `for`, `htmlFor`, `name`, `key`, `href`, `src`,
+  `class`, `style`, `data-*`, `aria-labelledby`, `aria-describedby`,
+  `aria-controls`, `aria-owns`, `aria-activedescendant` and view transition
+  names. Text a user reads or hears (`aria-label`, `title`, `alt`,
+  `placeholder`, component inputs) is still checked;
+- arithmetic on a `forNode` position, such as `(yield* index()) + 1`;
+- a comparison such as `(yield* page()) <= 1`. A calculation inside one of its
+  operands is still reported.
 
 There is no autofix: Oxlint cannot choose the owning insertion, computed name,
 or view-model shape. Craft primitive reads and calls used to construct render
@@ -38513,8 +38828,9 @@ A primitive, service member, component or directive takes its name as a string. 
 | `craft-ts/no-craft-use-in-template`               | no `craftUse(...)` while a component template is built; pass the reactive reader                                                        | —             |
 | `craft-ts/no-template-elements-in-craft-service`  | template nodes and blocks stay in `craftComponent`, not in `craftService`                                                               | `error`       |
 | `craft-ts/no-server-function-outside-resource`    | a server-function call is returned by a `query`, `mutation` or `asyncProcess` loader                                                    | `error`       |
-| `craft-ts/no-invalid-insertion-pipe`              | an insertion pipe has at least two insertions, none of them empty                                                                       | `error`       |
+| `craft-ts/no-invalid-insertion-pipe`              | an insertion pipe has two insertions or more, none empty; `query`, `mutation`, `asyncProcess` take one insertion or a pipe              | `error`       |
 | `craft-ts/no-redundant-primitive-insertion`       | an insertion does not re-declare a property the primitive already provides                                                              | `error`       |
+| `craft-ts/no-redundant-craft-await`               | a resource loader returns an HTTP request without `craftAwait`                                                                          | `error`       |
 | `craft-ts/prefer-query-method-over-state-trigger` | a `state` that only feeds the `params` of a query, mutation or async process is replaced by its `method` option                         | `error`       |
 | `craft-ts/prefer-browser-boundaries`              | no direct browser global (`window`, `document`, `localStorage`, …) where a [browser boundary](/guide/testing/browser-boundaries) exists | `warn`        |
 | `craft-ts/no-direct-temporal-globals`             | no direct timer or clock read in a Craft module; use the Craft temporal runtime                                                         | `error`       |
@@ -38634,9 +38950,15 @@ forNode(users, { track: (user) => user.id }, (user, index) =>
 
 // Accepted: the binding subscribes to the current position.
 forNode(users, { track: (user) => user.id }, (user, index) =>
-  p(function* () {
-    return `${(yield* index()) + 1}: ${(yield* user()).name}`;
-  }),
+  p([
+    function* () {
+      return (yield* index()) + 1;
+    },
+    ': ',
+    function* () {
+      return (yield* user()).name;
+    },
+  ]),
 );
 
 // Accepted: forward the reader to an Input<number>.
@@ -39525,7 +39847,7 @@ const counter = yield* state('counter', 0, function* ({ set, update }) {
 
 ```typescript
 import { button, craftComponent, p } from '@craft-ts/component';
-import { on$, source$, state, craftMethod } from '@craft-ts/core';
+import { craftComputed, on$, source$, state, craftMethod } from '@craft-ts/core';
 
 export const Counter = craftComponent('Counter', function* () {
   // a source for reset events
@@ -39539,10 +39861,12 @@ export const Counter = craftComponent('Counter', function* () {
     yield* on$(reset$, () => set(0));
   });
 
+  const countLabel = yield* craftComputed('countLabel', function* () {
+    return `Count: ${yield* counter()}`;
+  });
+
   return [
-    p(function* () {
-      return `Count: ${yield* counter()}`;
-    }),
+    p(countLabel),
     button({ click: counter.increment }, '+1'),
     button({ click: counter.decrement }, '-1'),
     button({ click: () => reset$.emit() }, 'Reset'),
@@ -40254,7 +40578,7 @@ const counter = yield* state('counter', 0, function* ({ update }) {
 
 ```typescript
 import { craftComponent, p } from '@craft-ts/component';
-import { fromEventToSource$, on$, state } from '@craft-ts/core';
+import { craftComputed, fromEventToSource$, on$, state } from '@craft-ts/core';
 
 export const Clicker = craftComponent('Clicker', function* () {
   const click$ = fromEventToSource$<MouseEvent>(document, 'click');
@@ -40264,9 +40588,11 @@ export const Clicker = craftComponent('Clicker', function* () {
     yield* on$(click$, () => update((count) => count + 1));
   });
 
-  return p(function* () {
+  const clicksLabel = yield* craftComputed('clicksLabel', function* () {
     return `Clicks: ${yield* clicks()}`;
   });
+
+  return p(clicksLabel);
 });
 ```
 
@@ -40274,7 +40600,7 @@ export const Clicker = craftComponent('Clicker', function* () {
 
 ```typescript
 import { craftComponent, input, p } from '@craft-ts/component';
-import { fromEventToSource$ } from '@craft-ts/core';
+import { craftComputed, fromEventToSource$ } from '@craft-ts/core';
 
 export const Search = craftComponent('Search', function* () {
   const input$ = fromEventToSource$(document, 'input', {
@@ -40284,10 +40610,11 @@ export const Search = craftComponent('Search', function* () {
   // reactive access to the current input value
   const searchTerm = input$.value;
 
-  return [
-    input({ type: 'text', placeholder: 'Search…' }),
-    p(() => `You typed: ${searchTerm() || 'nothing yet'}`),
-  ];
+  const typedLabel = yield* craftComputed('typedLabel', () => {
+    return `You typed: ${searchTerm() || 'nothing yet'}`;
+  });
+
+  return [input({ type: 'text', placeholder: 'Search…' }), p(typedLabel)];
 });
 ```
 
@@ -40295,7 +40622,7 @@ export const Search = craftComponent('Search', function* () {
 
 ```typescript
 import { craftComponent, div, p } from '@craft-ts/component';
-import { fromEventToSource$ } from '@craft-ts/core';
+import { craftComputed, fromEventToSource$ } from '@craft-ts/core';
 
 export const InfiniteScroll = craftComponent(
   'InfiniteScroll',
@@ -40319,7 +40646,11 @@ export const InfiniteScroll = craftComponent(
       }
     });
 
-    return div(p(() => `Scroll position: ${scroll$.value()?.scrollY ?? 0}`));
+    const positionLabel = yield* craftComputed('positionLabel', () => {
+      return `Scroll position: ${scroll$.value()?.scrollY ?? 0}`;
+    });
+
+    return div(p(positionLabel));
   },
 );
 ```
@@ -40343,13 +40674,12 @@ export const Responsive = craftComponent('Responsive', function* () {
     return dims ? dims.width < 768 : false;
   });
 
-  return div(
-    { 'data-mobile': isMobile },
-    p(() => {
-      const dims = resize$.value();
-      return dims ? `Viewport: ${dims.width} x ${dims.height}` : 'Resize me';
-    }),
-  );
+  const viewportLabel = yield* craftComputed('viewportLabel', () => {
+    const dims = resize$.value();
+    return dims ? `Viewport: ${dims.width} x ${dims.height}` : 'Resize me';
+  });
+
+  return div({ 'data-mobile': isMobile }, p(viewportLabel));
 });
 ```
 
@@ -40437,7 +40767,7 @@ export const Dynamic = craftComponent('Dynamic', function* () {
 
 ```typescript
 import { craftComponent, div, p } from '@craft-ts/component';
-import { fromEventToSource$ } from '@craft-ts/core';
+import { craftComputed, fromEventToSource$ } from '@craft-ts/core';
 
 export const CursorTracker = craftComponent('CursorTracker', function* () {
   const mouseMove$ = fromEventToSource$(document, 'mousemove', {
@@ -40448,12 +40778,12 @@ export const CursorTracker = craftComponent('CursorTracker', function* () {
     event: { passive: true },
   });
 
-  return div(
-    p(() => {
-      const pos = mouseMove$.value();
-      return pos ? `Mouse position: ${pos.x}, ${pos.y}` : 'Move the mouse';
-    }),
-  );
+  const positionLabel = yield* craftComputed('positionLabel', () => {
+    const pos = mouseMove$.value();
+    return pos ? `Mouse position: ${pos.x}, ${pos.y}` : 'Move the mouse';
+  });
+
+  return div(p(positionLabel));
 });
 ```
 
@@ -41470,6 +41800,8 @@ a typed exception; `retry` retries typed exceptions only; `zip` buffers without 
 
 ---
 url: https://craft-ts.github.io/craft/guide/i18n.md
+description: "Type-checked translations: a missing key or locale entry and a
+  wrong parameter fail before the application runs."
 ---
 # Type-safe i18n
 
@@ -41551,10 +41883,11 @@ position, so `p('Total: ' + t('cart.total'))`, ``span(`Total: ${amount}`)``,
 a children array are reported too. It also follows local helpers and label
 tables when their results feed presentation fields such as `label`, `kind`,
 `text`, `meta` or `hint`; this catches copy prepared in a view model before the
-component renders it. An imported helper cannot be followed: it is reported when
-the lint has type information and the call returns a `string`, whatever the
-helper is called. A call without arguments reads state and is not reported.
-Without types the rule says nothing about it. Only what carries letters counts: `first + ' ' + last`
+component renders it. With type information, a call to an imported helper is
+followed into its module: it is reported when its body returns written text (a
+literal, a template, a label table), whatever the helper is called. A price, a
+date or an identifier is data and is not reported, and neither is a helper whose
+body is not available. Only what carries letters counts: `first + ' ' + last`
 is glue between values, not copy. Dynamic business values, `i18n.t(...)`, its
 key and parameters, a generator child and catalogue files are accepted. Server files and tests are excluded so
 technical messages and assertions can remain literal. The rule stays separate
@@ -42209,8 +42542,45 @@ yields like any other Craft reader. One service owns the locale for the whole
 app; components consume it rather than each building a local binding, which is
 what keeps two components from disagreeing about which language is on screen.
 
-A reader can also feed a `craftComputed` — a count label or a summary derived
-from other state:
+### A reader as a parameter
+
+A parameter takes its value, or a Craft reader of that value: a service member
+(`Cart.count`), a `state` or `craftComputed`, a component input, or an inline
+`function* () { return yield* …; }`. Both can be mixed in one call.
+
+```ts
+import { craftComponent, p } from '@craft-ts/component';
+
+export const { Cart } = craftService(
+  { name: 'Cart', providedIn: 'global' },
+  function* () {
+    yield* state('count', 1);
+  },
+);
+
+// No computed: the message reads the count, and follows it.
+export const CartLine = craftComponent('CartLine', () =>
+  p(I18n.translate('order.items', { count: Cart.count })),
+);
+```
+
+A reader of the wrong type is an error on the parameter's line, and the bound
+translator asks the route for the reader's services and the template for its
+loading states and exceptions, as `p(reader)` would.
+
+`I18n.translate(...)`, and the member a view exposes with
+`craftExpose('translate', I18n.translate)`, are checked the same way. Expose the
+translator with `craftExpose`: `craftMethod` wraps it, and the wrapper's type
+forgets which parameters go with which key.
+
+The reader is read once per render, then goes through the token's `parse` and
+`validate` like a value. Every function given as a parameter is called as a
+reader. Only a bound translator accepts one: `t` and `translate` on the runtime
+are synchronous.
+
+### A translation read by a computed
+
+Use a `craftComputed` for a summary that several places reuse:
 
 ```ts
 const language = yield* state('language', 'en');
@@ -42222,8 +42592,10 @@ yield* craftComputed('summary', function* () {
 
 The translator's type records the dependency it was bound to, which is how
 `craft-ts/no-craft-computed-side-effects` proves that this reader only reads:
-it accepts the reader when that dependency is a reactive Craft read and the
-message has no DI-aware token. A translator bound to any other generator, or a
+it accepts the reader when that dependency is a reactive Craft read, the
+message has no DI-aware token and every reader parameter is a pure read too (a
+`state`, `craftComputed`, input, or a generator of the same file that only
+reads). A translator bound to any other generator, or a
 message whose token resolves a service, is still rejected in a computed; read
 that one in a template binding.
 
@@ -42319,6 +42691,8 @@ which reads the files rather than the runtime.
 
 ---
 url: https://craft-ts.github.io/craft/guide/deployment.md
+description: Describe a deployment in a typed manifest, check it and hand it to
+  a provider. This tooling is experimental.
 ---
 # Deploying a CraftTS application
 
@@ -43349,6 +43723,8 @@ current module and nested export used in that generated stack.
 
 ---
 url: https://craft-ts.github.io/craft/guide/advanced/ssr-hydration.md
+description: Render a CraftTS application on the server, transfer its state and
+  hydrate the page in the browser, with the current limits.
 ---
 # SSR and hydration
 
@@ -43377,8 +43753,11 @@ const rendered = await renderCraft({
   timeoutMs: 5_000,
 });
 
+// `htmlLang` is not escaped: only what reads as a language tag is written.
+const lang = rendered.htmlLang?.match(/^[a-z\d-]+$/i)?.[0] ?? 'en';
+
 return new Response(
-  `<!doctype html><html><body>${rendered.html}</body></html>`,
+  `<!doctype html><html lang="${lang}"><head>${rendered.headHtml}</head><body>${rendered.html}</body></html>`,
   {
     headers: { 'content-type': 'text/html; charset=utf-8' },
   },
@@ -43395,8 +43774,8 @@ rejects pending SSR work with the signal reason. A blocking render that exceeds
 A route policy may set a shorter `timeoutMs` for the sources it blocks.
 
 The title, description, canonical link and JSON-LD of the matched routes are not
-part of `html`: write `rendered.headHtml` inside `<head>`. See
-[Head per route](/guide/routing/head).
+part of `html`: write `rendered.headHtml` inside `<head>`, and
+`rendered.htmlLang` on `<html>`. See [Head per route](/guide/routing/head).
 
 ## Per-request state
 
@@ -43482,6 +43861,13 @@ Rows written directly in a `<table>`, without a `tbody`, hydrate as they render
 on the client: the `<tbody>` the HTML parser adds around them is removed at
 hydration (as is the `<colgroup>` it adds around a `<col>`). A rule such as
 `tbody > tr` therefore matches only a `tbody` your template writes.
+
+The text children of `<style>`, `<script>`, `<textarea>` and `<title>` are
+written as plain text: the parser reads no comment inside these elements, so none
+of the hydration markers go there, and hydration renders their children again.
+What could close the element early is neutralised: `</style`, `</script` and
+`<!--` are rewritten inside the two raw text elements, and the text of the two
+others is escaped.
 
 ## Input entered before hydration
 
@@ -44894,6 +45280,7 @@ A child injector was requested from a destroyed parent.
 
 ---
 url: https://craft-ts.github.io/craft/reference.md
+description: Every documented export of CraftTS, with the page that covers it.
 ---
 # API index
 
@@ -45227,6 +45614,7 @@ parameter with a Standard Schema. The package imports core for types only.
 | `TranslationDependencies`, `StaticTranslationKey`                                                             | The services a message resolves, and the keys `t` can render alone                   | [The runtime](/guide/i18n/runtime#di-inside-a-translation)            |
 | `TokenSchema`, `TokenSchemaInput`, `TokenSchemaOutput`, `TokenFactory`                                        | Declaring a parameter with a Standard Schema                                         | [Tokens](/guide/i18n/tokens)                                          |
 | `I18nRuntime.bind`, `createReactiveTranslator`                                                                | A translator that re-reads when the locale state changes                             | [The runtime](/guide/i18n/runtime#reactive-translation)               |
+| `ReactiveTranslationParams`, `TranslationParamReader`                                                         | Parameters of a bound translator: each one a value or a Craft reader                 | [The runtime](/guide/i18n/runtime#a-reader-as-a-parameter)            |
 | `CRAFT_I18N_TRANSLATION`, `TranslationProofCarrier`                                                           | Type-only proof of the bound dependency, read by `no-craft-computed-side-effects`    | [The runtime](/guide/i18n/runtime#reactive-translation)               |
 | `createI18nLoader`, `I18nRuntime.loadLocale`                                                                  | Lazy locales, cached by id, evicted on failure                                       | [The runtime](/guide/i18n/runtime#loading-catalogues)                 |
 | `validateCatalog`, `assertValidCatalog`, `validateLocaleParity`, `assertLocaleParity`                         | The checks behind `npm run i18n:check` (also `@craft-ts/i18n/testing`)               | [The catalogue](/guide/i18n/catalog#checking-outside-the-typechecker) |
@@ -45346,6 +45734,73 @@ the language of your code (`cart.checkout failed`), not of the DOM
 ---
 
 ---
+url: https://craft-ts.github.io/craft/resources/status.md
+description: What CraftTS ships today, what is experimental, what is missing,
+  and what the compiler checks and under which condition.
+---
+# Status and limits
+
+Checked on 28 December 2026 against CraftTS 0.21.0. CraftTS is **pre-1.0**: a
+minor version can change the API.
+
+## Releases and support
+
+- Releases come often: 0.14.0 on 16 December 2026, 0.21.0 on 27 December 2026, several of them with breaking changes. [Changelog](https://github.com/craft-ts/craft-ts/blob/main/CHANGELOG.md)
+- Each breaking change is listed with what to change. [Migration](/resources/migration)
+- One main maintainer: fixes, releases and answers depend on one person's time. [Repository](https://github.com/craft-ts/craft-ts)
+- No long-term support policy is published. [Releases](https://github.com/craft-ts/craft-ts/releases)
+- Node.js 24.11 or later, and TypeScript 6 for `@craft-ts/dev-tools`. [Create a project](/guide/create-project)
+
+## What is there
+
+"Available" means shipped and documented. It does not mean the API is frozen.
+
+| Area                                           | Status       | Details                                                                     |
+| ---------------------------------------------- | ------------ | --------------------------------------------------------------------------- |
+| Components, state, services, server data       | Available    | [Guide](/guide/)                                                            |
+| Routing with a compile-time provider check     | Available    | [Routing setup](/guide/routing/setup)                                       |
+| Forms                                          | Available    | [Forms](/guide/forms/)                                                      |
+| Server rendering and full-page hydration       | Available    | [SSR and hydration](/guide/advanced/ssr-hydration)                          |
+| Internationalisation                           | Available    | [i18n](/guide/i18n/)                                                        |
+| Deployment tooling, static generation included | Experimental | [Deployment](/guide/deployment/)                                            |
+| Type-level testing assertions                  | Experimental | [Type-level tests](/guide/testing/type-level)                               |
+| Hot module replacement                         | Not there    | [A save reloads the page](/guide/create-project)                            |
+| Streaming SSR, resumability, islands           | Not there    | [Current scope](/guide/advanced/ssr-hydration#current-scope)                |
+| Published DevTools extension                   | Not there    | [Build it yourself; it is read only](/guide/advanced/devtools-extension)    |
+| Data table and date picker in `@craft-ts/ui`   | Not there    | [Available components](/guide/style/ui)                                     |
+| Image optimisation component                   | Not there    | Write the `img` attributes yourself                                         |
+| Optional injection in the public API           | Not there    | [Dependency-injection diagnostics](/guide/diagnostics/dependency-injection) |
+
+## Known limits
+
+- A new `mutation` call does not stop the loader already running: its result is replaced, its work goes on. [Mutations](/guide/state/mutations)
+- Forms have no built-in field debounce. [Forms](/guide/forms/)
+- `insertForm` takes eight insertions at most. Combine more inside one of them. [Forms](/guide/forms/)
+- `insertQueryPipe` does not type on a query with an `identifier`, or with `params` that can be `undefined`. Write `(context) => craftPipe(context, …)` instead. [Insertion pipes](/guide/concepts/insertion-pipes)
+- A reordered row keeps the focus only where the browser has `moveBefore`. [Components](/guide/components/)
+- Every locale has to be listed up front: a fully lazy catalogue does not type yet. [i18n runtime](/guide/i18n/runtime)
+- Some wrong HTML attributes compile, such as `disabled: 'non'` or a misspelled `clik`. [Components](/guide/components/)
+- Mounting a whole page is about four times slower than Solid in our measurement. Nothing is measured against Angular. [Benchmarks](/resources/benchmarks)
+
+## What the compiler checks, and when
+
+A missing provider is a type error **when the route has its proof**: a
+`CanRun` alias over `RouteCheckedDI`, or over `ValidateCascadeRoutesFile` for a
+whole route file. [Routing setup](/guide/routing/setup)
+
+It is not a type error in these cases:
+
+- **The proof is absent or commented out.** TypeScript says nothing and the failure waits for run time. `assertRouteDiProofs` requires the proof; a project made by `craft create` runs it. [Route DI proofs](/guide/testing/architecture/route-di-proofs)
+- **A service is read with `craftUse` inside an ordinary callback.** It compiles, renders, and fails when the callback runs. The lint rules refuse it: `require-craft-method-for-yieldable-callback` and `require-yieldable-template-method` report an error, `no-craft-use` a warning. [Oxlint rules](/guide/routing/oxlint-rules)
+- **Two services have the same name.** The proof matches names, so it accepts the wrong one, and the page fails when it starts. `assertRuntimeEntityNamesUnique`, part of the default architecture report, forbids the duplicate. [Unique runtime names](/guide/testing/architecture/runtime-entity-names)
+
+Very large route collections have a second condition: beyond about 300 routes
+in one collection, split the proof. TypeScript can also give up on part of a
+very large type without an error. [Scaling routes](/guide/routing/scaling)
+
+---
+
+---
 url: https://craft-ts.github.io/craft/resources/examples.md
 ---
 # Examples
@@ -45357,6 +45812,10 @@ The demo groups them the way you would meet them: **components** first, then
 **primitives**, **services**, **routing** and the rest.
 
 ::: tip Just want to poke at something?
+The [Cart](https://stackblitz.com/fork/github/craft-ts/craft-ts-demo/tree/main?file=src%2Fapp%2Fexamples%2Fcart%2Fcart-page.ts&initialpath=%2Fcart)
+is the example of the home page. Remove `provideCart()`, then run
+`npm run typecheck` to read the error.
+
 The [Playground](https://stackblitz.com/fork/github/craft-ts/craft-ts-demo/tree/main?file=src%2Fapp%2Fexamples%2Fplayground%2Fplayground.ts&initialpath=%2Fplayground)
 is a shareable sandbox with a small todo flow — the fastest way to try an idea.
 :::
@@ -45462,11 +45921,14 @@ Source repository:
 
 ---
 url: https://craft-ts.github.io/craft/resources/migration.md
+description: Upgrade an application to a newer CraftTS version, or convert an
+  existing one with the craft-migrate codemods.
 ---
 # Migrating an existing application
 
 Already using CraftTS? Go to the entry for the version after yours:
-[0.21](#upgrading-to-0-21), [0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
+[0.22](#upgrading-to-0-22), [0.21](#upgrading-to-0-21),
+[0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
 [0.16](#upgrading-to-0-16), [0.15](#upgrading-to-0-15) or
 [0.14](#upgrading-to-0-14).
 
@@ -45796,6 +46258,209 @@ both declare a state called `filters`: prefix the name with its feature
 Since 0.21, a primitive name only has to be [unique in its
 owner](#architecture-tests-and-css-values).
 
+## Upgrading to 0.22
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### Text and calculations leave the template bindings
+
+**Breaking for lint.** `craft-ts/require-reactive-template-bindings`, an error in
+the `recommended` config, now also reports text composed with `yield*` and
+arithmetic on a reactive value: `Do not compose text in a reactive Craft template
+binding.` or `Do not calculate in a reactive Craft template binding.` The
+application still compiles and runs. There is no automatic fix: move the
+expression to a computed of the service.
+
+```ts
+// before
+p(function* () {
+  return `${yield* Cart.count()} items`;
+});
+
+// after: in the Cart service
+yield* craftComputed('countLabel', function* () {
+  return `${yield* count()} items`;
+});
+// in the template
+p(Cart.countLabel);
+```
+
+Identifiers, `href`, `class`, `style`, `data-*` and the position of a `forNode`
+row are still accepted. The handlers of `fieldErrorNode.exhaustive` are now
+checked as templates. See
+[Composed text and calculations](/guide/routing/oxlint-rules#composed-text-and-calculations).
+
+### A form field read without a selector is not a `CraftField`
+
+**Breaking.** The members of `form.price` return generators: they are read with
+`yield*`. The types still accepted that field as a `CraftField<number>`, so a
+component that called `field.value()` showed `NaN` or an empty text, without any
+error. It now does not compile, as a component input, a service input or an
+assignment. The message contains
+`Types of property 'ɵreads' are incompatible`.
+
+```ts
+// before: compiles, shows NaN
+PriceBox({ field: Order.draft.form.price });
+```
+
+If the branch is declared with `selectFormTree`, give the selected field:
+
+```ts
+// after
+PriceBox({ field: Order.draft.form.selectPrice });
+```
+
+Otherwise type the input as the view it receives, and read it with `yield*`:
+
+```ts
+// before
+(inputs: { readonly field: Input<CraftField<number>> }) =>
+  p(function* () {
+    return (yield* inputs.field()).value();
+  });
+
+// after
+(inputs: {
+  readonly field: Input<YieldableReactiveProperties<CraftFieldTree<number>>>;
+}) =>
+  p(function* () {
+    const field = yield* inputs.field();
+    return yield* field.value();
+  });
+```
+
+A component that only handed the field to `CraftFieldDirective` worked and no
+longer compiles: apply one of the same two changes. See
+[Give a field to a component](/guide/forms/#give-a-field-to-a-component).
+
+### A component called in a list of children or a callback requires its inputs
+
+**Breaking.** A missing input was accepted when the call was in an array of
+children, the direct result of a `forNode` callback, or the first branch of an
+`ifNode` that has a second one. The component rendered without it. It is now the
+same error as elsewhere: `Property 'task' is missing in type '{}'`.
+
+```ts
+// before: both compile, `task` is missing
+ul([TaskRow({})]);
+forNode(tasks, { track }, () => TaskRow({}));
+
+// after
+ul([TaskRow({ task })]);
+forNode(tasks, { track }, (task) => TaskRow({ task }));
+```
+
+### `I18n.translate(...)` checks its parameters and its services
+
+**Breaking.** This concerns a translator exposed by a service with `craftExpose`
+and called through the service. Most wrong calls compiled:
+
+```ts
+I18n.translate('items'); // Expected 2 arguments, but got 1.
+I18n.translate('items', {}); // Property 'count' is missing in type '{}'
+I18n.translate('items', { count: 'one' }); // Type 'string' is not assignable to type 'number | …'
+I18n.translate('items', { count: 1, extra: 1 }); // Type 'number' is not assignable to type 'never'.
+```
+
+- Give exactly the parameters of the message. A parameter can now be a
+  [reader](/guide/i18n/runtime#a-reader-as-a-parameter), such as
+  `{ count: Cart.count }`. The template must then handle the loading states and
+  exceptions of that reader:
+  `ERROR_async_source_loading_without_a_handler` or
+  `ERROR_settled_read_exception_not_caught_by_a_catchNode`.
+- `I18n.translate({})` no longer compiles. Read the service in a generator
+  instead: `const { translate } = yield* I18n();`.
+
+The route check now also sees the services read by a token of the message, and
+those of any service member that returns a reader, in a child or in a component
+input. The application failed at run time without them; it now fails to compile
+with `Missing provider for the Currency service in …`. Provide the service:
+
+```ts
+// before: compiles, `Currency` has no provider
+const Total = craftComponent('Total', () =>
+  p(I18n.translate('total', { amount: 1 })),
+);
+
+// after
+const ProvidedTotal = Total.pipe(withProviders(() => [provideCurrency()]));
+```
+
+### The missing-provider message has a new text
+
+**Breaking for type tests.** Only a test that expects the exact text, or a script
+that searches for it, is concerned. On a route, the message also names the
+correction when a component can provide the service without an argument:
+
+```ts
+// before
+'The Cart service is not provided in path: "cart"';
+
+// after
+'Missing provider for the Cart service in path: "cart". Fix: withProviders(() => [provideCart()])';
+```
+
+The application-level check uses the new text without `Fix`. The message about a
+missing input (`Input "userId" is not provided in …`) is unchanged.
+
+### A state with a schema and an insertion uses the schema's output type
+
+**Breaking** when the schema changes the type of the value. The insertion was
+typed with the input of the schema, while the state holds its output. A schema
+that reads a `number` and gives a `string` now reports `Argument of type 'number'
+is not assignable to parameter of type 'string'`. The error is right: `set`,
+`update` and the reads work on the output.
+
+```ts
+// label: StandardSchemaV1<number, string>
+// before
+state('value', { $self: 1, schema: label }, function* ({ set }) {
+  yield* craftMethod('reset', () => set(0));
+});
+
+// after
+state('value', { $self: 1, schema: label }, function* ({ set }) {
+  yield* craftMethod('reset', () => set(''));
+});
+```
+
+Such a state also keeps `hasException` and `exceptions` in its type.
+
+### Other lint rules
+
+- `craft-ts/require-i18n-text` (`i18n` config) now reads the body of an imported
+  helper instead of trusting its return type. A helper that returns a price or a
+  date is no longer reported. One that returns written text now is, even when
+  called without arguments: move its text to the catalogue.
+- `craft-ts/no-invalid-insertion-pipe` reports a second insertion given to
+  `query`, `mutation` or `asyncProcess`, and names the pipe to use, such as
+  `insertQueryPipe(first, second)`.
+- `craft-ts/no-imperative-storage-in-async-process` accepts
+  `yield* LocalStorage.setItem(...)` in a loader of a service. Remove the disable
+  comments that this made necessary.
+- `craft-ts/no-redundant-craft-await`, new in the `recommended` config, reports
+  `craftAwait` around an HTTP request that a loader returns at once. Return
+  `yield* request` itself, and remove any reaction to `CRAFT_PROMISE_REJECTED`
+  that only covered it.
+
+### The head and the language of the page
+
+- After a server render, the browser writes the `head` of the routes only once
+  hydration is over. It already waited when the server had written `headHtml`;
+  it now also does when it had not. A test that reads `document.title` right
+  after `hydrateCraft` must wait.
+- A route can give the `lang` of its document, and `renderCraft` returns it as
+  `htmlLang`. Nothing changes for an application that gives none, but a
+  handwritten `RenderCraftResult` needs the property. See
+  [Head per route](/guide/routing/head#the-language-of-the-page).
+
+### The loop guard ignores ordinary lists
+
+In development, a slow list, or a query in each row, is no longer reported as a
+loop or a leak.
+
 ## Upgrading to 0.21
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,
@@ -46091,6 +46756,8 @@ exception it could ignore.
 
 Each rule is described in [Oxlint rules](/guide/routing/oxlint-rules).
 
+- `craft-ts/require-reactive-template-bindings` also reports text composed with
+  `yield*` and calculations in a template: move them to a `craftComputed`.
 - `craft-ts/require-emit-output`: call an output with `yield* emitOutput(output)`.
   A direct call dropped a handler written as a generator. `oxlint --fix` rewrites
   calls made in a generator.
@@ -47500,6 +48167,8 @@ provideCraftSchemaValidationPolicy(() => ({ action: 'accept' }));
 
 ---
 url: https://craft-ts.github.io/craft/resources/benchmarks.md
+description: Mount, update and teardown times of CraftTS compared with SolidJS
+  and plain DOM code, with the method and its limits.
 ---
 # Benchmarks
 
@@ -47699,6 +48368,297 @@ and style bindings.
 WebAssembly was also considered and set aside without a prototype: DOM
 operations weigh less than 10 % of a mount, the reactive core 2 to 3 %, and the
 rest is bookkeeping around JavaScript closures that a Wasm module cannot run.
+
+---
+
+---
+url: https://craft-ts.github.io/craft/resources/angular.md
+description: What CraftTS checks that Angular does not, and what Angular has
+  that CraftTS lacks, compared line by line with official sources, with the same
+  three cases written in both.
+---
+# CraftTS and Angular
+
+Compared on 28 December 2026: Angular 22.3.4 and CraftTS 0.21.0. This page is
+written by the CraftTS project. CraftTS is not an Angular library: it replaces
+the framework.
+
+## Choose CraftTS if…
+
+- you want a route with a missing provider to fail the type check;
+- you want the failures of a load or a write typed by code, and each one
+  answered by the page;
+- you want components, state, services and routes written as TypeScript
+  functions, without templates or decorators;
+- you accept a [pre-1.0 framework with one main maintainer](/resources/status).
+
+## Choose Angular if…
+
+- you need a stable API with a published support calendar;
+- you want ready-made accessible components;
+- your translators work with XLIFF or XMB files;
+- you need parts of a server-rendered page to hydrate later;
+- you want a debugging extension you can install from a browser store.
+
+## Line by line
+
+| Topic              | Angular                                                          | CraftTS                                                                                         | Angular source                                                             |
+| ------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Support            | A major version a year, supported for 24 months                  | Pre-1.0, no long-term support policy                                                            | [Releases](https://angular.dev/reference/releases)                         |
+| Missing provider   | `NG0201` when the application runs                               | Type error on a route that has its [proof](/resources/status#what-the-compiler-checks-and-when) | [NG0201](https://angular.dev/errors/NG0201)                                |
+| Load failures      | `resource` exposes an `error` signal, typed `Error \| undefined` | A union of codes, checked for completeness where it is displayed                                | [resource](https://angular.dev/guide/signals/resource)                     |
+| Forms              | Signal Forms, stable since 22.0                                  | A form derived from a `state`                                                                   | [form](https://angular.dev/api/forms/signals/form)                         |
+| Views              | Templates, type-checked                                          | TypeScript functions; [some wrong HTML attributes compile](/resources/status#known-limits)      | [Template type checking](https://angular.dev/tools/cli/template-typecheck) |
+| Hydration          | Incremental: parts of a page can hydrate later                   | [Full page only](/guide/advanced/ssr-hydration#current-scope)                                   | [Incremental hydration](https://angular.dev/guide/incremental-hydration)   |
+| Accessible widgets | Angular Aria, Material and CDK                                   | [`@craft-ts/ui`](/guide/style/ui), with fewer components: no data table, no date picker         | [Angular Aria](https://angular.dev/guide/aria/overview)                    |
+| Translation files  | Extraction to XLIFF, XMB, ARB or JSON                            | [Catalogues are TypeScript](/guide/i18n/catalog); no export to XLIFF                            | [Translation files](https://angular.dev/guide/i18n/translation-files)      |
+| DevTools           | Published for Chrome and Firefox, can edit component state       | [Built from source, read only](/guide/advanced/devtools-extension)                              | [DevTools](https://angular.dev/tools/devtools)                             |
+| Security           | A security guide: sanitization, CSP, Trusted Types               | [CSP and Trusted Types](/guide/app/content-security-policy); no general security guide          | [Security](https://angular.dev/best-practices/security)                    |
+
+## A service nobody provides
+
+In CraftTS, a page reads a service and provides it:
+
+```ts
+import { button, craftComponent, div, heading, p } from '@craft-ts/component';
+import {
+  craftComputed,
+  craftMethod,
+  craftService,
+  state,
+  withProviders,
+} from '@craft-ts/core';
+
+const { Cart, provideCart } = craftService(
+  { name: 'cart', providedIn: 'toProvide' },
+  function* () {
+    yield* state('quantity', 1, function* ({ state, update }) {
+      yield* craftMethod('add', () => update((count) => count + 1));
+      yield* craftComputed('summary', function* () {
+        const count = yield* state();
+        return `${count} items: €${count * 12}`;
+      });
+    });
+  },
+);
+
+export const CartPage = craftComponent('CartPage', () =>
+  div([
+    heading('Cart'),
+    p(Cart.quantity.summary),
+    button('addOne', { type: 'button', click: Cart.quantity.add }, 'Add one'),
+  ]),
+).pipe(withProviders(() => [provideCart()]));
+```
+
+Remove `provideCart()`. The route that shows `CartPage` no longer type-checks:
+
+```text
+Type '["Missing provider for the cart service in component: cart. Fix: withProviders(() => [provideCart()])"]'
+does not satisfy the constraint 'true'.
+```
+
+The same omission in Angular:
+
+```ts
+import { Component, inject, Service, signal } from '@angular/core';
+
+@Service({ autoProvided: false })
+export class Cart {
+  readonly quantity = signal(1);
+}
+
+@Component({
+  selector: 'app-cart',
+  template: '<p>{{ cart.quantity() }} items</p>',
+})
+export class CartPage {
+  readonly cart = inject(Cart); // no `providers` entry for Cart
+}
+```
+
+`ngc` accepts it with `strictTemplates`. Starting the application logs:
+
+```text
+NG0201: No provider found for `_Cart`. Source: Environment Injector.
+```
+
+A plain `@Service()` is provided in the root injector, so most Angular services
+cannot be forgotten. The case appears with `autoProvided: false`, the option for
+a service scoped to a route or a component.
+([Services](https://angular.dev/guide/di/creating-and-using-services))
+
+## A load that can fail
+
+In CraftTS, the loader returns its failure with a code, and the view answers
+each code. A code left without an answer does not compile.
+
+```ts
+const Users = craftComponent('users', function* () {
+  const users = yield* query('users', {
+    params: () => search(),
+    loader: async ({ params }) => loadUsers(params),
+  });
+
+  return div([
+    header({ class: ui.status }, [
+      asyncStateNode(users, {
+        loading: () => p('Loading…'),
+        reloading: () => p('Refreshing…'),
+        exception: { USERS_DOWN: () => p('The service is down') },
+      }),
+    ]),
+    ul([
+      forNode(
+        users.settledValue,
+        { track: (u) => u.id, empty: () => li('No results') },
+        (u) =>
+          li(function* () {
+            return (yield* u()).name;
+          }),
+      ),
+    ]),
+  ]);
+});
+```
+
+In Angular, `resource` reports a failed load through `error` and `status`. The
+type does not say which failures can happen:
+
+```ts
+import { Component, resource, signal } from '@angular/core';
+
+type User = { id: number; name: string };
+
+declare function loadUsers(name: string, signal: AbortSignal): Promise<User[]>;
+
+@Component({
+  selector: 'app-users',
+  template: `
+    @if (users.isLoading()) {
+      <p>Loading…</p>
+    }
+    @if (users.error(); as error) {
+      <p>{{ error.message }}</p>
+    }
+    @if (users.hasValue()) {
+      <ul>
+        @for (user of users.value(); track user.id) {
+          <li>{{ user.name }}</li>
+        }
+      </ul>
+    }
+  `,
+})
+export class Users {
+  readonly search = signal('Ada');
+  readonly users = resource({
+    params: () => this.search(),
+    loader: ({ params, abortSignal }) => loadUsers(params, abortSignal),
+  });
+}
+```
+
+`resource` cancels the load in flight when its `params` change.
+
+## A form
+
+In CraftTS, the form, its validators and its submission derive from a `state`:
+
+```ts
+import {
+  cEmail,
+  cMin,
+  cPattern,
+  CraftHttpClient,
+  craftGen,
+  craftUse,
+  cRequired,
+  formAttributes,
+  insertForm,
+  insertFormSubmit,
+  mutation,
+  selectFormTree,
+  state,
+  type ValidatedFormValue,
+} from '@craft-ts/core';
+
+type User = {
+  name: string;
+  email: string;
+  age: number;
+};
+
+const createUserForm = craftGen(function* () {
+  const createUser = yield* mutation('createUser', {
+    method: (data: NonNullable<ValidatedFormValue<User>>) => data,
+    loader: function* ({ params: user }) {
+      return yield* CraftHttpClient.post(({ response }) => ({
+        url: '/api/users',
+        payload: user,
+        success: response<User>(),
+        exceptions: [],
+      }));
+    },
+  });
+
+  return yield* state(
+    'userForm',
+    { name: '', email: '', age: 0 } satisfies User,
+    insertForm(function* (form) {
+      yield* selectFormTree(form, 'name', function* (name) {
+        yield* formAttributes(name, { validators: [cRequired()] });
+      });
+      yield* selectFormTree(form, 'email', function* (email) {
+        yield* formAttributes(email, {
+          validators: [cRequired(), cEmail()],
+        });
+      });
+      yield* selectFormTree(form, 'age', function* (age) {
+        yield* formAttributes(age, { validators: [cMin({ min: 18 })] });
+      });
+    }, insertFormSubmit(createUser)),
+  );
+});
+```
+
+In Angular, Signal Forms derive the form from a signal:
+
+```ts
+import { Component, signal } from '@angular/core';
+import {
+  email,
+  form,
+  FormField,
+  min,
+  required,
+} from '@angular/forms/signals';
+
+@Component({
+  selector: 'app-signup',
+  imports: [FormField],
+  template: `
+    <input type="text" [formField]="userForm.name" />
+    <input type="email" [formField]="userForm.email" />
+    <input type="number" [formField]="userForm.age" />
+  `,
+})
+export class Signup {
+  readonly user = signal({ name: '', email: '', age: 0 });
+  readonly userForm = form(this.user, (path) => {
+    required(path.name);
+    required(path.email);
+    email(path.email);
+    min(path.age, 18);
+  });
+}
+```
+
+## Performance
+
+CraftTS has not been measured against Angular. The
+[benchmarks](/resources/benchmarks) compare it with other frameworks and say how
+they were run.
 
 ---
 

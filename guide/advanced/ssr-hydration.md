@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/advanced/ssr-hydration.md
+description: Render a CraftTS application on the server, transfer its state and
+  hydrate the page in the browser, with the current limits.
 ---
 # SSR and hydration
 
@@ -28,8 +30,11 @@ const rendered = await renderCraft({
   timeoutMs: 5_000,
 });
 
+// `htmlLang` is not escaped: only what reads as a language tag is written.
+const lang = rendered.htmlLang?.match(/^[a-z\d-]+$/i)?.[0] ?? 'en';
+
 return new Response(
-  `<!doctype html><html><body>${rendered.html}</body></html>`,
+  `<!doctype html><html lang="${lang}"><head>${rendered.headHtml}</head><body>${rendered.html}</body></html>`,
   {
     headers: { 'content-type': 'text/html; charset=utf-8' },
   },
@@ -46,8 +51,8 @@ rejects pending SSR work with the signal reason. A blocking render that exceeds
 A route policy may set a shorter `timeoutMs` for the sources it blocks.
 
 The title, description, canonical link and JSON-LD of the matched routes are not
-part of `html`: write `rendered.headHtml` inside `<head>`. See
-[Head per route](/guide/routing/head).
+part of `html`: write `rendered.headHtml` inside `<head>`, and
+`rendered.htmlLang` on `<html>`. See [Head per route](/guide/routing/head).
 
 ## Per-request state
 
@@ -133,6 +138,13 @@ Rows written directly in a `<table>`, without a `tbody`, hydrate as they render
 on the client: the `<tbody>` the HTML parser adds around them is removed at
 hydration (as is the `<colgroup>` it adds around a `<col>`). A rule such as
 `tbody > tr` therefore matches only a `tbody` your template writes.
+
+The text children of `<style>`, `<script>`, `<textarea>` and `<title>` are
+written as plain text: the parser reads no comment inside these elements, so none
+of the hydration markers go there, and hydration renders their children again.
+What could close the element early is neutralised: `</style`, `</script` and
+`<!--` are rewritten inside the two raw text elements, and the text of the two
+others is escaped.
 
 ## Input entered before hydration
 

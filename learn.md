@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/learn.md
+description: A step-by-step tutorial that builds one task list, from a first
+  state to server data, a form, a route and tests.
 ---
 # Learn @craft-ts
 

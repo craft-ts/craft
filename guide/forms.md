@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/forms.md
+description: Derive a form from a state, with typed field validation and
+  submission to a mutation.
 ---
 # Forms
 
@@ -368,8 +370,6 @@ const emailField = form.selectEmail();
 const valid = yield* form.valid(); // false: both fields are empty
 ```
 
-> Note: It only works with the `state` primitive from now.
-
 > Note: the members of the form tree (`valid`, `value`, `errors`, `submitting`,
 > `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on `form.name`,
 > are yieldable readers. Read them with `yield*` inside a Craft generator, for
@@ -446,6 +446,99 @@ declares one, and the template's value otherwise.
 For a custom control, provide `CRAFT_FIELD_VALUE_CONTROL` or
 `CRAFT_FIELD_CHECKBOX_CONTROL` on the component root. Native Craft nodes use the
 functional directive directly.
+
+### Give a field to a component
+
+A component call takes no directive: give the component the field as an input.
+There are two views of a field, and the input type says which one it receives.
+
+| The caller gives                         | The input type                                        | Read a member          |
+| ---------------------------------------- | ----------------------------------------------------- | ---------------------- |
+| A selected field, `form.selectPrice`     | `CraftField<number>` or `CraftFieldTree<number>`      | `field.value()`        |
+| A field read from the form, `form.price` | `YieldableReactiveProperties<CraftFieldTree<number>>` | `yield* field.value()` |
+
+```ts
+import { craftComponent, div, input, p, type Input } from '@craft-ts/component';
+import {
+  type CraftField,
+  CraftFieldDirective,
+  type CraftFieldTree,
+  type YieldableReactiveProperties,
+} from '@craft-ts/core';
+
+// 1. A selected field: its members are called directly.
+export const Price = craftComponent(
+  'Price',
+  (inputs: { readonly field: Input<CraftField<number>> }) =>
+    p(function* () {
+      return (yield* inputs.field()).value();
+    }),
+);
+
+// 2. A field read from the form: its members are read with `yield*`.
+export const Note = craftComponent(
+  'Note',
+  function* (inputs: {
+    readonly field: Input<YieldableReactiveProperties<CraftFieldTree<string>>>;
+  }) {
+    const field = yield* inputs.field();
+    return div([
+      input('note', { type: 'text' }).pipe(CraftFieldDirective(field)),
+      p(field.value),
+    ]);
+  },
+);
+```
+
+The caller gives each one the view it expects:
+
+```ts
+import { craftComponent, div } from '@craft-ts/component';
+import {
+  craftService,
+  insertForm,
+  insertNoopTypingAnchor,
+  insertSelectFormTree,
+  state,
+  withProviders,
+} from '@craft-ts/core';
+import { Note, Price } from './order-fields';
+
+const { Order, provideOrder } = craftService(
+  { name: 'Order', providedIn: 'toProvide' },
+  function* () {
+    yield* state(
+      'draft',
+      { price: 12, note: 'gift' },
+      insertForm(insertSelectFormTree('price', insertNoopTypingAnchor)),
+    );
+  },
+);
+
+const OrderForm = craftComponent('OrderForm', () =>
+  div([
+    Price({ field: Order.draft.form.selectPrice }),
+    Note({ field: Order.draft.form.note }),
+  ]),
+).pipe(withProviders(() => [provideOrder()]));
+```
+
+`CraftFieldDirective` takes either view. The types refuse to mix them: a field
+read from the form is not a `CraftField`, because each of its members returns a
+generator.
+
+A field of a local `state` goes through a reader:
+
+```ts
+Note({
+  field: function* () {
+    return orderForm.form.note;
+  },
+});
+```
+
+`selectPrice` runs the insertions declared by `selectFormTree`, such as
+validators. Give the selected field when the branch has any.
 
 ### Render validation exceptions exhaustively
 

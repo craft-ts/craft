@@ -18,10 +18,13 @@ export const { TaskStats, provideTaskStats } = craftService(
   function* () {
     const { tasks } = yield* TaskList();
 
-    yield* craftComputed('progress', function* () {
+    const progress = yield* craftComputed('progress', function* () {
       const all = yield* tasks();
       const done = all.filter((task) => task.done).length;
       return all.length === 0 ? 0 : Math.round((done / all.length) * 100);
+    });
+    yield* craftComputed('progressLabel', function* () {
+      return `${yield* progress()}% done`;
     });
   },
 );
@@ -41,7 +44,8 @@ resolves it and records it. In practice the whole rule is:
 > each one records **its** dependencies with `yield*`.
 
 `progress` does not own `tasks`, so it yields it, inside the computed, so that the
-read is recorded on `progress` and not on the factory.
+read is recorded on `progress` and not on the factory. `progressLabel` yields
+`progress` in the same way, and adds the text around the number.
 
 ::: warning A primitive is single-use
 Each `state(...)` or `query(...)` call produces one generator, consumed exactly
@@ -50,7 +54,7 @@ once. Do not store one and `yield*` it twice.
 
 ## Show it
 
-Provide the new service on the page, next to the first one, and display the value:
+Provide the new service on the page, next to the first one, and bind the label:
 
 `src/app/tasks/tasks.ts`:
 
@@ -75,12 +79,8 @@ import { taskList } from './tasks.style';
 export const TasksPage = craftComponent('TasksPage', () =>
   div({ class: surface.card }, [
     heading({ 'aria-label': 'Tasks' }, 'Tasks'),
-    p(function* () {
-      return `${yield* TaskList.tasks.remaining()} left`;
-    }),
-    p(function* () {
-      return `${yield* TaskStats.progress()}% done`;
-    }),
+    p(TaskList.tasks.remainingLabel),
+    p(TaskStats.progressLabel),
     input('newTask', {
       type: 'text',
       placeholder: 'New task, then Enter',

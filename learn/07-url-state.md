@@ -195,10 +195,13 @@ export const { TaskStats, provideTaskStats } = craftService(
         : all.filter((task) => task.done === (show === 'done'));
     });
 
-    yield* craftComputed('progress', function* () {
+    const progress = yield* craftComputed('progress', function* () {
       const all = yield* settled(tasks);
       const done = all.filter((task) => task.done).length;
       return all.length === 0 ? 0 : Math.round((done / all.length) * 100);
+    });
+    yield* craftComputed('progressLabel', function* () {
+      return `${yield* progress()}% done`;
     });
   },
 );
@@ -282,12 +285,8 @@ export const TasksPage = craftComponent('TasksPage', () =>
         },
         'Done',
       ),
-      p(function* () {
-        return `${yield* TaskList.tasks.remaining()} left`;
-      }),
-      p(function* () {
-        return `${yield* TaskStats.progress()}% done`;
-      }),
+      p(TaskList.tasks.remainingLabel),
+      p(TaskStats.progressLabel),
       ul(
         forNode(
           TaskStats.visible,

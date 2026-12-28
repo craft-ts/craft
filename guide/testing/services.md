@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/testing/services.md
+description: Test a service with a register of its dependencies that the
+  compiler checks for completeness.
 ---
 # Testing services
 

@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/state/local-state.md
+description: Hold a value owned by the application with state, and attach its
+  methods and derived values to it.
 ---
 # Local state
 

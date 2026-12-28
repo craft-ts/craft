@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/state/mutations.md
+description: Write server data with mutation, which tracks its own loading and
+  failures and can update a query.
 ---
 # Mutations
 

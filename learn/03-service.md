@@ -50,8 +50,11 @@ export const { TaskList, provideTaskList } = craftService(
         yield* craftMethod('remove', ({ id }: Task) =>
           update((current) => current.filter((task) => task.id !== id)),
         );
-        yield* craftComputed('remaining', function* () {
+        const remaining = yield* craftComputed('remaining', function* () {
           return (yield* state()).filter((task) => !task.done).length;
+        });
+        yield* craftComputed('remainingLabel', function* () {
+          return `${yield* remaining()} left`;
         });
       }),
     );
@@ -63,6 +66,8 @@ A service is the same shape as a component without the nodes. It has a **name**,
 a **scope** and no `return`: every named primitive it yields is exposed under its
 name, so `TaskList` exposes `tasks`. `remaining` is a `craftComputed`: a value
 derived from the state, which yields `state()` so the read is recorded on it.
+`remainingLabel` is a second one. It reads `remaining` and builds the text to
+show, so the page does not build it.
 
 ## Using it
 
@@ -88,9 +93,7 @@ import { taskList } from './tasks.style';
 export const TasksPage = craftComponent('TasksPage', () =>
   div({ class: surface.card }, [
     heading({ 'aria-label': 'Tasks' }, 'Tasks'),
-    p(function* () {
-      return `${yield* TaskList.tasks.remaining()} left`;
-    }),
+    p(TaskList.tasks.remainingLabel),
     input('newTask', {
       type: 'text',
       placeholder: 'New task, then Enter',
@@ -155,7 +158,8 @@ export default TasksPage;
 (`.pipe(withProviders(...))`).
 
 The component is now a plain function: it binds `TaskList.tasks` and its methods
-directly. Items are read with `yield* task()`, then destructured.
+directly. `p(TaskList.tasks.remainingLabel)` shows the text as it is. Items are
+read with `yield* task()`, then destructured.
 
 ## Picking a scope
 

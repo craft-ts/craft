@@ -49,7 +49,7 @@ CraftTS API or conventions.
 WebSocket to the running development tab:
 
 ```bash
-npm run registry:mcp
+npx -y @craft-ts/function-registry-mcp
 ```
 
 The [Live page MCP](/guide/ai/dev-page) page explains the named-control

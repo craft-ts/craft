@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/ai.md
+description: The documentation, MCP tools and application context that give an
+  AI agent access to CraftTS.
 ---
 # AI agents
 

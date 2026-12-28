@@ -270,8 +270,8 @@ the DOM they served.
 
 1. Move comparisons, formatting, and display decisions into named derived
    primitive values such as `items.isEmpty`.
-2. Pass yieldable readers to text bindings (`p(counter)`), or use a generator
-   when the binding must format: `p(function* () { return \`Count: ${yield\* counter()}\`; })`.
+2. Pass yieldable readers to text bindings (`p(counter)`). When a text needs
+   formatting, build it in a named `craftComputed` and pass it (`p(countLabel)`).
 3. Pass yieldable readers to DOM properties such as `value`, `disabled`, and
    `title`.
 4. Return complete reactive class and style readers from the primitive.
@@ -296,13 +296,18 @@ the index and reruns when it changes. Keep reads inside bindings when only a
 small part of the row uses the position.
 
 ```ts
+const { PositionView, providePositionView } = craftService(
+  { name: 'PositionView', providedIn: 'toProvide' },
+  function* (inputs: { $provided: { position: CraftServiceInput<number> } }) {
+    yield* craftComputed('label', function* () {
+      return `Position ${(yield* inputs.$provided.position()) + 1}`;
+    });
+  },
+);
 const Position = craftComponent(
   'Position',
-  (inputs: { position: Input<number> }) =>
-    p(function* () {
-      return `Position ${(yield* inputs.position()) + 1}`;
-    }),
-);
+  (_inputs: { position: Input<number> }) => p(PositionView.label),
+).pipe(withProviders(({ position }) => [providePositionView({ position })]));
 const Positions = craftComponent('Positions', () =>
   forNode(users, { track: (user) => user.id }, (_user, index) =>
     Position({ position: index }),

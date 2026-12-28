@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/concepts/exceptions.md
+description: Declared failures are returned as values with a code, so the set of
+  failures to handle is part of the type.
 ---
 # Exceptions as values
 

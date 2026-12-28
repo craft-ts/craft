@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/components/accessibility.md
+description: How types, lint rules, the renderer and tests help a CraftTS
+  application target WCAG 2.2 level AA.
 ---
 # Accessibility
 

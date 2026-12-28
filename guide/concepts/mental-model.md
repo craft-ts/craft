@@ -1,5 +1,7 @@
 ---
 url: https://craft-ts.github.io/craft/guide/concepts/mental-model.md
+description: "The principles of CraftTS: declare named state, read dependencies
+  with yield*, and derive the rest."
 ---
 # The mental model
 

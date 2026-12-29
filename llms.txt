@@ -2,7 +2,7 @@
 
 > CraftTS is an open-source TypeScript frontend framework: components, state, server data, forms, routing, SSR and testing. Missing providers and unhandled failures can be checked by the compiler, route by route.
 
-- Version: 0.22.1. Pre-1.0: the API can change between minor versions.
+- Version: 0.23.0. Pre-1.0: the API can change between minor versions.
 - Source: https://github.com/craft-ts/craft-ts (npm: @craft-ts/core)
 - It is not an Angular library.
 
@@ -102,7 +102,7 @@
 ## Routing & type-safe DI
 
 - [Routing setup](https://craft-ts.github.io/craft/guide/routing/setup.md): Set up routes so that a missing provider, a misspelled input or a route that points at nothing fails the type check.
-- [CLI automation](https://craft-ts.github.io/craft/guide/routing/automation.md): Writing a typed route by hand means the route, its lazy component loader and the DI check must agree.
+- [CLI automation](https://craft-ts.github.io/craft/guide/routing/automation.md): Writing a typed route by hand means the route, its lazy component loader and the parent mount must agree.
 - [Route providers](https://craft-ts.github.io/craft/guide/routing/route-providers.md): A route can provide services built from its own URL — raw :userId path segments, its data, or the value its guard resolved — and, read straight from the definitions it lists, its decoded pathParams…
 - [Route guards](https://craft-ts.github.io/craft/guide/routing/guards.md): A guard is a bare function* on canActivate / canMatch.
 - [Route exception handling](https://craft-ts.github.io/craft/guide/routing/exception-handling.md): When a guard, a matcher or a held query (holdUntil) raises a declared exception, this page is where you say what happens next: redirect, render a dedicated component, stay put, or carry on.
@@ -111,7 +111,7 @@
 - [Leaving a page, scroll and search params](https://craft-ts.github.io/craft/guide/routing/navigation-behaviour.md): While a page is waited for, the links leading to it carry data-status="pending": see the pending link.
 - [Global error component](https://craft-ts.github.io/craft/guide/routing/global-error-component.md): One component, declared once, for every failure a route decided not to handle locally.
 - [Route load errors](https://craft-ts.github.io/craft/guide/routing/route-load-errors.md): This is the failure mode nothing else covers: the route is valid, the guards passed, and the JavaScript chunk itself never arrives — a stale hash after a deploy, a flaky network, an offline user.
-- [Scaling routes](https://craft-ts.github.io/craft/guide/routing/scaling.md): RouteCheckedDI validates one routed component at a time.
+- [Scaling routes](https://craft-ts.github.io/craft/guide/routing/scaling.md): The start call checks every route, screen and root component, including the lazy child collections.
 
 ## Components & templates
 
@@ -177,7 +177,7 @@
 - [Pure craftComputed derivations](https://craft-ts.github.io/craft/guide/testing/architecture/computed-purity.md): assertCraftComputedPure requires a craftComputed to read dependencies and return a value.
 - [No dependency cycles](https://craft-ts.github.io/craft/guide/testing/architecture/dependency-cycles.md): assertNoDependencyCycles checks directed depends-on edges between services, components and computeds: export function keepTheDependencyGraphAcyclic(graph: ArchitectureGraph) { assertNoDependencyCyc…
 - [Mutations must have a read-side reaction](https://craft-ts.github.io/craft/guide/testing/architecture/mutation-reactions.md): assertMutationHasReactOn requires every mutation to be read by a reaction: an insertReactOnMutation on a query, or an insertStateReactOnMutation on a state, unless the mutation is explicitly allowe…
-- [Route DI proofs and exception coverage](https://craft-ts.github.io/craft/guide/testing/architecture/route-di-proofs.md): assertRouteDiProofs keeps type-level routing guarantees armed at runtime in CI.
+- [Route exception coverage](https://craft-ts.github.io/craft/guide/testing/architecture/route-di-proofs.md): assertRouteDiProofs checks that every craftRoutes collection, lazy loadChildren collections included, is followed by assertExhaustiveRouteExceptions: export function keepExceptionHandlingComplete(g…
 - [Route page components each live in their own file](https://craft-ts.github.io/craft/guide/testing/architecture/route-component-files.md): assertRouteComponentsInSeparateFiles requires every component attached to a route through component, loadComponent or a lazy import() to live outside the route-definition file.
 - [Folder path boundaries](https://craft-ts.github.io/craft/guide/testing/architecture/path-boundaries.md): assertPathBoundaries applies architectural allowlists and denylists to paths inside one application.
 - [Exclusive branch links](https://craft-ts.github.io/craft/guide/testing/architecture/exclusive-links.md): noExclusiveLink(a, b) checks that two branches do not depend on each other through a private leak.

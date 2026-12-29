@@ -227,9 +227,6 @@ import {
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
-  type CanRun,
-  type ComponentDepsOf,
-  type RouteCheckedDI,
 } from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
@@ -288,38 +285,6 @@ export const { appRoutes } = craftRoutes('app', [
 ]);
 
 assertExhaustiveRouteExceptions(appRoutes);
-
-type _CheckHomePageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./home-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: home-page'
->;
-type _CanRunHomePage = CanRun<_CheckHomePageDI>;
-
-type _CheckAboutPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./about-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: about-page'
->;
-type _CanRunAboutPage = CanRun<_CheckAboutPageDI>;
-
-type _CheckServicesPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./services-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: services-page'
->;
-type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
-
-type _CheckTasksPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./tasks/tasks'))['default']>,
-  'CraftRouter',
-  never,
-  'component: tasks'
->;
-type _CanRunTasksPage = CanRun<_CheckTasksPageDI>;
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
@@ -1510,10 +1475,6 @@ import {
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
-  type CanRun,
-  type ComponentDepsOf,
-  type RouteCheckedDI,
-  type RouteProvidedNamesOf,
 } from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
@@ -1573,42 +1534,6 @@ export const { appRoutes } = craftRoutes('app', [
 ]);
 
 assertExhaustiveRouteExceptions(appRoutes);
-
-type _CheckHomePageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./home-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: home-page'
->;
-type _CanRunHomePage = CanRun<_CheckHomePageDI>;
-
-type _CheckAboutPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./about-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: about-page'
->;
-type _CanRunAboutPage = CanRun<_CheckAboutPageDI>;
-
-type _CheckServicesPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./services-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: services-page'
->;
-type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
-
-type TasksRoute = Extract<
-  (typeof appRoutes)['_routes'][number],
-  { path: 'tasks' }
->;
-type _CheckTasksPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./tasks/tasks'))['default']>,
-  'CraftRouter' | RouteProvidedNamesOf<TasksRoute>,
-  never,
-  'component: tasks'
->;
-type _CanRunTasksPage = CanRun<_CheckTasksPageDI>;
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
@@ -2387,12 +2312,8 @@ import {
   craftRoute,
   craftRoutes,
   type AssertCraftRouteRegistry,
-  type CanRun,
-  type ComponentDepsOf,
   type CraftRouteRegistry,
   type CraftRouteRegistryMismatch,
-  type RouteCheckedDI,
-  type RouteProvidedNamesOf,
 } from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
@@ -2470,54 +2391,6 @@ export const { appRoutes } = craftRoutes('app', [
 
 assertExhaustiveRouteExceptions(appRoutes);
 
-type _CheckHomePageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./home-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: home-page'
->;
-type _CanRunHomePage = CanRun<_CheckHomePageDI>;
-
-type _CheckAboutPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./about-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: about-page'
->;
-type _CanRunAboutPage = CanRun<_CheckAboutPageDI>;
-
-type _CheckServicesPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./services-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: services-page'
->;
-type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
-
-type TasksRoute = Extract<
-  (typeof appRoutes)['_routes'][number],
-  { path: 'tasks' }
->;
-type _CheckTasksPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./tasks/tasks'))['default']>,
-  'CraftRouter' | RouteProvidedNamesOf<TasksRoute>,
-  never,
-  'component: tasks'
->;
-type _CanRunTasksPage = CanRun<_CheckTasksPageDI>;
-
-type TaskDetailsRoute = Extract<
-  (typeof appRoutes)['_routes'][number],
-  { path: 'tasks/:taskId' }
->;
-type _CheckTaskDetailsPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./tasks/task-details'))['default']>,
-  'CraftRouter' | RouteProvidedNamesOf<TaskDetailsRoute>,
-  never,
-  'component: task-details'
->;
-type _CanRunTaskDetailsPage = CanRun<_CheckTaskDetailsPageDI>;
-
 // The path registry is written out: inferred from the routes, it would be
 // circular as soon as a page uses `CraftRouterLink`.
 type AppRoutePath = '' | 'about' | 'services' | 'tasks' | 'tasks/:taskId';
@@ -2544,7 +2417,8 @@ declare module '@craft-ts/core' {
 
 Three things changed:
 
-1. The `tasks/:taskId` route, its `pathParams` and its check.
+1. The `tasks/:taskId` route and its `pathParams`. You write no check: the
+   [start call](/guide/routing/setup) refuses a missing provider or input.
 2. The loading query can fail with `TASK_NOT_FOUND`, so the route must say what to
    do with it. `noop()` mounts the page, which prints the message itself. Other
    choices, such as a redirect, are on
@@ -2561,7 +2435,7 @@ an unknown task.
 
 ## Let the CLI write a route
 
-The CLI can write the loader, the check and the registry entry for a component
+The CLI can write the loader and the registry entry for a component
 that already exists:
 
 ```shell
@@ -2575,7 +2449,7 @@ do not need it for this tutorial.
 
 - `assertExhaustiveRouteExceptions(appRoutes)`, already in the file, checks that
   every reachable exception code has a handler.
-- The checks are unused type aliases: deleting one still compiles. The
+- Deleting that assert still compiles. The
   [architecture tests](/guide/testing/architecture#assertroutediproofs) fail
   instead.
 - A slow route can show a pending screen:
@@ -2898,9 +2772,9 @@ This application uses `@craft-ts/core`.
 - Skills: `node_modules/@craft-ts/mcp/skills`
 
 `yield*` every Craft reader. Keep authored code within Craft's primitives and
-service model. Mount Craft components with `loadCraftComponent(...)` and keep a
-per-file `RouteCheckedDI` / `CanRun` proof: the component carries its dependency
-contract into the route. The `architecture/` suite is the graph contract: scaffold
+service model. Mount Craft components with `loadCraftComponent(...)`: the
+component carries its dependency contract into the route, and the start call
+(`bootstrapCraft` and its siblings) checks it. Write no route DI proof. The `architecture/` suite is the graph contract: scaffold
 at bootstrap, run it during a feature. Do not add an architecture rule for
 the feature.
 ```
@@ -2971,7 +2845,7 @@ Skills follow the [Agent Skills](https://agentskills.io/specification) layout
 | `migrate-to-craft-ts`         | `craft-migrate` then manual diagnostics                                                 |
 
 The [architecture suite](/guide/testing/architecture) is the app's graph
-contract (unique HTTP, unique identities, armed route DI proofs, folder
+contract (unique HTTP, unique identities, exception coverage, folder
 lanes). Scaffold it at app start or at the end of `craft-migrate`. During a
 feature, run the suite that already exists. Do not add an architecture rule for the feature.
 Add a new `it()` only when a bad pattern is spotted, so it cannot recur. If
@@ -5025,7 +4899,7 @@ const doneCount = craftUse(craftComputed('doneCount', function* () {
 ```
 
 `tasks` does not belong to `doneCount`. Closing over `tasks()` would read the
-value and skip the graph. Everything downstream — the route DI check, the
+value and skip the graph. Everything downstream — the start check, the
 testing register, the dependency snapshot — reads the type of **that** entity.
 
 And because you can yield _part_ of a service — `yield* TaskApi.fetchAll()` —
@@ -5335,7 +5209,7 @@ const tasks = yield* state('tasks', []);
 ```
 
 `yield*` also folds whatever the primitive depends on into the enclosing
-dependency tree, which is what the route DI check and the test registers read.
+dependency tree, which is what the start check and the test registers read.
 
 ## It resolves to the primitive reference
 
@@ -5407,7 +5281,7 @@ yield* query('userQuery', {
 
 A primitive is created lazily, when `yield*` runs it, so the pipe can add its
 providers before creation. The services those piped providers satisfy are
-removed from the host service's dependencies: the DI proof happens at the
+removed from the host service's dependencies: they are discharged at the
 `yield*`. The callback is read once, so the list is stable.
 Insertions have no scope of their own and inherit their
 primitive's. See [where to declare providers](/guide/app/service-scopes#where-to-declare-providers)
@@ -5589,7 +5463,7 @@ const { TaskList } = craftService(
 );
 ```
 
-Everything downstream reads that type: the route DI check, the testing register,
+Everything downstream reads that type: the start check, the testing register,
 the dependency snapshot.
 
 ## The rule
@@ -6879,7 +6753,7 @@ each boundary takes.
 | Obligation     | Raised by                                                             | Taken by                                                                                                      | Checked                                                                                               |
 | -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | exception      | returning a `craftException`, delegating to a program that can fail   | `catchTag` on a program or a stream; `catchNode` in a template; `handleExceptions` on a route                 | by `craftComponent` for a template; by `craftRoute` and `assertExhaustiveRouteExceptions` for a route |
-| requirement    | yielding a service declared `providedIn: 'toProvide'` or `'abstract'` | `.pipe(withProviders(...))` on a component, a primitive or `craftAppConfig`; `.withProviders(...)` on a route | where you ask: `RouteCheckedDI` with `CanRun`, next to the route                                      |
+| requirement    | yielding a service declared `providedIn: 'toProvide'` or `'abstract'` | `.pipe(withProviders(...))` on a component, a primitive or `craftAppConfig`; `.withProviders(...)` on a route | by the start call: `bootstrapCraft` and its siblings                                                  |
 | pending source | reading `settledValue`, or `settled(resource)` in a `craftComputed`   | `asyncStateNode` in the template that renders it                                                              | by `craftComponent`                                                                                   |
 
 A service that is `providedIn: 'global'` is nobody's to provide: yielding it
@@ -7036,8 +6910,9 @@ what its guards, held queries, exception handlers and providers yield, less what
 the route and its parents provide. A route mounted by `loadChildren` is picked
 by its full path, the one `META_DATA` lists: `'team/:teamId/users'`.
 
-`RequirementsOf` tells you what is left; `RouteCheckedDI` is still what turns a
-requirement nobody provides into a compile error.
+`RequirementsOf` tells you what is left; the
+[start call](/guide/routing/setup) is what turns a requirement nobody provides
+into a compile error.
 
 ## The readers
 
@@ -7081,7 +6956,7 @@ The same words are used across the documentation and the error messages.
 - **Requirement** — a dependency somebody still has to provide.
 - **Provider** — what answers a requirement.
 - **Missing provider** — a requirement that reached the top with no provider;
-  what `RouteCheckedDI` reports.
+  what the start call reports.
 - **Pending source** — an async source a template has to cover, by its name.
 - **Boundary** — the place that takes an obligation off a contract.
 
@@ -7314,7 +7189,7 @@ yield* state('counter', 0, function* ({ state }) {
 ```
 
 Prefer yielding a craft service over reaching into a runtime container — yielding is
-what makes the dependency visible to the route DI check and to test registers.
+what makes the dependency visible to the start check and to test registers.
 
 ## Pitfalls
 
@@ -9858,7 +9733,7 @@ const pagination = yield* PaginationQueryParams();
 ```
 
 The route creates the state for its own URL and provides it to the page it
-renders, so `RouteCheckedDI` and `ValidateCascadeRoutesFile` refuse a page that
+renders, so the start call refuses a page that
 reads a definition its route does not list. A route can list several
 definitions, one set of keys each; two definitions of one route cannot own the
 same key (a compile error naming the key and both definitions), and none can use
@@ -13274,7 +13149,7 @@ job is to forward this request.
 ### The dependency graph is explicit
 
 `TaskApi.list` is part of the loader's dependency type. Craft can use
-the same information for route DI checks, test registers, and dependency
+the same information for the start check, test registers, and dependency
 snapshots. A missing provider or mock is found at the boundary where it matters.
 
 ### Dependencies stay granular
@@ -13671,12 +13546,10 @@ whole app, whether or not that was intended. Use `toProvide` for state or
 context, and `function` for reusable per-call logic — see
 [Service scopes](/guide/app/service-scopes).
 
-**`toProvide` without the provider.** A missing provider fails at runtime, unless
-the [route DI check](/guide/routing/setup) is armed: it then reports it at
-compile time.
-[Architecture tests](/guide/testing/architecture#assertroutediproofs) keep that
-check from quietly disappearing — a `CanRun` alias that nobody references still
-compiles.
+**`toProvide` without the provider.** The
+[start call](/guide/routing/setup) reports it at compile time when the service is
+reached from a route, a screen or the root component. Outside of those, it fails
+at runtime.
 
 **Exposing the whole world.** What a service yields is its API. Keep what
 consumers do not need in `craftPrivate(...)`; consumers that need more can
@@ -13833,7 +13706,7 @@ resolved. `appStart: true` makes the service eager during app initialization.
 - Use `function` for reusable per-call work composed by other services. Each
   `X(inputs)` call creates its own service context, so it is not a shared store
   for a component's state.
-- Be careful with `toProvide`: a missing provider is a runtime failure unless the route DI check is armed. The [route DI check](/guide/routing/setup) and [architecture tests](/guide/testing/architecture#assertroutediproofs) keep that proof in place.
+- Be careful with `toProvide`: a missing provider is reported at compile time by the [start call](/guide/routing/setup), for what a route, a screen or the root component reaches.
 - Use `global` when the instance is intentionally shared application-wide.
 - Use `manuallyProvidedAtRoot` only when an explicit root provider is needed,
   including when a global service must depend on a configured provider.
@@ -14214,7 +14087,7 @@ const user = yield* User();
 ```
 
 The factory can be a **generator** that yields other services. Everything it yields is tracked, so
-the resulting provider participates in the cascade DI check just like a regular service:
+the resulting provider participates in the route check just like a regular service:
 
 ```typescript
 const { Greeting } = craftService(
@@ -14497,7 +14370,7 @@ If the callback only uses `Console`, the owning service dependency graph include
 This means startup-only dependencies are still visible to:
 
 - `GetServiceDependencies<typeof X>`
-- route/app DI checks built on top of service metadata
+- the [start check](/guide/routing/setup), which reads service metadata
 - test helpers that inspect crafted dependency graphs
 
 ## Runtime Behavior
@@ -16513,10 +16386,9 @@ description: Set up routes so that a missing provider, a misspelled input or a
 ---
 # Routing setup
 
-Four steps turn route definitions into routes the compiler checks: a
-missing provider, a misspelled input or a route pointing at nothing becomes a
-build error instead of a blank screen. Architecture tests then keep those
-proofs from quietly disappearing.
+Define your routes, start the app, and the type check refuses a missing provider,
+a misspelled input or a route that points at nothing. A build error replaces a
+blank screen. You write no check by hand.
 
 **Do this once per app**, then let [the CLI](/guide/routing/automation) write
 new routes for you.
@@ -16537,55 +16409,88 @@ npm install @craft-ts/core @craft-ts/component
 npm install -D @craft-ts/dev-tools
 ```
 
-## 1. Add a DI check to every routed component
+## 1. Start the app: the routes are checked there
 
-DI is checked next to the route it covers. Every routed component must pair its
-`RouteCheckedDI` check with `CanRun`; checks do not cross a `loadChildren`
-boundary. One `ValidateCascadeRoutesFile` alias can prove every route of a file
-at once, with the providers, path params and data each route declares: see
-[One proof per route file](/guide/routing/scaling#one-proof-per-route-file).
+Put the root component and the router in the config, then pass the config to the
+start call:
 
 ```ts
 import {
+  bootstrapCraft,
+  craftComponent,
+  CraftRouterOutlet,
+  heading,
+  loadCraftComponent,
+  provideCraftRootComponent,
+} from '@craft-ts/component';
+import {
+  craftAppConfig,
+  craftRoute,
   craftRoutes,
-  type CanRun,
-  type RouteCheckedDI,
+  provideCraftRouter,
+  withProviders,
 } from '@craft-ts/core';
 
+const Home = craftComponent('Home', () => heading('Home'));
+const App = craftComponent('App', () => CraftRouterOutlet());
+
 export const { appRoutes } = craftRoutes('app', [
-  /* routes */
+  craftRoute(
+    '',
+    loadCraftComponent(async () => Home),
+  ),
 ]);
 
-type _CheckAppDI = RouteCheckedDI<
-  {
-    deps: Record<never, never>;
-    provided: Record<never, never>;
-    publicProperties: Record<never, never>;
-  },
-  never,
-  CraftRouter,
-  'app route'
->;
-type _CanRunApp = CanRun<_CheckAppDI>;
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    provideCraftRootComponent(App),
+    provideCraftRouter(appRoutes.toRoutes()),
+  ]),
+);
+
+// The type check of this call is the check of the routes.
+export const start = () => bootstrapCraft({ config: appConfig });
 ```
 
-`RouteCheckedDI` compares the dependency contract derived from the Craft component with:
+`bootstrapCraft`, `hydrateCraft`, `renderCraft` and `startCraft` check the config
+they receive. Every route, pending screen, error screen and the root component
+must find the services and inputs they need, including in lazy child routes.
 
-- the dependencies declared by the routed component
-- the providers available from the app, parent mount, route and component
+When something is missing, the call does not compile. The message says what is
+missing, where, and how to fix it:
 
-If a route depends on a service that is not provided, or if a routed component expects an input that
-the route does not supply, `_CanRunApp` turns that mismatch into a TypeScript error in the routes file.
+```text
+Missing provider for the cart service in path: "cart". Fix: withProviders(() => [provideCart()])
+Input "id" is not provided in path: "detail"
+Missing provider for the cart service in the pending component of path: "pending". Fix: withProviders(() => [provideCart()])
+```
 
-The message names the correction when `withProviders` is one. It gives none for a service whose
-provider takes an argument (a `$provided` input, an `abstract` service, a value the route creates),
-for a `manuallyProvidedAtRoot` or `appStart` service, or for a name that is not an identifier. The
-helper named is the one `craftService` returns: if you renamed it while destructuring, use your name.
+Add the provider to the app, to the route or to the component, or declare the
+input on the route. The message gives no fix for a service whose provider takes an
+argument, for a `manuallyProvidedAtRoot` or `appStart` service, or for a name
+that is not an identifier. The helper named is the one `craftService` returns: if
+you renamed it while destructuring, use your name.
 
-Typical errors look like:
+The check reads types, so keep them:
 
-- `Missing provider for the Counter service in path: "some-path". Fix: withProviders(() => [provideCounter()])`
-- `Input "userId" is not provided in path: "some-path"`
+- Pass `routes.toRoutes()` to `provideCraftRouter(...)` directly. A list
+  annotated as `CraftCompiledRoute[]` is refused, because its type says nothing
+  about its routes.
+- When a provider depends on a condition, choose between two implementations.
+  `flag ? provideFake() : provideReal()` is checked; `flag ? provideFake() : []`
+  provides nothing in one case.
+
+### What the check does not see
+
+- A service provided by the **component of a parent route** is not seen by the
+  child routes. Declare it on the parent route instead.
+- The error screen of a child route that the **parent** displays is not verified.
+- `renderToString` is not a start call: it verifies nothing.
+- `as any` on the config, or on a value inside it, disables the check.
+
+A test that starts an app which is incomplete on purpose wraps its config in
+`uncheckedAppConfig`, from `@craft-ts/component/testing`. It is for tests only:
+the `craft-ts/no-unchecked-app-config-outside-tests` rule refuses it elsewhere.
 
 ## 2. Define routes with `craftRoute` and collect them with `craftRoutes`
 
@@ -16635,8 +16540,8 @@ declare module '@craft-ts/core' {
 }
 ```
 
-`loadCraftComponent(...)` wires the lazy component and its dependency contract together. The
-per-route `RouteCheckedDI` / `CanRun` proof remains in the route file; see the tested example in
+`loadCraftComponent(...)` wires the lazy component and its dependency contract together.
+The start call reads that contract. See the tested example in
 [Learn step 9](/learn/09-routing#the-check-that-pays-for-all-of-this).
 
 ### Prefer the route CLI for day-to-day authoring
@@ -16649,8 +16554,7 @@ npx craft route add /users/:userId --component src/app/users/user-detail.ts#User
 ```
 
 By default it detects the project and `craftRoutes` collections, creates one lazy routes file
-per feature, adds the lazy loader, `.withParent`, the parent mount assertion and the same-file DI
-check, then runs Oxlint and TypeScript diagnostics. Use `--dry-run` to inspect the plan,
+per feature, adds the lazy loader, `.withParent` and the parent mount assertion, then runs Oxlint and TypeScript diagnostics. Use `--dry-run` to inspect the plan,
 `--yes` for non-interactive scripts and `--json` for machine-readable output. Route targets must
 already be Craft components.
 
@@ -16676,20 +16580,8 @@ npx craft route split \
 The split command only moves statically analyzable routes. It reports local declarations or dynamic
 paths without mutating files, so business logic is never guessed.
 
-Then wire the crafted routes into your application config:
-
-```ts
-import {
-  craftAppConfig,
-  provideCraftRouter,
-  withProviders,
-} from '@craft-ts/core';
-import { appRoutes } from './app.routes';
-
-export const appConfig = craftAppConfig().pipe(
-  withProviders(() => [provideCraftRouter(appRoutes.toRoutes())]),
-);
-```
+Then wire the crafted routes into your application config, as in
+[step 1](#_1-start-the-app-the-routes-are-checked-there).
 
 Notes:
 
@@ -16711,36 +16603,28 @@ Notes:
 
 ### When a routes file gets big
 
-`RouteCheckedDI` checks one component at a time, so its cost does not grow with
-the number of sibling routes. Split routes with `loadChildren` when code
-splitting or ownership boundaries make that useful — each child still needs
-its own per-route checks. See **[Scaling routes](/guide/routing/scaling)**.
+Split routes with `loadChildren` when code splitting or ownership boundaries make
+that useful, or when the type check gets heavy. The start call follows the child
+collections. See **[Scaling routes](/guide/routing/scaling)**.
 
 ## 3. Install the Oxlint rules
 
-Several checks in this guide enforce the same-file DI proof, the exhaustiveness
-assert and the architecture itself.
+Several rules enforce the exhaustiveness assert, the parent mount assertion and
+the architecture itself.
 
 Installing the plugin and the rule list is its own page:
 **[Oxlint rules](/guide/routing/oxlint-rules)**.
 
-## 4. Make the DI contract enforceable
+## 4. Keep exception handling complete
 
-The proofs in this guide are unused type aliases unless they stay in the file:
-comment out a `CanRun` and the project still compiles. That is the one fragile
-step in an otherwise compile-time guarantee.
-
-Architecture tests close it. `assertRouteDiProofs` walks the static graph and
-fails unless every routed component — including lazy `loadChildren`
-collections — every pending or error screen, and every `craftAppConfig` error
-surface is hooked to an armed mapper. TypeScript still judges whether a
-dependency is provided; the architecture suite judges whether that judgement
-was invoked.
+`assertExhaustiveRouteExceptions(appRoutes)` fails to compile when a reachable
+exception code has no handler. It is a line you can delete by mistake, so the
+architecture suite asserts that every route collection has it.
 
 Copy the demo layout (`apps/demo/architecture/`) and add:
 
 ```typescript
-it('requires a DI proof on every routed component and app-config error screen', () => {
+it('requires exhaustive route exception handling', () => {
   assertRouteDiProofs(graph.graph);
 });
 ```
@@ -16751,7 +16635,7 @@ Full setup — analysis tsconfig, catalog, Nx target — is on
 ## See Also
 
 - [CLI automation](/guide/routing/automation) — let the CLI write routes for you
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the proofs armed
+- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the exhaustiveness assert in place
 - [Route guards](/guide/routing/guards) — the next thing you'll add
 - [Head per route](/guide/routing/head) — title, description, canonical and JSON-LD
 - [Scaling routes](/guide/routing/scaling) — when one routes file gets too big
@@ -16763,8 +16647,8 @@ url: https://craft-ts.github.io/craft/guide/routing/automation.md
 ---
 # CLI automation
 
-Writing a typed route by hand means the route, its lazy component loader and
-the DI check must agree. Use `loadCraftComponent(...)` for Craft components;
+Writing a typed route by hand means the route, its lazy component loader and the
+parent mount must agree. Use `loadCraftComponent(...)` for Craft components;
 the helper carries their dependency contract into the route. The CLI writes
 ordinary editable TypeScript for Craft components.
 
@@ -16881,7 +16765,7 @@ npx craft-migrate \
 
 Resolve every manual diagnostic before considering the migration complete.
 In particular, verify Craft component loaders, inherited route providers, lazy
-child collections, and the file-level DI checks.
+child collections, and that the app still type-checks at its start call.
 
 ## Add a CI check
 
@@ -16899,22 +16783,14 @@ npx craft-migrate \
 Finish with the application's normal lint, type-check, test, and build commands.
 See the [complete migration guide](/resources/migration) for the post-codemod checklist.
 
-## Make the DI contract enforceable
+## Where the routes are checked
 
-The CLI writes the route loader and the DI proof. Craft component routes use
-`loadCraftComponent(...)` to carry their dependency contract. The proofs are
-unused type aliases: omit one and the project still compiles. That
-is the one fragile step in an otherwise compile-time guarantee.
+The CLI writes the route loader and no check. Craft component routes use
+`loadCraftComponent(...)` to carry their dependency contract, and
+[the start call](/guide/routing/setup#_1-start-the-app-the-routes-are-checked-there)
+reads it. A route added by the CLI is checked by your usual type check.
 
-[Architecture tests](/guide/testing/architecture#assertroutediproofs) close it.
-`assertRouteDiProofs` walks the static graph and fails unless every routed
-component — including lazy `loadChildren` collections — every pending or error
-screen, and every `craftAppConfig` error surface is hooked to an armed mapper.
-TypeScript still judges whether a dependency is provided; the architecture
-suite judges whether that judgement was invoked.
-
-Add `assertRouteDiProofs` to the app's architecture suite and run it in CI.
-That is the application-facing check for the routing contract.
+Old hand-written proofs keep compiling, and the commands leave them as they are.
 
 ## Compiler fixture suite (optional)
 
@@ -16926,9 +16802,8 @@ exceptions, local recovery and exhaustive handlers. Invalid fixtures are
 expected to fail, and their diagnostics are matched with the expected `path`,
 `pending component` or `exception component` context.
 
-Use it when you need to regression-test the type machinery itself — not as the
-app's proof that _your_ routes still carry `CanRun`. Architecture tests cover
-that.
+Use it when you need to regression-test the type machinery itself. Your own
+routes are already checked by the type check of your start call.
 
 ```json
 {
@@ -16954,7 +16829,7 @@ chunk-loading scenarios remain covered by the browser tests.
 ## See Also
 
 - [Routing setup](/guide/routing/setup) — what the CLI generates for you
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` is the app-facing routing check
+- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps exception handling complete
 - [Scaling routes](/guide/routing/scaling) — `craft route split`
 
 ---
@@ -17102,12 +16977,15 @@ definition in `pathParams: { userId: definition }`, read with `yield* definition
 
 ```ts
 import {
+  bootstrapCraft,
   CraftRouterOutlet,
   craftComponent,
   heading,
   loadCraftComponent,
+  provideCraftRootComponent,
 } from '@craft-ts/component';
 import {
+  craftAppConfig,
   craftComputed,
   craftRoute,
   craftRoutes,
@@ -17116,8 +16994,6 @@ import {
   provideCraftRouter,
   queryParams,
   withProviders,
-  type CanRun,
-  type ValidateCascadeRoutesFile,
 } from '@craft-ts/core';
 
 const pageCodec = {
@@ -17169,21 +17045,21 @@ export const { Directory, provideDirectory } = craftService(
   },
 );
 
-// A page reading a definition its route does not list is a compile error here.
-type _CheckApp = ValidateCascadeRoutesFile<
-  'CraftRouter' | 'CraftActivatedRoute',
-  never,
-  typeof appRoutes
->;
-type _CanRunApp = CanRun<_CheckApp>;
+// The start call checks the list: a page reading a definition its route does not
+// declare is a compile error there.
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    provideCraftRootComponent(craftComponent('App', () => CraftRouterOutlet())),
+    provideCraftRouter(appRoutes.toRoutes()),
+  ]),
+);
+export const start = () => bootstrapCraft({ config: appConfig });
 ```
 
 - **The route creates the state for its own URL** and provides it to the page it renders. There is
   no abstract service to declare and no `.withProviders(...)` bridge to copy.
-- **`RouteCheckedDI` and `ValidateCascadeRoutesFile` know it.** A page that reads a definition its
-  route does not list is refused: `Missing provider for the ContactsQueryParams service in path:
-"contacts/:userId"`. For a hand-written per-route proof, `RouteProvidedNamesOf<typeof route>`
-  is the union of the names a route provides.
+- **The start call knows it.** A page that reads a definition its route does not list is refused:
+  `Missing provider for the ContactsQueryParams service in path: "contacts/:userId"`.
 - **The keys type the navigation.** `navigate({ to: 'contacts', queryParams: { page } })` is checked
   against the keys of every definition of the route. Two definitions of one route cannot own the
   same key: the compile error names the key and both definitions.
@@ -17304,7 +17180,7 @@ service provided higher: by a parent route that stays on screen, or by the app.
 ## Dependency tracking & route DI
 
 Everything yielded inside a `withProviders` factory is tracked at the type level and folded into the
-route's dependency graph used by [`RouteCheckedDI`](/guide/routing/setup):
+route's dependency graph, which the [start call](/guide/routing/setup) checks:
 
 - The route's **auto-provisioned** tokens (guarded data, params, query params, data) are recognized
   as provided by the route itself — yielding them is always valid.
@@ -17342,7 +17218,7 @@ A component, a primitive and the app use the same operator, `.pipe(withProviders
 
 ## See Also
 
-- [Setup](/guide/routing/setup) — per-route DI checks
+- [Setup](/guide/routing/setup) — how routes are checked
 - [craftService](/guide/app/craft-service) — `providedIn: 'abstract'`, `provideX`, requirements
 
 ---
@@ -18198,7 +18074,7 @@ for. Guards stop at the first failure and hand off to a handler.
 ## See Also
 
 - [Route Providers](/guide/routing/route-providers) — consume guarded data in route providers
-- [Setup](/guide/routing/setup) — per-route DI checks
+- [Setup](/guide/routing/setup) — how routes are checked
 - [craftService](/guide/app/craft-service) — services yielded inside guards
 
 ---
@@ -18544,11 +18420,9 @@ declare module '@craft-ts/core' {
 }
 ```
 
-The descriptor is checked independently with the O(1)
-`RouteExceptionComponentCheckedDI`; it is not part of the routed component's
-`RouteCheckedDI` proof.
-[Architecture tests](/guide/testing/architecture#assertroutediproofs) fail if
-that proof is missing or not armed with `CanRun`.
+The [start call](/guide/routing/setup) checks the component of the descriptor with
+the services of the route. A missing one is named with its screen:
+`Missing provider for the X service in the USER_DISABLED screen of path: "users/:userId"`.
 
 ### Handler using a craft service
 
@@ -18561,7 +18435,7 @@ that proof is missing or not armed with `CanRun`.
 }
 ```
 
-Dependencies yielded by handlers participate in route DI checking, like dependencies yielded by
+Dependencies yielded by handlers participate in the route check, like dependencies yielded by
 guards and held queries.
 
 ## Exhaustiveness
@@ -18866,8 +18740,8 @@ export const { photosRoutes, injectPhotosPhotoIdViewTransition } = craftRoutes(
 ).withParent<ParentRoutes<'photos'>>();
 ```
 
-This collection is a lazy child mounted via `loadChildren`; its routed
-components carry their own per-route DI checks.
+This collection is a lazy child mounted via `loadChildren`; the start call checks
+its routed components too.
 Because its components depend on the `:photoId` param **and** the declared view-transition payload, it is
 only correct under the `photos` route — so it is **pinned** to that mount with
 `.withParent<ParentRoutes<'photos'>>()`, and the parent enforces it with `assertChildRouteMounts(...)`.
@@ -18961,38 +18835,20 @@ skip the blank phase for **every** route, not just opted-in ones.
 
 ### Verifying the skeleton's DI
 
-The pending skeleton is a real component that injects dependencies (route params, the typed payload,
-monitoring, …). It is verified independently with the per-component, O(1)
-[`RouteCheckedDI`](/guide/routing/setup) check:
+The pending skeleton is a real component that injects dependencies (route params,
+the typed payload, monitoring, …). The [start call](/guide/routing/setup) checks it
+with what its route provides. A service it injects and nobody provides is refused:
 
-```ts
-// The skeleton injects the `:photoId` param and the typed payload — both
-// auto-provided by the route, so list those service names as available; the
-// parent context (`AppValues` here) is the same one the route uses.
-type _CheckPendingDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./photo-skeleton'))['default']>,
-  'PhotosPhotoIdParams' | 'PhotosPhotoIdViewTransition',
-  AppValues,
-  'pending component: photos/:photoId'
->;
-type _CanRunPending = CanRun<_CheckPendingDI>;
+```text
+Missing provider for the X service in the pending component of path: "photos/:photoId". Fix: withProviders(() => [provideX()])
 ```
-
-A service the skeleton injects but nothing provides becomes a TypeScript error on `_CanRunPending`
-(`Missing provider for the X service in pending component: photos/:photoId`). The
-`craft-ts/require-pending-component-di-check` Oxlint rule **generates and refreshes this whole block**
-from `pendingComponent` on `--fix` — resolving the skeleton's dependency metadata and deriving the
-auto-provided service names from the route's path params + payload.
-
-[Architecture tests](/guide/testing/architecture#assertroutediproofs) (`assertRouteDiProofs`) fail
-if that pending proof is missing or not armed with `CanRun`.
 
 ## See Also
 
 - [Route exception handling](/guide/routing/exception-handling)
 - [Route guards](/guide/routing/guards) — what the outlet is waiting on
 - [Global error component](/guide/routing/global-error-component)
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the pending-component proof armed
+- [Architecture rules](/guide/testing/architecture) — assertions on the static graph
 
 ---
 
@@ -19098,6 +18954,7 @@ Nested routes merge field by field, the deepest wins: a root route can declare
 
 ```ts
 import {
+  craftAppConfig,
   craftRoute,
   craftRoutes,
   craftService,
@@ -19106,6 +18963,7 @@ import {
   provideCraftRouter,
   query,
   craftRouteHead,
+  withProviders,
 } from '@craft-ts/core';
 import {
   craftComponent,
@@ -19155,13 +19013,13 @@ export const { shelterRoutes } = craftRoutes('shelter', [
 
 const App = craftComponent('ShelterApp', () => CraftRouterOutlet());
 
-export const config = {
-  providers: [
+export const config = craftAppConfig().pipe(
+  withProviders(() => [
     provideCraftRootComponent(App),
     provideCraftRouter(shelterRoutes.toRoutes()),
     provideCraftPublicOrigin('https://shelter.example'),
-  ],
-};
+  ]),
+);
 ```
 
 A query that is not named by `holdUntil` may still be loading when the page
@@ -19516,9 +19374,8 @@ resolves the typed exception object for a code on a route from the collection's 
 (no type checker required — the rule builds the reference from the collection variable and the
 path/code literals).
 
-The screen itself still needs an armed `RouteExceptionComponentCheckedDI` in
-`app.config.ts`. [Architecture tests](/guide/testing/architecture#assertroutediproofs)
-fail if that proof is missing.
+The screen itself is checked by the [start call](/guide/routing/setup), with the
+services of the app. You write no proof for it.
 
 ## A page that fails to render
 
@@ -19551,7 +19408,7 @@ fallback UI.
 - [Route exception handling](/guide/routing/exception-handling) — where `globalError()` is returned
 - [Route load errors](/guide/routing/route-load-errors)
 - [Non-blocking navigation](/guide/routing/pending-ui)
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the error-screen proof armed
+- [Architecture rules](/guide/testing/architecture) — keep exception handling complete
 
 ---
 
@@ -19832,31 +19689,17 @@ given to `withRouteLoadError(...)`.
 
 ## DI checks
 
-Route-load error components participate in the same generated DI checks as other error surfaces.
-The Oxlint rule `craft-ts/require-exception-component-di-check` generates
-`RouteExceptionComponentCheckedDI` checks for:
-
-- global `withRouteLoadError(...)` components;
-- route-local `provideRouteLoadErrorComponent(...)` components.
-
-Run Oxlint with `--fix` after adding or changing a route-load error component:
-
-```bash
-npx nx lint your-app --fix
-```
-
-Do not hand-maintain the generated `_Check*DI` blocks.
-
-[Architecture tests](/guide/testing/architecture#assertroutediproofs)
-(`assertRouteDiProofs`) fail if a registered route-load error screen has no
-armed `RouteExceptionComponentCheckedDI`.
+The [start call](/guide/routing/setup) checks route-load error components, global
+(`withRouteLoadError(...)`) and route-local, like every other screen. A missing
+service is named:
+`Missing provider for the X service in the route load error component of path: "local"`.
 
 ## See Also
 
 - [Routing setup](/guide/routing/setup) — `withRetry` on lazy imports
 - [Global error component](/guide/routing/global-error-component)
 - [Non-blocking navigation](/guide/routing/pending-ui)
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the error-screen proof armed
+- [Architecture rules](/guide/testing/architecture) — assertions on the static graph
 
 ---
 
@@ -19865,35 +19708,14 @@ url: https://craft-ts.github.io/craft/guide/routing/scaling.md
 ---
 # Scaling routes
 
-`RouteCheckedDI` validates one routed component at a time. Its cost does not
-grow with the number of sibling routes, so a large route file keeps the same
-DI safety as a small one.
+The [start call](/guide/routing/setup) checks every route, screen and root
+component, including the lazy child collections. You write no check per route,
+and a route file needs nothing to grow.
 
 ::: tip Keep route ownership clear
 Use `loadChildren` when a feature deserves its own lazy boundary or team
-ownership. Every route file remains independently checked.
+ownership.
 :::
-
-## One proof per route file
-
-`ValidateCascadeRoutesFile` checks every route of a collection in one alias.
-Each route is compared with what its mount point provides (the names and values
-you pass) and with what the route itself provides: its `.withProviders(...)`,
-its path params and its data. Nothing has to be listed by hand:
-
-```ts
-import { type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';
-
-export const { appRoutes } = craftRoutes('app', [ … ]);
-
-type _CanRunAppRoutes = CanRun<
-  ValidateCascadeRoutesFile<
-    AppProvidedNames | 'CraftRouter' | 'CraftActivatedRoute',
-    AppProvidedValues,
-    typeof appRoutes
-  >
->;
-```
 
 The error names the broken route:
 
@@ -19902,49 +19724,15 @@ Missing provider for the craftServiceUserDetailView service in path: "craft-serv
 Input "userId" is not provided in path: "users"
 ```
 
-The demo proves its 41 routes with one such alias. The type budget
-(`npm run type-budget`) checks a file of 200 sibling routes. Beyond about 300
-routes in one collection, the proof exceeds TypeScript's instantiation limit:
-split the collection with `loadChildren`, or prove each route separately.
-
-TypeScript can also give up on a branch of a proof without reporting it: an
+TypeScript can give up on a branch of a check without reporting it: an
 instantiation past five million steps, or a union too large to compare, is
 skipped silently. `npm run type-limits` checks the demo with a trace and fails
 when the check hits one of these limits (it takes a few minutes).
 
-## Large route files
-
-The per-route check does not recursively instantiate the complete route tuple.
-Add one `RouteCheckedDI` / `CanRun` pair for each routed component:
-
-```ts
-import { type CanRun, type RouteCheckedDI } from '@craft-ts/core';
-
-type _CheckItem0 = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./item-0'))['default']>,
-  AppProvidedNames,
-  AppProvidedValues,
-  'Item0Component'
->;
-type _CanRunItem0 = CanRun<_CheckItem0>;
-
-type _CheckItem1 = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./item-1'))['default']>,
-  AppProvidedNames,
-  AppProvidedValues,
-  'Item1Component'
->;
-type _CanRunItem1 = CanRun<_CheckItem1>;
-```
-
-If a component starts depending on a service that is not provided, or expects
-an input that the route does not supply, its `CanRun` alias becomes a
-TypeScript error in the route file.
-
 ## What discharges a requirement
 
 A route or a component cannot mount when a service it asks for is not provided
-by an ancestor. The proof discharges a requirement in exactly two ways:
+by an ancestor. The check discharges a requirement in exactly two ways:
 
 | Requirement                                                 | Discharged by                                                                                                 |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -19961,16 +19749,16 @@ What does **not** discharge a requirement:
   another service of the same shape);
 - a service that carries no member at all on the Effect side: it is
   indistinguishable from a Craft service, so only its name can discharge it.
-  The proof fails closed.
+  The check fails closed.
 
 So one provider with an open output in an application's `withProviders` cannot
-turn the proof off: a service nobody provides is still refused with
+turn the check off: a service nobody provides is still refused with
 `Missing provider for the B service in path: "page". Fix: withProviders(() => [provideB()])`. The type budget keeps this
 (`empty-provider-refuses` in `npm run type-budget`).
 
-## When a proof cannot be computed
+## When a check cannot be computed
 
-A DI proof never answers `true` when it has nothing to prove. Each case below
+The check never passes when it has nothing to check. Each case below
 fails with a message naming the problem:
 
 | Situation                                                                                                  | Message                                                                                        |
@@ -19983,41 +19771,41 @@ fails with a message naming the problem:
 | The provider or input names widened to `string`                                                            | `Available provider names widened to string; …` / `Available input names widened to string; …` |
 
 A deep page does not need any of this. Each component computes its contract
-once, so the cost of the proof stays the same per nesting level. Seal the
+once, so the cost of the check stays the same per nesting level. Seal the
 components that cross a boundary (export, slot, `forNode` row) with
 [`sealComponent`](/guide/components/composition-boundaries) to keep that true
 where a parent compares children.
 
-## Mount the compiled routes with an explicit type
+## Do not annotate the compiled route list
 
-The type of a `craftRoutes(...)` collection is the costliest type of an
-application: it carries every routed component and its dependencies. The
-TypeScript 7 compiler checks files on several threads, and each thread that
-reads `typeof demoRoutes` infers the whole collection again.
+An annotation such as `const list: readonly CraftCompiledRoute[] =
+routes.toRoutes()` used to keep the router config cheap to type. It is now
+refused: the annotated type says nothing about the routes, so nothing could be
+checked.
 
-The application config only needs the compiled list. Export it from the route
-file with an explicit type, and mount that:
-
-```ts
-// app.routes.ts
-export const { demoRoutes } = craftRoutes('demo', [ … ]);
-
-export const demoRouteList: readonly CraftCompiledRoute[] =
-  demoRoutes.toRoutes();
+```text
+The routes given to provideCraftRouter(...) are not visible to the type check. Fix: pass routes.toRoutes() directly, without annotating the list as CraftCompiledRoute[]
 ```
 
+Pass the list directly:
+
 ```ts
-// app.config.ts
-import { demoRouteList } from './app.routes';
+import { App } from './app';
+import { demoRoutes } from './app.routes';
 
 export const appConfig = craftAppConfig().pipe(
-  withProviders(() => [provideCraftRouter(demoRouteList)]),
+  withProviders(() => [
+    provideCraftRootComponent(App),
+    provideCraftRouter(demoRoutes.toRoutes()),
+  ]),
 );
 ```
 
-The config file reads the annotation and stops there. In the demo, this removes
-one complete inference of the route collection, about 5 million type
-instantiations.
+Reading the routes there costs little: on the demo application, less than 1% more
+type instantiations than the hand-written proofs it replaces, measured on one
+thread. A compiler that runs several threads can check the config in more than
+one of them, which uses more memory: up to 30% more on the demo. If the check
+becomes heavy, split the routes into files joined by `loadChildren`, as below.
 
 ## Scaling to hundreds of routes
 
@@ -20040,15 +19828,12 @@ craftRoute('billing', {
 }),
 ```
 
-The child file declares its own routes and its own per-route checks. A parent
-proof never covers a component inside a `loadChildren` collection.
+The child file only declares its routes. The start call follows `loadChildren`
+and checks them with what the app and the parent routes provide.
 
-::: tip Threading the parent DI context
-The second and third `RouteCheckedDI` parameters are the names and values
-provided at the route's mount point — app providers plus ancestor route
-providers. When an ancestor adds providers, re-export that cumulative context
-and pass it to the child route checks.
-:::
+A service provided by the **component** of a parent route is not seen by the
+child routes: declare it on the parent route. The error screen of a child route
+that the parent displays is not verified.
 
 ## Pinning a lazy child to its mount path (`.withParent` + `assertChildRouteMounts`)
 
@@ -20111,10 +19896,8 @@ Notes:
 
 ## A route level is a collection: no inline `children`
 
-The unit CraftTS checks is the **collection**, not the route.
-`require-cascade-route-di-check` asks for one cascade DI check per
-`craftRoutes`, and `require-child-route-mount-check` pins a child collection to
-its parent. A `craftRoute(...)` written inline in `children` is not a
+The unit CraftTS checks is the **collection**, not the route:
+`require-child-route-mount-check` pins a child collection to its parent. A `craftRoute(...)` written inline in `children` is not a
 collection: compiling it would open a level of routes that escapes both
 invariants by construction. Worse, an inline child was never compiled at all,
 so its `canActivate`, `holdUntil`, `pathParams`, `pendingComponent`,
@@ -20147,14 +19930,13 @@ and building the routes throws
 `Route "parent" declares the child route "child" inline…` for a route written
 outside the typing.
 
-What allowing it inline would cost: a level with no cascade DI check, no
-parent/child mount pin, and a second way to declare a nested route next to
+What allowing it inline would cost: a level with no parent/child mount pin, and a second way to declare a nested route next to
 `children: childRoutes.toRoutes()` and `loadChildren`.
 
 ## See Also
 
 - [Setup](/guide/routing/setup)
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` catches a routed component with no check
+- [Architecture rules](/guide/testing/architecture) — assertions on the static graph
 - [Route providers](/guide/routing/route-providers)
 - [Composition boundaries: `sealComponent`](/guide/components/composition-boundaries)
 
@@ -20396,7 +20178,7 @@ ternary is the wrong tool for **structure**, is in
 
 To load a component lazily, return its module from the `deferNode` loader and
 name the export with `.pick` — the component's dependency contract then
-reaches the parent's DI proof:
+reaches the check of the parent:
 
 ```ts
 deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(
@@ -21456,10 +21238,12 @@ event pipeline, including event hooks and generator callbacks. Use the event
 name as the key, such as `click`, `submit`, or `keydown`. Do not also put that
 event in the element's props; `eventAction` rejects duplicate handlers.
 
-The recommended Oxlint rule `craft-ts/no-event-only-craft-method` and the
-default architecture rule `no-event-only-craft-method` report a `craftMethod`
-that only modifies an event and delegates to one action, even when that method
-is declared in a different file from the element.
+The recommended Oxlint rule `craft-ts/no-event-only-craft-method` reports a
+`craftMethod` that only modifies an event and delegates to one action, even when
+that method is declared in a different file from the element. The architecture
+rule of the same name makes the same check and is off by default: turn it on
+with `severity: { 'no-event-only-craft-method': 'error' }` in a project that does
+not run the lint.
 
 ```ts
 import {
@@ -24071,16 +23855,16 @@ application rather than a library.
 
 ## What a sealed component keeps
 
-| Contract                                                  | Still checked on a sealed component                    |
-| --------------------------------------------------------- | ------------------------------------------------------ |
-| Props and required inputs                                 | yes: a missing input is still a compile error          |
-| Dependency contract (`ComponentDepsOf`, `RouteCheckedDI`) | yes: the component and every parent rendering it       |
-| Initialization exceptions                                 | yes: rendering it without `catchNode` is still refused |
-| Field exceptions                                          | yes                                                    |
-| `heading()` need                                          | yes: the parent must still wrap it in `headingSection` |
-| Style channels and content requirements                   | yes                                                    |
-| `.pipe(...)`                                              | yes, with the same operators and checks                |
-| Typed locators / template contracts reaching _into_ it    | no, they stop at the sealed boundary                   |
+| Contract                                               | Still checked on a sealed component                    |
+| ------------------------------------------------------ | ------------------------------------------------------ |
+| Props and required inputs                              | yes: a missing input is still a compile error          |
+| Dependency contract (`ComponentDepsOf`, start check)   | yes: the component and every parent rendering it       |
+| Initialization exceptions                              | yes: rendering it without `catchNode` is still refused |
+| Field exceptions                                       | yes                                                    |
+| `heading()` need                                       | yes: the parent must still wrap it in `headingSection` |
+| Style channels and content requirements                | yes                                                    |
+| `.pipe(...)`                                           | yes, with the same operators and checks                |
+| Typed locators / template contracts reaching _into_ it | no, they stop at the sealed boundary                   |
 
 ## When to seal
 
@@ -24146,7 +23930,7 @@ After:
 export const Panel = sealComponent(PanelImpl);
 ```
 
-Why it matters: `CraftComponent<Props>` has no dependency contract. A DI proof
+Why it matters: `CraftComponent<Props>` has no dependency contract. A check
 on that component, or on any component rendering it, used to answer `true`
 even with a provider missing. It now fails with:
 
@@ -24168,7 +23952,7 @@ Never write the `CraftComponent<…>` arguments yourself.
 ## See Also
 
 - [Components](/guide/components/)
-- [Scaling routes](/guide/routing/scaling): DI proofs and when they fail closed
+- [Scaling routes](/guide/routing/scaling): route checks and when they fail closed
 - [Testing components](/guide/testing/components)
 - [Oxlint rules](/guide/routing/oxlint-rules)
 
@@ -29784,7 +29568,7 @@ you think, that a list item renders its label. That is its own page:
 - [Testing services](/guide/testing/services)
 - [Browser boundaries](/guide/testing/browser-boundaries)
 - [Architecture rules](/guide/testing/architecture) — constraints on the whole app graph
-- [Routing setup](/guide/routing/setup) — route DI proofs from `ComponentDepsOf`
+- [Routing setup](/guide/routing/setup) — how providers are checked at the start call
 
 ---
 
@@ -31691,7 +31475,7 @@ app**. They are complementary — comparing `depConstraints` to
 **Use Nx when** the constraint is about projects, TypeScript imports, or what
 CI should rerun.
 **Use Craft when** the constraint is about who may yield whom, who owns an
-HTTP endpoint, or whether a route proof stayed armed.
+HTTP endpoint, or whether exception handling stayed complete.
 **Not instead of** [architecture rules](/guide/testing/architecture) — this
 page is the why; that page is the how.
 
@@ -31726,7 +31510,7 @@ judge an **app**, not a workspace.
 | A circular import between libs    | A service cycle `A → B → A` inside one tsconfig   | `assertNoDependencyCycles`                |
 | That `HttpClient` was imported    | That `GET users` is called from two APIs          | `assertHttpEndpointUnique`                |
 | Nothing about storage keys        | Two queries sharing a `craftUnique` identity      | `assertCraftUnique`                       |
-| Nothing about unused type aliases | A commented-out `CanRun` that still compiles      | `assertRouteDiProofs`                     |
+| Nothing about unused type aliases | A deleted exception assert that still compiles    | `assertRouteDiProofs`                     |
 | Nothing about named buttons       | Two interactive helpers sharing `data-craft-name` | `assertInteractiveElementNamed`           |
 
 Three consequences follow.
@@ -31741,7 +31525,7 @@ the same intention on **folders** and on yield, without extracting forty libs.
 
 **Oxlint judges a file.** `@nx/enforce-module-boundaries` sees one import.
 `assertHttpEndpointUnique` and `assertRouteDiProofs` see the whole graph,
-including lazy `loadChildren` collections a parent proof never covers.
+including lazy `loadChildren` collections.
 
 Nx Enterprise Conformance can add workspace rules on the project graph and the
 file tree. Recreating Craft's AST analysis (DI, yield, HTTP) there would be
@@ -31798,7 +31582,7 @@ analysis as an Nx Conformance rule. Each tool stays on its graph.
 | Keep Nx for                                            | Keep Craft for                             |
 | ------------------------------------------------------ | ------------------------------------------ |
 | Monorepo layout, tags between libs, public API barrels | HTTP ownership, `craftUnique` identities   |
-| `nx affected`, local / remote cache, task graph        | Route DI proofs staying armed              |
+| `nx affected`, local / remote cache, task graph        | Route exception coverage staying complete  |
 | Banning an npm package by tag                          | Pure `craftComputed`, service-level cycles |
 | Generators, plugins, polyglot projects                 | `noExclusiveLink`, browser-boundary HTTP   |
 
@@ -32087,7 +31871,7 @@ import {
 
 `analyzeDependencyGraph` reads the application sources with the TypeScript
 program — routes, services, components, HTTP calls, `craftUnique` identities,
-route DI proofs (`CanRun`, `RouteCheckedDI`) —
+hand-written DI proofs where a project still has them —
 and builds a graph of nodes and edges.
 
 `createArchitectureGraph` wraps that graph with typed lookups. Names come from
@@ -32098,11 +31882,11 @@ A rule is then a Vitest assertion on those lookups. The suite lives next to
 `e2e/`, in an `architecture/` folder, and runs in Node — no `TestBed`, no
 browser.
 
-Oxlint already forbids local slips (`inject`, raw `HttpClient`) and can generate
-the route proof blocks. Architecture tests catch **graph-wide** slips those
+Oxlint already forbids local slips (`inject`, raw `HttpClient`). Architecture
+tests catch **graph-wide** slips those
 rules cannot see: a feature leaking into another, an endpoint called from two
-APIs, a duplicate storage key, a route or `app.config` error screen whose DI
-proof was never armed. See [Oxlint rules](/guide/routing/oxlint-rules).
+APIs, a duplicate storage key, a route collection that lost its exception
+assert. See [Oxlint rules](/guide/routing/oxlint-rules).
 
 ## The graph vocabulary
 
@@ -32145,7 +31929,7 @@ be treated as interchangeable dependency arrows:
 | `loads`, `renders`, `contains`, `provides`  | Structural ownership or composition                              | Which component does a route load? Which service is provided by a route or component? |
 | `depends-on`, `calls`                       | A unit reaches another unit or invokes a boundary/method         | Can this feature depend on that feature? Who calls HTTP or a mutation?                |
 | `reads`, `writes`, `subscribes`, `triggers` | Data-flow and reactive behaviour                                 | Is a computed pure? Does a mutation refresh a query?                                  |
-| `checks`, `uses-property`                   | Proof and member-level usage                                     | Is a route DI proof armed? Which service member is actually selected?                 |
+| `checks`, `uses-property`                   | Proof and member-level usage                                     | Is exception coverage asserted? Which service member is actually selected?            |
 | Extension relations                         | Backend-specific facts, for example `exposes-data`, `flows-data` | Can a classified value reach an external output?                                      |
 
 The direction matters: `from --kind--> to` is the fact asserted by the
@@ -32180,13 +31964,13 @@ tests](/guide/testing/components) and e2e tests.
 Start at the smallest graph level that expresses the invariant, then widen only
 when the invariant is genuinely architectural:
 
-| Granularity      | Example assertion                                                     | Best for                                   |
-| ---------------- | --------------------------------------------------------------------- | ------------------------------------------ |
-| Node property    | every `unique` is static; every interactive element has a name        | Presence, identity and declaration rules   |
-| Direct edge      | a `mutation` has a `triggers` edge to a query                         | Required relationships and ownership       |
-| Neighbourhood    | a service calling HTTP is a `browserBoundary`                         | Local boundary policies                    |
-| Path or subgraph | no exclusive path links `admin` and `checkout`; no `depends-on` cycle | Feature isolation, reachability and cycles |
-| Whole graph      | every endpoint is unique; every route has its DI proof                | Global invariants and completeness         |
+| Granularity      | Example assertion                                                       | Best for                                   |
+| ---------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
+| Node property    | every `unique` is static; every interactive element has a name          | Presence, identity and declaration rules   |
+| Direct edge      | a `mutation` has a `triggers` edge to a query                           | Required relationships and ownership       |
+| Neighbourhood    | a service calling HTTP is a `browserBoundary`                           | Local boundary policies                    |
+| Path or subgraph | no exclusive path links `admin` and `checkout`; no `depends-on` cycle   | Feature isolation, reachability and cycles |
+| Whole graph      | every endpoint is unique; every route collection asserts its exceptions | Global invariants and completeness         |
 
 The public API mirrors those levels: use `graph.nodes(kind)` and
 `graph.edges(kind)` for typed collections, `node.incoming()` / `node.outgoing()`
@@ -32210,7 +31994,8 @@ npx craft-migrate-architecture \
 
 That writes `tsconfig.graph.json`, `tsconfig.architecture.json`,
 `vitest.architecture.config.ts`, the `architecture/` suite (loader, catalog,
-baseline rules, and an `architecture.spec.ts`), an
+the `rules/` specs, and an `architecture.spec.ts` calling
+`assertArchitecture`), an
 Nx `architecture` target or a `package.json` script, and ignores the generated
 catalog in the nearest Oxlint config. `--write` overwrites the scaffold.
 `--check` fails when the suite is missing or the generated tooling files
@@ -32227,6 +32012,30 @@ from an empty home builds it once unless that directory is kept. Set
 
 Spec files that share a process also share module state: keep mutable state
 inside the tests.
+
+### Spec files you can remove
+
+Earlier versions of the migrator also wrote a spec file for seven rules that
+`assertArchitecture` already runs, with the same `error` severity. Those files
+ignore `waivers.ts`, so a waiver that satisfied `architecture.spec.ts` still
+failed there. They are no longer generated, and the migrator never deletes a
+file of yours. In `architecture/rules/`, you can remove:
+
+| File                                 | Rule name for a waiver        |
+| ------------------------------------ | ----------------------------- |
+| `craft-unique.spec.ts`               | `craft-unique`                |
+| `http-endpoint-unique.spec.ts`       | `http-endpoint-unique`        |
+| `craft-computed-pure.spec.ts`        | `craft-computed-pure`         |
+| `primitive-method-usage.spec.ts`     | `primitive-methods-used-once` |
+| `no-unused-primitive-method.spec.ts` | `no-unused-primitive-methods` |
+| `no-dependency-cycles.spec.ts`       | `no-dependency-cycles`        |
+| `mutation-react-on.spec.ts`          | `mutation-react-on`           |
+
+Before removing them, check that `architecture.spec.ts` calls
+`assertArchitecture` without switching any of these rules off. If you edited one
+of the files, for example with an `allow` list for `mutation-react-on`, move
+that exception to [a waiver](#waivers) first. The helpers themselves are still
+exported.
 
 ### 1. Analysis tsconfig
 
@@ -32442,34 +32251,34 @@ prevents and the smallest useful test. Start with the [declarative
 baseline](/guide/testing/architecture/declarative-baseline), then add the
 rules that express your application's boundaries.
 
-| Helper                                                                                             | Fails when                                                                                                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`assertCraftUnique`](/guide/testing/architecture/unique-identities)                               | the same `craftUnique` identity appears twice, or the argument is not a static literal                                                                                                                                                                 |
-| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | two Craft services share a name, or two primitives of one service or component do                                                                                                                                                                      |
-| [`assertHttpEndpointUnique`](/guide/testing/architecture/http-endpoint-ownership)                  | the same HTTP verb+URL is called from more than one site                                                                                                                                                                                               |
-| `assertVisualHappyPathArchitecture`                                                                | a routed page, mobile/desktop viewport, or Craft HTTP endpoint has no successful visual happy-path fixture                                                                                                                                             |
-| [`assertCraftComputedPure`](/guide/testing/architecture/computed-purity)                           | a `craftComputed` `calls` a method or `writes` a `source$`                                                                                                                                                                                             |
-| [`assertPrimitiveMethodsUsedOnce`](/guide/testing/architecture/primitive-method-usage)             | an exposed primitive insertion method is used from more than one call site                                                                                                                                                                             |
-| [`assertNoUnusedPrimitiveMethods`](/guide/testing/architecture/unused-primitive-method)            | an exposed primitive insertion method has no call site anywhere in the project                                                                                                                                                                         |
-| [`assertNoDependencyCycles`](/guide/testing/architecture/dependency-cycles)                        | a directed cycle exists on `depends-on` (services, components, computeds)                                                                                                                                                                              |
-| [`assertMutationHasReactOn`](/guide/testing/architecture/mutation-reactions)                       | a `mutation` has no query `insertReactOnMutation` edge (`allow` skips named fire-and-forget mutations)                                                                                                                                                 |
-| [`assertInputActionForms`](/guide/testing/architecture/declarative-baseline)                       | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary, including when the primitive is declared in a service                                                                           |
-| [`assertDeclarativeArchitecture`](/guide/testing/architecture/declarative-baseline)                | any of the baseline checks fail                                                                                                                                                                                                                        |
-| [`assertRouteDiProofs`](/guide/testing/architecture/route-di-proofs)                               | a routed component, pending UI or error screen has no armed `CanRun` mapper, a collection is missing `assertExhaustiveRouteExceptions`, or `app.config.ts` registers a global / route-load error screen without its `RouteExceptionComponentCheckedDI` |
-| [`assertRouteComponentsInSeparateFiles`](/guide/testing/architecture/route-component-files)        | a route loads its page component from the routing file, or multiple routed page components share one component file                                                                                                                                    |
-| `assertLazyRouteTargetsStayLazy`                                                                   | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                                                                                                   |
-| [`assertPathBoundaries`](/guide/testing/architecture/path-boundaries)                              | a `depends-on` (or opted-in `calls`) crosses a folder allowlist / denylist                                                                                                                                                                             |
-| [`noExclusiveLink(a, b)`](/guide/testing/architecture/exclusive-links)                             | the only path between two branches is a leak, not a shared kernel                                                                                                                                                                                      |
-| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | a persisted `insertQueryCache` or `insertPersisted` is used without wrapping the identity in `craftUnique`                                                                                                                                             |
-| [`assertInsertSelectUnique`](/guide/testing/architecture/insert-select-keys)                       | the same `insertSelect` key appears twice on one host primitive                                                                                                                                                                                        |
-| [`assertCraftEffectNoNetwork`](/guide/testing/architecture/craft-effect-network)                   | a `craftEffect` `calls` HTTP or a `mutation`                                                                                                                                                                                                           |
-| [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture/craft-effect-imperative-sync)    | a `craftEffect` writes a `state` / `source$` or triggers a `query` / `mutation` / `asyncProcess`                                                                                                                                                       |
-| [`assertInteractiveElementNamed`](/guide/testing/architecture/interactive-element-names)           | an interactive element lacks a literal name or duplicates a `data-craft-name`                                                                                                                                                                          |
-| [`assertMetricThresholds`](/guide/testing/architecture/metric-thresholds)                          | **opt-in:** a selected node exceeds a team-defined complexity, size or coupling threshold                                                                                                                                                              |
-| [`assertQueryMutationHasServerState`](/guide/testing/architecture/server-state-loader)             | a `query` or `mutation` does not reach an allowed server-state boundary                                                                                                                                                                                |
-| [`assertPrimitiveLoaderRequirements`](/guide/testing/architecture/primitive-loader-requirements)   | a selected primitive does not declare an allowed dependency boundary                                                                                                                                                                                   |
-| [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state) | a `query` or `asyncProcess` params graph depends on a `state` instead of URL-backed `queryParams`                                                                                                                                                      |
-| [`assertQueryParamsRouteOwnership`](/guide/testing/architecture/query-params-route-ownership)      | a `queryParams` primitive is outside its route, or its service is not provided by that route                                                                                                                                                           |
+| Helper                                                                                             | Fails when                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`assertCraftUnique`](/guide/testing/architecture/unique-identities)                               | the same `craftUnique` identity appears twice, or the argument is not a static literal                                                                                       |
+| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | two Craft services share a name, or two primitives of one service or component do                                                                                            |
+| [`assertHttpEndpointUnique`](/guide/testing/architecture/http-endpoint-ownership)                  | the same HTTP verb+URL is called from more than one site                                                                                                                     |
+| `assertVisualHappyPathArchitecture`                                                                | a routed page, mobile/desktop viewport, or Craft HTTP endpoint has no successful visual happy-path fixture                                                                   |
+| [`assertCraftComputedPure`](/guide/testing/architecture/computed-purity)                           | a `craftComputed` `calls` a method or `writes` a `source$`                                                                                                                   |
+| [`assertPrimitiveMethodsUsedOnce`](/guide/testing/architecture/primitive-method-usage)             | an exposed primitive insertion method is used from more than one call site                                                                                                   |
+| [`assertNoUnusedPrimitiveMethods`](/guide/testing/architecture/unused-primitive-method)            | an exposed primitive insertion method has no call site anywhere in the project                                                                                               |
+| [`assertNoDependencyCycles`](/guide/testing/architecture/dependency-cycles)                        | a directed cycle exists on `depends-on` (services, components, computeds)                                                                                                    |
+| [`assertMutationHasReactOn`](/guide/testing/architecture/mutation-reactions)                       | a `mutation` has no query `insertReactOnMutation` edge (`allow` skips named fire-and-forget mutations)                                                                       |
+| [`assertInputActionForms`](/guide/testing/architecture/declarative-baseline)                       | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary, including when the primitive is declared in a service |
+| [`assertDeclarativeArchitecture`](/guide/testing/architecture/declarative-baseline)                | any of the baseline checks fail                                                                                                                                              |
+| [`assertRouteDiProofs`](/guide/testing/architecture/route-di-proofs)                               | a route collection is missing `assertExhaustiveRouteExceptions`                                                                                                              |
+| [`assertRouteComponentsInSeparateFiles`](/guide/testing/architecture/route-component-files)        | a route loads its page component from the routing file, or multiple routed page components share one component file                                                          |
+| `assertLazyRouteTargetsStayLazy`                                                                   | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                         |
+| [`assertPathBoundaries`](/guide/testing/architecture/path-boundaries)                              | a `depends-on` (or opted-in `calls`) crosses a folder allowlist / denylist                                                                                                   |
+| [`noExclusiveLink(a, b)`](/guide/testing/architecture/exclusive-links)                             | the only path between two branches is a leak, not a shared kernel                                                                                                            |
+| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | a persisted `insertQueryCache` or `insertPersisted` is used without wrapping the identity in `craftUnique`                                                                   |
+| [`assertInsertSelectUnique`](/guide/testing/architecture/insert-select-keys)                       | the same `insertSelect` key appears twice on one host primitive                                                                                                              |
+| [`assertCraftEffectNoNetwork`](/guide/testing/architecture/craft-effect-network)                   | a `craftEffect` `calls` HTTP or a `mutation`                                                                                                                                 |
+| [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture/craft-effect-imperative-sync)    | a `craftEffect` writes a `state` / `source$` or triggers a `query` / `mutation` / `asyncProcess`                                                                             |
+| [`assertInteractiveElementNamed`](/guide/testing/architecture/interactive-element-names)           | an interactive element lacks a literal name or duplicates a `data-craft-name`                                                                                                |
+| [`assertMetricThresholds`](/guide/testing/architecture/metric-thresholds)                          | **opt-in:** a selected node exceeds a team-defined complexity, size or coupling threshold                                                                                    |
+| [`assertQueryMutationHasServerState`](/guide/testing/architecture/server-state-loader)             | a `query` or `mutation` does not reach an allowed server-state boundary                                                                                                      |
+| [`assertPrimitiveLoaderRequirements`](/guide/testing/architecture/primitive-loader-requirements)   | a selected primitive does not declare an allowed dependency boundary                                                                                                         |
+| [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state) | a `query` or `asyncProcess` params graph depends on a `state` instead of URL-backed `queryParams`                                                                            |
+| [`assertQueryParamsRouteOwnership`](/guide/testing/architecture/query-params-route-ownership)      | a `queryParams` primitive is outside its route, or its service is not provided by that route                                                                                 |
 
 ### `noExclusiveLink`
 
@@ -32686,6 +32495,21 @@ assertDeclarativeArchitecture(graph.graph, {
 `'off'` does not run the rule, and the waivers written for it are then not
 read, so they are not reported as stale.
 
+### `no-event-only-craft-method`: off by default
+
+The Oxlint rule `craft-ts/no-event-only-craft-method` reports these wrappers in
+the editor, so `assertArchitecture` no longer checks them a second time. Turn the
+graph check on in a project that does not run that lint:
+
+```typescript
+assertArchitecture(graph.graph, {
+  severity: { 'no-event-only-craft-method': 'error' },
+  waivers: architectureWaiverList,
+});
+```
+
+While it is off, a waiver written for it has no effect: you can remove it.
+
 ### `client-storage-write-ownership`: review overlapping writes
 
 The architecture report warns when two independent operations derive a new
@@ -32850,31 +32674,19 @@ if it adds project-specific assertions.
 
 ### `assertRouteDiProofs`
 
-The routing DI contract is type-level by design. `CanRun`, `RouteCheckedDI` and
-`RouteExceptionComponentCheckedDI` are unused aliases unless they stay in the
-file: comment one out and TypeScript still compiles. That is the one fragile
-step in an otherwise compile-time guarantee.
-
-This helper makes that step a test failure. It walks the static graph and
-requires every routed component — including lazy `loadChildren` collections,
-which a parent proof never covers — every pending or error screen, and every
-`craftAppConfig` error surface to be hooked to an armed mapper. A mapper
-without `CanRun` is dead: the graph indexes it, then this rule fails.
-TypeScript still judges whether a dependency is provided; the architecture
-suite judges whether that judgement was invoked.
+`assertExhaustiveRouteExceptions(routes)` is what makes the type check refuse an
+unhandled exception code. It is a line you can delete without a compile error,
+so this assertion walks the static graph and requires it on every route
+collection, lazy `loadChildren` collections included.
 
 ```typescript
-it('requires a DI proof on every routed component and app-config error screen', () => {
+it('requires exhaustive route exception handling', () => {
   assertRouteDiProofs(graph.graph);
 });
 ```
 
-A missing proof, an unarmed mapper, a pending/error screen without its own
-`RouteCheckedDI`, a collection without `assertExhaustiveRouteExceptions`, or an
-`app.config.ts` that registers `provideCraftGlobalErrorComponent` /
-`provideCraftRouteLoadErrorComponent` (or `withErrorComponent` /
-`withRouteLoadError`) without an armed `RouteExceptionComponentCheckedDI` fails
-with the file:line of the hole.
+It asks for no DI proof. Services and inputs are checked by
+[the start call](/guide/routing/setup).
 
 ### `assertRouteComponentsInSeparateFiles`
 
@@ -33280,9 +33092,8 @@ the new name typechecks.
 `static: false` and `assertCraftUnique` fails — the graph cannot prove
 uniqueness.
 
-**A commented `CanRun` still type-checks.** Unused aliases are not errors.
-`assertRouteDiProofs` is the CI counterpart — that is the whole point of the
-helper.
+**A deleted `assertExhaustiveRouteExceptions` still type-checks.**
+`assertRouteDiProofs` is the CI counterpart.
 
 **These tests are not e2e.** They never boot the app. Pair them with
 [service](/guide/testing/services) and [component](/guide/testing/components)
@@ -33642,7 +33453,7 @@ it('protects the baseline graph invariants', () => {
 
 It does **not** cover every architecture policy. Add focused assertions for:
 
-- route DI and error-screen proofs: [`assertRouteDiProofs`](./route-di-proofs);
+- route exception coverage: [`assertRouteDiProofs`](./route-di-proofs);
 - route/page file boundaries: [`assertRouteComponentsInSeparateFiles`](./route-component-files);
 - folder ownership: [`assertPathBoundaries`](./path-boundaries);
 - Loader boundaries: [`assertPrimitiveLoaderRequirements`](./primitive-loader-requirements);
@@ -34161,80 +33972,40 @@ files keep passing, but prefer one targeted waiver per fire-and-forget mutation.
 ---
 url: https://craft-ts.github.io/craft/guide/testing/architecture/route-di-proofs.md
 ---
-# Route DI proofs and exception coverage
+# Route exception coverage
 
-`assertRouteDiProofs` keeps type-level routing guarantees armed at runtime in
-CI. It checks that routed components, lazy route collections, pending screens
-and error screens have a live mapper connected to a `CanRun` proof:
+`assertRouteDiProofs` checks that every `craftRoutes` collection, lazy
+`loadChildren` collections included, is followed by
+`assertExhaustiveRouteExceptions`:
 
 ```ts
-export function keepEveryRouteDiProofArmed(graph: ArchitectureGraph) {
+export function keepExceptionHandlingComplete(graph: ArchitectureGraph) {
   assertRouteDiProofs(graph.graph);
 }
 ```
 
 ## What it prevents
 
-`RouteCheckedDI` is intentionally an unused type alias:
+`assertExhaustiveRouteExceptions(appRoutes)` makes the type check refuse a
+reachable exception code with no handler. Delete the line and the project still
+compiles. This assertion fails instead, with the collection, the file and the
+line:
 
-```typescript
-type Check = RouteCheckedDI<ComponentDeps, 'CraftRouter', never, 'tasks'>;
-type CanRunCheck = CanRun<Check>;
+```text
+Route collection adminRoutes is missing assertExhaustiveRouteExceptions. (src/app/admin/admin.routes.ts:4)
 ```
 
-If somebody comments out `CanRunCheck`, TypeScript still compiles. The proof no
-longer runs, and a later missing provider can become a runtime navigation
-failure. `assertRouteDiProofs` spots the unarmed mapper by inspecting the graph.
+## Providers are checked at the start call
 
-The proof may live in the routes file, or in the `craftAppConfig` file that
-imports the collection. The second form lets the proof read the provided names
-from the config without an import cycle:
+The name is historical: the function no longer asks for a DI proof. Services and
+inputs are checked by
+[the start call](/guide/routing/setup#_1-start-the-app-the-routes-are-checked-there),
+for every route, screen and root component. You write nothing for it, so there
+is nothing to delete by mistake.
 
-```typescript
-// app.config.ts
-type _CanRunAppRoutes = CanRun<
-  ValidateCascadeRoutesFile<
-    | AppProvidedServiceNamesOf<typeof appConfig>
-    | 'CraftRouter'
-    | 'CraftActivatedRoute',
-    AppProvidedDependencyValuesOf<typeof appConfig>,
-    typeof appRoutes
-  >
->;
-```
-
-The same applies to a child route file: a parent cascade proof cannot cover a
-lazy `loadChildren` collection that was added later.
-
-## It also covers error surfaces
-
-The rule requires checks for:
-
-- routed components;
-- pending components;
-- route and global error components;
-- route-load error components;
-- `assertExhaustiveRouteExceptions` on route collections.
-
-Without the error-screen checks, the happy route can be type-safe while the
-first missing provider renders an unverified fallback.
-
-## The expected pairing
-
-```typescript
-type CheckTasks = RouteCheckedDI<
-  ComponentDepsOf<typeof Tasks>,
-  'CraftRouter',
-  never,
-  'tasks'
->;
-type CanRunTasks = CanRun<CheckTasks>;
-
-assertExhaustiveRouteExceptions(appRoutes);
-```
-
-TypeScript checks whether the provider is available; this rule checks that the
-application actually invoked that judgement.
+Hand-written `CanRun` proofs of routes keep compiling and can be removed.
+`CanRun` is still the way to
+[check a child component mounted alone](/guide/testing/components).
 
 ## See also
 
@@ -34328,7 +34099,7 @@ the router and bundler can discover the lazy boundary.
 
 - [Routing setup](/guide/routing/setup)
 - [Scaling routes](/guide/routing/scaling)
-- [Route DI proofs](./route-di-proofs)
+- [Route exception coverage](./route-di-proofs)
 
 ---
 
@@ -35222,7 +34993,7 @@ craftRoute('search', {
 ```
 
 The page reads it with `yield* searchFilters()`; the route creates the state for
-its own URL and `RouteCheckedDI` knows it provides it.
+its own URL and the start call knows it provides it.
 
 ## After — use a route-provided service
 
@@ -35459,11 +35230,32 @@ architecture — no hidden runtime dependencies or direct transport calls — an
 
 ::: warning An Oxlint error is not a compile error
 A missing autofix does not break the build. If you skip the quick fix after
-changing route metadata, the same-file DI proof or exhaustiveness check may be
-missing. Run `oxlint --fix` in CI so those proofs stay armed.
+changing route metadata, the exhaustiveness check may be missing. Run
+`oxlint --fix` in CI so it stays in place.
 :::
 
 The plugin is exposed from `@craft-ts/dev-tools/oxlint-rules`.
+
+## Keep the start check on {#unchecked-app-config}
+
+`craft-ts/no-unchecked-app-config-outside-tests` is an error in the
+`recommended` preset. `uncheckedAppConfig` makes `bootstrapCraft`,
+`hydrateCraft`, `renderCraft` and `startCraft` accept a config without checking
+its services. The rule reports every use of it from `@craft-ts/component`
+outside test files: `*.spec.*`, `*.test.*`, and the `e2e` and `tests` folders.
+
+```ts
+// main.ts — refused
+import { uncheckedAppConfig } from '@craft-ts/component/testing';
+
+bootstrapCraft({ config: uncheckedAppConfig(appConfig) });
+```
+
+Pass the config itself, and provide what the type check reports as missing:
+
+```ts
+bootstrapCraft({ config: appConfig });
+```
 
 ## Route app-local links through Craft
 
@@ -36177,9 +35969,8 @@ import { sealComponent } from '@craft-ts/component';
 export const Panel = sealComponent(PanelImpl);
 ```
 
-Why: a DI proof (`RouteCheckedDI`) on a component typed this way, or on any
-component rendering it, used to answer `true` with a provider missing. The
-proof now fails closed with a message, and the rule reports the annotation in
+Why: a check on a component typed this way, or on any component rendering it,
+used to pass with a provider missing. The check now fails closed with a message, and the rule reports the annotation in
 the editor first. An assertion (`… as CraftComponent<…>`) is reported the same
 way.
 
@@ -36251,8 +36042,7 @@ deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(
 Why: written in a template, the `.then` callback is checked after the call
 around it has fixed its types. The loaded component then falls back to a
 component with no contract, and the services it needs vanish from the
-parent's DI proof (`RouteCheckedDI` now fails on it instead of answering
-`true`). With `.pick`, the component is read from the module's type: its
+check of the parent (which now fails on it instead of passing). With `.pick`, the component is read from the module's type: its
 contract reaches the parent, `'lazyMessage'` must be an export that is a Craft
 component, and `props` must match its inputs.
 
@@ -36546,7 +36336,6 @@ export default defineConfig({
     'craft-ts/no-type-assertions-in-resource-loader': 'error',
     'craft-ts/no-explicit-resource-loader-type': 'error',
     'craft-ts/no-explicit-craft-insertion-type': 'error',
-    'craft-ts/no-craft-primitive-type-assertion': 'error',
     'craft-ts/prefer-insert-deep-yieldable': 'error',
     'craft-ts/no-imperative-template-action-chain': 'error',
     'craft-ts/no-dom-closest-in-template-handler': 'error',
@@ -36559,8 +36348,7 @@ export default defineConfig({
     'craft-ts/require-assert-exhaustive-route-exceptions': 'error',
     'craft-ts/require-craft-exception-handler': 'error',
     'craft-ts/require-catch-tag-exhaustive-reaction': 'error',
-    'craft-ts/require-exception-component-di-check': 'error',
-    'craft-ts/require-pending-component-di-check': 'error',
+    'craft-ts/no-unchecked-app-config-outside-tests': 'error',
     'craft-ts/require-child-route-mount-check': 'error',
     'craft-ts/require-lazy-load-with-retry': 'error',
     'craft-ts/global-exception-registry-match': 'error',
@@ -36591,7 +36379,7 @@ What each rule does:
 - `craft-ts/prefer-craft-computed-for-reactive-generator`: reports a zero-argument generator exposed as a service value when its only statement returns a value derived from a `yield*` read. Declare that value with `yield* craftComputed(name, function* () { ... })`; parameterized generators and multi-step workflows are unaffected.
 - `craft-ts/prefer-craft-computed-for-reactive-array-length`: reports `.length` reads from reactive array readers in consumers. Expose a boolean or count through `craftComputed` in the owning service; `.length` inside that computed is allowed, and no autofix is offered because the scalar API needs a domain-specific name.
 - `craft-ts/prefer-computed-local-dependency`: reports a dependency yielded outside a `craftComputed` when every use of that dependency is inside that computed and `craft-ts/no-craft-computed-side-effects` would accept it there (a reactive read, `CraftRouter()`, `CraftGlobalError()`, a proven i18n reader — see [Only provable reads go inside a `craftComputed`](#only-provable-reads-go-inside-a-craftcomputed)). Yield it in a generator callback there so the computed records its own dependency; no autofix is offered because the callback may need to become a generator. A service whose resolution is not proven pure stays resolved by the enclosing body.
-- `craft-ts/require-craft-component-for-exported-node-factory`: requires an exported function that directly returns a Craft node, such as `button(...)`, to be declared with `craftComponent(...)` so Craft directives and composition remain available
+- `craft-ts/require-craft-component-for-exported-node-factory`: requires an exported function that directly returns a Craft node, such as `button(...)`, to be declared with `craftComponent(...)` so Craft directives and composition remain available. It also reports any function, exported or not, that places a parameter annotated `CraftNodeChildren`, `CraftNodeChild` or `unknown` in a template: the annotation erases what the content needs (see [A layout takes its content through a slot](#layout-content-slot))
 
 ### Declare only `state` inside an insertion {#primitive-in-insertion}
 
@@ -36841,6 +36629,46 @@ export const FilterButton = craftComponent(
 
 The rule also follows named exports such as `export { filterButton }` and
 checks exported arrow functions.
+
+#### A layout takes its content through a slot {#layout-content-slot}
+
+A node carries in its type the services, loading states and exceptions of what
+it contains. A parameter annotated `CraftNodeChildren` accepts any node and
+remembers none of this, so the application compiles without the provider that
+the content needs. The same rule therefore reports a function that frames content
+received this way, even when it is private to the file:
+
+```ts
+// ❌ craft-ts/require-craft-component-for-exported-node-factory
+function page(heading: string, body: CraftNodeChildren) {
+  return section([h1(heading), body]);
+}
+
+page('Cart', p(Cart.total)); // Nothing reports a missing provideCart()
+```
+
+Declare a component with a `ContentSlot`, and pass the content with
+`content(() => …)`:
+
+```ts
+// ✅
+const Page = craftComponent(
+  'Page',
+  (inputs: { readonly heading: Input<string>; readonly body: ContentSlot }) =>
+    section([h1(inputs.heading), renderContent(inputs.body)]),
+);
+
+Page({ heading: 'Cart', body: content(() => p(Cart.total)) });
+```
+
+A generic parameter is not a way out: the element helpers check their children
+with a conditional type, which TypeScript cannot resolve inside a generic
+function. See [content projection](/guide/components/content-projection).
+
+The rule follows a type alias or an interface declared in the same file, not an
+imported one, and it does not read return annotations. Let TypeScript infer the
+return type of a function that builds nodes: `(): CraftNodeChildren` erases the
+same information.
 
 - `craft-ts/no-type-assertions-in-template`: forbids `as ...` and angle-bracket type assertions in Craft templates (`as const` is allowed); fix the type in the component's service or expose a correctly typed derived value
 - `craft-ts/no-explicit-craft-template-return-type`: forbids explicit return annotations on render callbacks inside `craftComponent(...)`. A broad annotation such as `(): CraftNodeChildren` widens the concrete node type, breaks dependency and type-safe DI inference, and can surface as a runtime error. Let the callback return type be inferred:
@@ -37116,17 +36944,17 @@ application. The `craftExpose(...)` check above applies the same single-callsite
 constraint to direct `set` / `update` calls on a state binding. When several
 states must respond to one operation, use a shared `source$` and `on$(...)`.
 
-- `craft-ts/no-event-only-craft-method`: errors by default when a `craftMethod` only calls `preventDefault()`, `stopPropagation()`, or `stopImmediatePropagation()` and then delegates to one action. Bind the action with [`eventAction(...)`](/guide/components/directives#event-actions-and-dom-modifiers) on the element. The default architecture check enforces the same rule across files.
+- `craft-ts/no-event-only-craft-method`: errors by default when a `craftMethod` only calls `preventDefault()`, `stopPropagation()`, or `stopImmediatePropagation()` and then delegates to one action. Bind the action with [`eventAction(...)`](/guide/components/directives#event-actions-and-dom-modifiers) on the element. The architecture rule of the same name is off by default; [turn it on](/guide/testing/architecture#no-event-only-craft-method-off-by-default) in a project that does not run this lint.
 - `craft-ts/no-remote-work-in-craft-method`: forbids `CraftHttpClient.*(...)`, and the requests of a client made by `craftHttpClient`, inside `craftMethod` because that action boundary does not own request loading, cancellation, exceptions, or graph dependencies; define the request directly in the `query` or `mutation` loader.
 - `craft-ts/no-type-assertions-in-resource-loader`: forbids `as ...` and angle-bracket assertions inside `query`, `mutation`, and `asyncProcess` loaders (`as const` is allowed) because assertions only silence TypeScript and can hide Promise, response, or transport mismatches; repair the request or adapter typing instead.
 - `craft-ts/no-type-assertions-in-craft-code`: forbids TypeScript type assertions in authored Craft code, angle-bracket assertions included. `as const` is allowed, and so is the narrow empty seed where an initial value is declared (`state('draft', undefined as Draft | undefined)`, `state('status', null as Status | null)`): the literal is `undefined` or `null`, the asserted union contains that same empty member, and the assertion is a variable initializer, class field, call argument, or a member of an object/array literal in one of those positions. A return value, an assignment, an operand, `null as T`, or a chained `as unknown as T` is still refused. Use correct API typing or `satisfies` for shape validation. Low-level technical adapters may disable this rule locally when an explicit runtime boundary cast is unavoidable.
 - `craft-ts/no-explicit-resource-loader-type`: forbids explicit parameter and return annotations on `query`, `mutation`, and `asyncProcess` loaders; let the resource infer its contract from `params`, `method`, and the yielded operations instead of writing `Generator<...>` or `{ params: string }`
 - `craft-ts/no-explicit-craft-insertion-type`: forbids explicit parameter and return annotations on the insertions passed to `insert*Pipe` and on the members of `craftPipe(context, ...)`; let the primitive infer the insertion context and what the insertion yields
-- `craft-ts/no-craft-primitive-type-assertion`: forbids chained assertions such as `as unknown as Generator<...>` around Craft primitive generators, which can hide the inferred output and dependency contract
+- `craft-ts/no-craft-primitive-type-assertion`: forbids chained assertions such as `as unknown as Generator<...>` around Craft primitive generators, which can hide the inferred output and dependency contract. It is in no preset, because `no-type-assertions-in-craft-code` already reports those assertions: enable it by name in the files where you turn that general rule off
 - `craft-ts/prefer-insert-deep-yieldable`: rejects adapting a property of a primitive result with `deepYieldable(...)`; add `insertDeepYieldable()` to the primitive and read the property directly. A property published by `craftComputed(...)` in the primitive's insertion is not reported: a `craftComputed` takes no insertion, so `deepYieldable(...)` at the read site is its form. See [A `craftComputed` is read differently](#a-craftcomputed-is-read-differently)
 - `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action. To act on a list item, read the item and call one action with its data: see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/no-dom-closest-in-template-handler`: forbids `.closest(...)` inside a template event handler (a DOM event property, `onXxx`, or a generator prop such as `trigger: function* () {}`). It is the symptom of an item's data written into the DOM (`value`, `data-id`) and read back from `event.target`; read the item in the handler instead, see [Act on a list item without the DOM](#template-item-action)
-- `craft-ts/prefer-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. An `asyncProcess` whose `loader` writes browser storage is left alone: it saves, and has nothing to put in the URL. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
+- `craft-ts/prefer-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; its message gives both choices: `queryParams()` if the value must survive a reload or be shared by URL, otherwise the resource's own `method` option. It says nothing about a `state` that only feeds `params` and is read nowhere else: `prefer-query-method-over-state-trigger` reports that one, so each `state` gets a single piece of advice. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. An `asyncProcess` whose `loader` writes browser storage is left alone: it saves, and has nothing to put in the URL. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
 - `craft-ts/no-imperative-storage-in-async-process`: warns when the `loader` of an `asyncProcess` writes browser storage (`setItem`, `removeItem`, `clear`); reading is accepted. Persist the state with `insertPersisted(craftUnique({ storeName, key }))` instead. When the key is built from the params, one per item, declare the `asyncProcess` in a `craftService` and write through the boundary: ``yield* LocalStorage.setItem(`snooze-${params}`, value)``. The browser global `localStorage` stays reported.
 - `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertPersisted(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `oxlint --fix` does not decide which replacement matches the intent.
 - `craft-ts/no-transition-actions`: forbids `query.call(...)`, `mutation.mutate(...)`, `asyncProcess.method(...)`, `state.restore(...)`, and `source$.emit(...)` inside `transitionStep(...)`. Trace the event's producer first: emit external events at their real boundary and consume them with `on$(source$, ...)`; for values derived by `on$(toChanges(...), ...)`, keep the value in the machine, register the reaction under its destination `transitionStep(...)`, and pass it to `transit(value)` with a `transitionGuard(({ from, event }) => ...)`. `transit()` targets the step that declares it. If this requires an insertion-level `currentStep()` router or state changes after acceptance, treat it as an API gap. See [Recomputations as transition triggers](/guide/state/state-machines#recomputations-as-transition-triggers).
@@ -37147,13 +36975,11 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/require-assert-exhaustive-route-exceptions`: adds the collection-level `assertExhaustiveRouteExceptions(...)` safety net
 - `craft-ts/require-craft-exception-handler`: enforces `craftExceptionHandler(function* (...) {})`; simple handlers are autofixed and ambiguous raw redirects are reported for manual migration
 - `craft-ts/require-catch-tag-exhaustive-reaction`: rejects empty `catchTag.exhaustive` handlers and bare `return;` statements so each caught exception triggers a real reaction
-- `craft-ts/require-exception-component-di-check`: generates O(1) `RouteExceptionComponentCheckedDI` checks for `renderComponent`, route-level `errorComponent`, `withErrorComponent`, `withRouteLoadError`, and route-local `provideRouteLoadErrorComponent`
-- `craft-ts/require-pending-component-di-check`: generates the independent `RouteCheckedDI` check for each `pendingComponent`
 - `craft-ts/no-raw-class`: requires every `class:` binding — on an element, in `attrs`, on a component `host` — to trace back to a sheet imported from a `*.style` module: `sheet.key`, a `const` bound to one, an array of them, a typed input (a parameter or a member of one), or a function that only returns one. A string, a template literal, a conditional or an object of booleans is refused. A class assembled at render time is a visual state nothing recorded, so the [visual matrix](/guide/style/testing) would enumerate what the sheets declare while the DOM shows something else; and a sheet declared outside a `*.style.ts` is never evaluated by the build, so its class has no CSS. Make the variation an axis and set a `data-*` attribute. A class from the `/style` entry of a package outside `@craft-ts` (`@acme/kit/style`) is refused with its own message: wrap what you need in a [local CraftTS adapter](#external-style-entries)
 - `craft-ts/no-inline-style`: restricts `style:` to `assign(...)` from `@craft-ts/style` — or an array of them, an object spreading only them, a conditional whose branches are all of them, or a function that only returns them. What varies at runtime is a typed variable (`cssVars` + `assign`), read by a sheet; `attrs.style` is always refused
 - `craft-ts/no-component-css`: forbids every `.css` import except `virtual:craft-style.css`. Global rules go in [`craftGlobalStyles`](/guide/style/foundation), fonts in `defineFont`
 - `craft-ts/no-forbidden-oxlint-disable`: requires a reason on every directive that disables a design-system rule — `// oxlint-disable-next-line craft-ts/no-raw-class -- markdown output carries its own classes`. The reason is what the reviewer decides on in Review Attest. It also forbids disabling the rules listed in `.craft/oxlint-disable-policy.json`. A blanket `oxlint-disable` silences this rule too, so it cannot be reported here; Review Attest lists it
-- `craft-ts/no-raw-css-value`: forbids a string or number literal as an argument to a `@craft-ts/style` helper — `p('12px')`, `bg('red')`. If the scale is missing the step, add it to the scale; if the value genuinely cannot be proven, `unsafeLength('13px', reason)` compiles and makes the debt countable in the [graph](/guide/style/testing#what-the-graph-adds). A variable read written as a string — `color('var(--host-accent)')` — is reported as `rawVar`: declare the variable with `cssVars(...)` when the view owns it; when the host page owns it, import the host's CraftTS style contract, or write an adapter that provides one ([variables owned by the host page](/guide/style/tokens#host-variables))
+- `craft-ts/no-raw-css-value`: forbids a string or number literal as an argument to a `@craft-ts/style` helper — `p('12px')`, `bg('red')`. The reason given to `asyncSlot.shift('…')` is a sentence, not a value, and is accepted. If the scale is missing the step, add it to the scale; if the value genuinely cannot be proven, `unsafeLength('13px', reason)` compiles and makes the debt countable in the [graph](/guide/style/testing#what-the-graph-adds). A variable read written as a string — `color('var(--host-accent)')` — is reported as `rawVar`: declare the variable with `cssVars(...)` when the view owns it; when the host page owns it, import the host's CraftTS style contract, or write an adapter that provides one ([variables owned by the host page](/guide/style/tokens#host-variables))
 - `craft-ts/no-free-has`: forbids a hand-written `:has()` in styles. It reaches across the component boundary, so what a component looks like depends on markup it does not own — a state the matrix cannot enumerate. Use the `descendant` axis, which is a closed set and carries its own test driver
 - `craft-ts/style-file-boundary`: restricts a `*.style.ts` to style-vocabulary imports. The [build plugin](/guide/style/setup) imports the file in Node to read what it registered, so an application import would run application code at build time. A relative import of another style module may use the NodeNext spelling (`./tokens.style.js`) only when it reaches a typed `*.style.ts` source or `*.style.d.ts` declaration; see [Style modules imported with NodeNext](#style-modules-imported-with-nodenext)
 - `craft-ts/craft-signal-source-name-match`: requires `signalSource(name, ...)` to take a string literal matching the variable or class property it is assigned to, so the name in a trace is the name in the source. A computed name defeats the [architecture graph](/guide/testing/architecture), which reads these names statically
@@ -38814,19 +38640,23 @@ A primitive, service member, component or directive takes its name as a string. 
 | `craft-ts/no-invalid-insertion-pipe`              | an insertion pipe has two insertions or more, none empty; `query`, `mutation`, `asyncProcess` take one insertion or a pipe               | `error`       |
 | `craft-ts/no-redundant-primitive-insertion`       | an insertion does not re-declare a property the primitive already provides                                                               | `error`       |
 | `craft-ts/no-redundant-craft-await`               | a resource loader returns an HTTP request without `craftAwait`                                                                           | `error`       |
-| `craft-ts/prefer-query-method-over-state-trigger` | a `state` that only feeds the `params` of a query, mutation or async process is replaced by its `method` option                          | `error`       |
+| `craft-ts/prefer-query-method-over-state-trigger` | a `state` that only feeds resource `params` becomes `queryParams` (kept across reloads, shared by URL) or `method`                       | `error`       |
 | `craft-ts/prefer-browser-boundaries`              | no direct browser global (`window`, `document`, `localStorage`, …) where a [browser boundary](/guide/testing/browser-boundaries) exists  | `warn`        |
 | `craft-ts/no-direct-temporal-globals`             | no direct timer or clock read in a Craft module; use the Craft temporal runtime                                                          | `error`       |
 | `craft-ts/no-direct-random-globals`               | no `crypto.randomUUID()`, `crypto.getRandomValues()` or other direct randomness in a Craft module; use `CraftRandomRuntime`              | `error`       |
 | `craft-ts/app-start-registry-match`               | a `craftService` using `onAppStart` is registered in `CraftAppStartRegistry`                                                             | `warn`        |
 
-### Route DI checks
+### Route checks
 
-| Rule                                         | What it asks                                                                                                 | `recommended` |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------- |
-| `craft-ts/require-cascade-route-di-check`    | every `craftRoutes` collection has a `ValidateCascadeRoutesFile` + `CanRun` check in the same file           | `off`         |
-| `craft-ts/no-manual-route-provider-list`     | the application provider names given to `RouteCheckedDI` are derived from the app config, not listed by hand | `error`       |
-| `craft-ts/no-widened-route-provider-context` | the provider names of `RouteCheckedDI` are not widened to `string` or `any`                                  | `error`       |
+The [start call](/guide/routing/setup) checks providers and inputs. These rules
+keep that check from being bypassed, and keep hand-written `RouteCheckedDI`
+proofs honest where a project still has them.
+
+| Rule                                             | What it asks                                                                                                 | `recommended` |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------- |
+| `craft-ts/no-unchecked-app-config-outside-tests` | `uncheckedAppConfig`, which turns the start check off, is used in test files only                            | `error`       |
+| `craft-ts/no-manual-route-provider-list`         | the application provider names given to `RouteCheckedDI` are derived from the app config, not listed by hand | `error`       |
+| `craft-ts/no-widened-route-provider-context`     | the provider names of `RouteCheckedDI` are not widened to `string` or `any`                                  | `error`       |
 
 ### Security
 
@@ -38864,11 +38694,13 @@ These are opt-in: `craftRules.configs.i18n` and `craftRules.configs.typedCss`.
 
 ### Framework and Angular sources
 
+These are in no preset: enable them by name where they apply.
+
 | Rule                                         | What it asks                                                                               | `recommended` |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------- |
-| `craft-ts/provide-host-name-match-component` | an Angular `@Component` or `@Directive` provides `provideHostName('ClassName')`            | `warn`        |
-| `craft-ts/require-component-monitoring`      | an Angular `@Component` or `@Directive` declares `componentMonitoring()`                   | `warn`        |
-| `craft-ts/no-authored-craft-token`           | guards the `libs/core` and `libs/component` sources against the removed token architecture | `error`       |
+| `craft-ts/provide-host-name-match-component` | an Angular `@Component` or `@Directive` provides `provideHostName('ClassName')`            | —             |
+| `craft-ts/require-component-monitoring`      | an Angular `@Component` or `@Directive` declares `componentMonitoring()`                   | —             |
+| `craft-ts/no-authored-craft-token`           | guards the `libs/core` and `libs/component` sources against the removed token architecture | —             |
 
 ## Adopting them progressively
 
@@ -42220,7 +42052,7 @@ const orderAmount = money('amount', function* () {
 ```
 
 The yielded service is part of the token's type. It is therefore propagated to
-the translation reader and then to the component/route DI check. A provider
+the translation reader and then to the start check. A provider
 missing from the reachable `craftComponent`/route scope fails compilation.
 The generator runs when the message is rendered, not when the catalogue module
 is imported.
@@ -42372,10 +42204,10 @@ per-region wording.
 A token formats through exactly one of the two, and both renderers take
 `resolveFormatter` first whenever it is there:
 
-| declared           | when the formatter is known                                   |
-| ------------------ | -------------------------------------------------------------- |
-| `format`           | when the catalogue is written — `formatters.money('EUR')`      |
-| `resolveFormatter` | at render time, from the injector — the client's currency      |
+| declared           | when the formatter is known                               |
+| ------------------ | --------------------------------------------------------- |
+| `format`           | when the catalogue is written — `formatters.money('EUR')` |
+| `resolveFormatter` | at render time, from the injector — the client's currency |
 
 So a token with a resolver declares no `format`. `t` still renders it if the
 resolver yields nothing; the moment it yields a service request, the message
@@ -45419,28 +45251,30 @@ already receive those methods as arguments — see
 
 ## Routing
 
-| Symbol                                                                                                                                                   | What it does                                                                       | Page                                                                                                                          |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `craftRoute`, `craftRoutes`                                                                                                                              | Declares typed routes and collections                                              | [Setup](/guide/routing/setup)                                                                                                 |
-| `CraftRouteRegistry`, `CraftRouteRegistryMismatch`, `AssertCraftRouteRegistry`                                                                           | A path registry written out, checked against the routes                            | [Learn step 9](/learn/09-routing#the-check-that-pays-for-all-of-this)                                                         |
-| `queryParams`, `QueryParamsDefinition`                                                                                                                   | Creates local query state or a lazy route definition read with `yield*`            | [Route parameters](/guide/routing/route-providers)                                                                            |
-| `RouteProvidedNamesOf`, `AnyQueryParamsConfig`, `QueryParamsTrackedDependencies`                                                                         | Types supporting route provided services and query parameter definitions           | [Route parameters](/guide/routing/route-providers)                                                                            |
-| `queryParamCodec`, `QueryParamsCodec`, `queryParamsDebounce`, `queryParamsThrottle`, `withQueryParamsDefaults`, `QueryParamsDefaults`                    | Built-in URL codecs, URL write rate limits and app-wide `queryParams` defaults     | [queryParams](/guide/state/url-state#built-in-codecs)                                                                         |
-| `RouteCheckedDI`, `CanRun`                                                                                                                               | Compile-time DI check for a routed component                                       | [Setup](/guide/routing/setup)                                                                                                 |
-| `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                                  | Pins a child collection to its mount                                               | [Scaling routes](/guide/routing/scaling)                                                                                      |
-| `CraftRouteLazyLoadHelpers.withRetry`                                                                                                                    | Retryable lazy `loadComponent` / `loadChildren`                                    | [Setup](/guide/routing/setup)                                                                                                 |
-| `provideCraftRouter`, `provideCraftLoading`                                                                                                              | Router with craft loading features                                                 | [Pending UI](/guide/routing/pending-ui)                                                                                       |
-| `withHashLocation`                                                                                                                                       | Keep client routes after `#` for fixed-path static hosting                         | [Hash location](/guide/routing/hash-location)                                                                                 |
-| `withA11yNavigationFocus`, `CraftTitleStrategy`                                                                                                          | Focus after nav; route `title` → document                                          | [Accessibility](/guide/components/accessibility)                                                                              |
-| `craftRouteHead`, `CraftRouteHead`, `CraftRouteHeadDefinition`, `CraftRouteHeadFactory`, `CraftJsonObject`, `CraftJsonValue`, `provideCraftPublicOrigin` | The `head` of a route and the origin that completes its URLs                       | [Head per route](/guide/routing/head)                                                                                         |
-| `heading`, `headingSection`, `headingRoot`, `skipLink`, `liveRegion`, `fieldControl`, `disclosureControl`, `buttonControl`, `clickFocus`                 | Relative outline, skip link, live regions, accessible control props, focus         | [Accessibility](/guide/components/accessibility)                                                                              |
-| `withErrorComponent`, `withRouteLoadError`, `withTransitionTimings`                                                                                      | Router features                                                                    | [Route load errors](/guide/routing/route-load-errors)                                                                         |
-| `CraftRouterOutlet`                                                                                                                                      | Non-blocking outlet                                                                | [Pending UI](/guide/routing/pending-ui)                                                                                       |
-| `CraftRouterLink`                                                                                                                                        | Type-safe navigation target                                                        | [Setup](/guide/routing/setup)                                                                                                 |
-| `withScrollRestoration`, `CraftScrollRestorationFeature`                                                                                                 | Router feature: scroll back on Back/Forward                                        | [Navigation behaviour](/guide/routing/navigation-behaviour#restore-the-scroll-on-back-forward-withscrollrestoration)          |
-| `CraftNavigationBlocker`, `CraftNavigationBlockerOptions`, `CraftNavigationAttempt`                                                                      | Handle and options of `router.block`, which holds back a navigation                | [Navigation behaviour](/guide/routing/navigation-behaviour#block-a-navigation-router-block)                                   |
-| `CraftSearchMiddleware`, `applyCraftSearchMiddleware`                                                                                                    | Retain / strip rules for search params (`retainSearchParams`, `stripSearchParams`) | [Navigation behaviour](/guide/routing/navigation-behaviour#search-params-a-link-carries-retainsearchparams-stripsearchparams) |
-| `assertExhaustiveRouteExceptions`                                                                                                                        | Exhaustiveness proof for route exceptions                                          | [Exceptions](/guide/concepts/exceptions)                                                                                      |
+| Symbol                                                                                                                                                                                                                                                          | What it does                                                                       | Page                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `craftRoute`, `craftRoutes`                                                                                                                                                                                                                                     | Declares typed routes and collections                                              | [Setup](/guide/routing/setup)                                                                                                 |
+| `CraftRouteRegistry`, `CraftRouteRegistryMismatch`, `AssertCraftRouteRegistry`                                                                                                                                                                                  | A path registry written out, checked against the routes                            | [Learn step 9](/learn/09-routing#the-check-that-pays-for-all-of-this)                                                         |
+| `queryParams`, `QueryParamsDefinition`                                                                                                                                                                                                                          | Creates local query state or a lazy route definition read with `yield*`            | [Route parameters](/guide/routing/route-providers)                                                                            |
+| `RouteProvidedNamesOf`, `AnyQueryParamsConfig`, `QueryParamsTrackedDependencies`                                                                                                                                                                                | Types supporting route provided services and query parameter definitions           | [Route parameters](/guide/routing/route-providers)                                                                            |
+| `queryParamCodec`, `QueryParamsCodec`, `queryParamsDebounce`, `queryParamsThrottle`, `withQueryParamsDefaults`, `QueryParamsDefaults`                                                                                                                           | Built-in URL codecs, URL write rate limits and app-wide `queryParams` defaults     | [queryParams](/guide/state/url-state#built-in-codecs)                                                                         |
+| `RouteCheckedDI`, `CanRun`                                                                                                                                                                                                                                      | Compile-time DI check for a routed component                                       | [Setup](/guide/routing/setup)                                                                                                 |
+| `CheckedAppConfig`, `CraftAppMissing`                                                                                                                                                                                                                           | The check of the start call, and the messages of what a config is missing          | [Routing](/guide/routing/scaling)                                                                                             |
+| `CraftNeedsCarrier`, `CraftNeedsProvider`, `CraftNeedsLoadingFeature`, `CraftNeedsOf`, `CraftNeedsOfProviders`, `CraftRootNeed`, `CraftRouteListNeeds`, `CraftRoutesNeed`, `CraftScreenNeed`, `CraftScreenComponentOf`, `CraftRouterProviders`, `ValueProvider` | Types behind that check, named by inferred declarations                            | [Routing](/guide/routing/scaling)                                                                                             |
+| `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                                                                                                                                         | Pins a child collection to its mount                                               | [Scaling routes](/guide/routing/scaling)                                                                                      |
+| `CraftRouteLazyLoadHelpers.withRetry`                                                                                                                                                                                                                           | Retryable lazy `loadComponent` / `loadChildren`                                    | [Setup](/guide/routing/setup)                                                                                                 |
+| `provideCraftRouter`, `provideCraftLoading`                                                                                                                                                                                                                     | Router with craft loading features                                                 | [Pending UI](/guide/routing/pending-ui)                                                                                       |
+| `withHashLocation`                                                                                                                                                                                                                                              | Keep client routes after `#` for fixed-path static hosting                         | [Hash location](/guide/routing/hash-location)                                                                                 |
+| `withA11yNavigationFocus`, `CraftTitleStrategy`                                                                                                                                                                                                                 | Focus after nav; route `title` → document                                          | [Accessibility](/guide/components/accessibility)                                                                              |
+| `craftRouteHead`, `CraftRouteHead`, `CraftRouteHeadDefinition`, `CraftRouteHeadFactory`, `CraftJsonObject`, `CraftJsonValue`, `provideCraftPublicOrigin`                                                                                                        | The `head` of a route and the origin that completes its URLs                       | [Head per route](/guide/routing/head)                                                                                         |
+| `heading`, `headingSection`, `headingRoot`, `skipLink`, `liveRegion`, `fieldControl`, `disclosureControl`, `buttonControl`, `clickFocus`                                                                                                                        | Relative outline, skip link, live regions, accessible control props, focus         | [Accessibility](/guide/components/accessibility)                                                                              |
+| `withErrorComponent`, `withRouteLoadError`, `withTransitionTimings`                                                                                                                                                                                             | Router features                                                                    | [Route load errors](/guide/routing/route-load-errors)                                                                         |
+| `CraftRouterOutlet`                                                                                                                                                                                                                                             | Non-blocking outlet                                                                | [Pending UI](/guide/routing/pending-ui)                                                                                       |
+| `CraftRouterLink`                                                                                                                                                                                                                                               | Type-safe navigation target                                                        | [Setup](/guide/routing/setup)                                                                                                 |
+| `withScrollRestoration`, `CraftScrollRestorationFeature`                                                                                                                                                                                                        | Router feature: scroll back on Back/Forward                                        | [Navigation behaviour](/guide/routing/navigation-behaviour#restore-the-scroll-on-back-forward-withscrollrestoration)          |
+| `CraftNavigationBlocker`, `CraftNavigationBlockerOptions`, `CraftNavigationAttempt`                                                                                                                                                                             | Handle and options of `router.block`, which holds back a navigation                | [Navigation behaviour](/guide/routing/navigation-behaviour#block-a-navigation-router-block)                                   |
+| `CraftSearchMiddleware`, `applyCraftSearchMiddleware`                                                                                                                                                                                                           | Retain / strip rules for search params (`retainSearchParams`, `stripSearchParams`) | [Navigation behaviour](/guide/routing/navigation-behaviour#search-params-a-link-carries-retainsearchparams-stripsearchparams) |
+| `assertExhaustiveRouteExceptions`                                                                                                                                                                                                                               | Exhaustiveness proof for route exceptions                                          | [Exceptions](/guide/concepts/exceptions)                                                                                      |
 
 ## Server functions
 
@@ -45552,15 +45386,17 @@ route gives, fails with, needs and waits for.
 `CraftTestBed`, `setupCraftServiceTestingByRegister` and `mockHttpRequestForRoute`
 are imported from `@craft-ts/core/testing`.
 
-| Symbol                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | What it does                                                            | Page                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------- |
-| `setupCraftServiceTestingByRegister`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Sets up a service from a full register                                  | [Testing services](/guide/testing/services)             |
-| `setupCraftServiceTestingByRegister.boundaryOnly`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Keeps the graph real, mocks boundaries                                  | [Browser boundaries](/guide/testing/browser-boundaries) |
-| `mockHttpRequestForRoute`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Mocks endpoints for a route                                             | [Browser boundaries](/guide/testing/browser-boundaries) |
-| `ComponentTemplateOf`, `TemplateChildren`, `SetupTestComponentTemplate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Resolves a component's nodes and validates its template at compile time | [Type-level tests](/guide/testing/type-level)           |
-| `TemplateHasElement`, `TemplateRendersNamedElementWhen`, `TemplateNamedElementRendersStateWhen`, `TemplateNamedElementDelegatesToContext`, `TemplateRenderAvailableActionWhen`                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Proves what a template renders and uses                                 | [Type-level tests](/guide/testing/type-level)           |
-| `Expect`, `Equal`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Turns a type-level result into a compile-time assertion                 | [Type-level tests](/guide/testing/type-level)           |
-| `createArchitectureGraph`, `noExclusiveLink`, `assertCraftUnique`, `assertHttpEndpointUnique`, `assertCraftComputedPure`, `assertNoDependencyCycles`, `assertDeclarativeArchitecture`, `assertInputActionForms`, `assertRouteDiProofs`, `assertPathBoundaries`, `assertMutationHasReactOn`, `assertPrimitiveLoaderRequirements`, `assertQueryMutationHasServerState`, `assertResourceParamsPreferQueryParams`, `assertQueryParamsRouteOwnership`, `assertPersistedPrimitiveHasUnique`, `assertInsertSelectUnique`, `assertCraftEffectNoNetwork`, `assertCraftEffectNoImperativeSync`, `assertInteractiveElementNamed`, `assertMetricThresholds` | Typed lookups and declarative architecture helpers                      | [Architecture rules](/guide/testing/architecture)       |
+| Symbol                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | What it does                                                              | Page                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `setupCraftServiceTestingByRegister`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Sets up a service from a full register                                    | [Testing services](/guide/testing/services)             |
+| `setupCraftServiceTestingByRegister.boundaryOnly`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Keeps the graph real, mocks boundaries                                    | [Browser boundaries](/guide/testing/browser-boundaries) |
+| `mockHttpRequestForRoute`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Mocks endpoints for a route                                               | [Browser boundaries](/guide/testing/browser-boundaries) |
+| `uncheckedAppConfig` (`@craft-ts/component/testing`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Tests only: the start call accepts a config without checking its services | [Testing components](/guide/testing/components)         |
+| `CraftUncheckedAppConfig` (`@craft-ts/core`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The type mark `uncheckedAppConfig(...)` adds to a config                  | [Testing components](/guide/testing/components)         |
+| `ComponentTemplateOf`, `TemplateChildren`, `SetupTestComponentTemplate`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Resolves a component's nodes and validates its template at compile time   | [Type-level tests](/guide/testing/type-level)           |
+| `TemplateHasElement`, `TemplateRendersNamedElementWhen`, `TemplateNamedElementRendersStateWhen`, `TemplateNamedElementDelegatesToContext`, `TemplateRenderAvailableActionWhen`                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Proves what a template renders and uses                                   | [Type-level tests](/guide/testing/type-level)           |
+| `Expect`, `Equal`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Turns a type-level result into a compile-time assertion                   | [Type-level tests](/guide/testing/type-level)           |
+| `createArchitectureGraph`, `noExclusiveLink`, `assertCraftUnique`, `assertHttpEndpointUnique`, `assertCraftComputedPure`, `assertNoDependencyCycles`, `assertDeclarativeArchitecture`, `assertInputActionForms`, `assertRouteDiProofs`, `assertPathBoundaries`, `assertMutationHasReactOn`, `assertPrimitiveLoaderRequirements`, `assertQueryMutationHasServerState`, `assertResourceParamsPreferQueryParams`, `assertQueryParamsRouteOwnership`, `assertPersistedPrimitiveHasUnique`, `assertInsertSelectUnique`, `assertCraftEffectNoNetwork`, `assertCraftEffectNoImperativeSync`, `assertInteractiveElementNamed`, `assertMetricThresholds` | Typed lookups and declarative architecture helpers                        | [Architecture rules](/guide/testing/architecture)       |
 
 ## Typed styles
 
@@ -45775,19 +45611,21 @@ minor version can change the API.
 
 ## What the compiler checks, and when
 
-A missing provider is a type error **when the route has its proof**: a
-`CanRun` alias over `RouteCheckedDI`, or over `ValidateCascadeRoutesFile` for a
-whole route file. [Routing setup](/guide/routing/setup)
+A missing provider or input is a type error at the start call: `bootstrapCraft`,
+`hydrateCraft`, `renderCraft` and `startCraft` check every route, screen and root
+component. [Routing setup](/guide/routing/setup)
 
 It is not a type error in these cases:
 
-- **The proof is absent or commented out.** TypeScript says nothing and the failure waits for run time. `assertRouteDiProofs` requires the proof; a project made by `craft create` runs it. [Route DI proofs](/guide/testing/architecture/route-di-proofs)
+- **The service is provided by the component of a parent route.** The child routes do not see it: declare it on the parent route.
+- **The error screen of a child route is displayed by its parent.** It is not verified.
+- **The server renders with `renderToString`.** It is not a start call and verifies nothing.
+- **The config went through `as any`, or through `uncheckedAppConfig`.** The first hides the types; the second is meant for tests only, and `no-unchecked-app-config-outside-tests` refuses it elsewhere.
 - **A service is read with `craftUse` inside an ordinary callback.** It compiles, renders, and fails when the callback runs. The lint rules refuse it: `require-craft-method-for-yieldable-callback` and `require-yieldable-template-method` report an error, `no-craft-use` a warning. [Oxlint rules](/guide/routing/oxlint-rules)
-- **Two services have the same name.** The proof matches names, so it accepts the wrong one, and the page fails when it starts. `assertRuntimeEntityNamesUnique`, part of the default architecture report, forbids the duplicate. [Unique runtime names](/guide/testing/architecture/runtime-entity-names)
+- **Two services have the same name.** The check matches names, so it accepts the wrong one, and the page fails when it starts. `assertRuntimeEntityNamesUnique`, part of the default architecture report, forbids the duplicate. [Unique runtime names](/guide/testing/architecture/runtime-entity-names)
 
-Very large route collections have a second condition: beyond about 300 routes
-in one collection, split the proof. TypeScript can also give up on part of a
-very large type without an error. [Scaling routes](/guide/routing/scaling)
+TypeScript can also give up on part of a very large type without an error.
+[Scaling routes](/guide/routing/scaling)
 
 ---
 
@@ -45891,7 +45729,7 @@ The guide is [Type-safe i18n](/guide/i18n/).
 | [Guard Demo](https://stackblitz.com/github/craft-ts/craft-ts-demo/tree/main/?file=src/app/examples/routes/guard-demo/GuardDemo.ts&initialpath=/guard-demo)                                          | Guards as bare generators, and `handleExceptions` per code                                                             |
 | [Slow Page](https://stackblitz.com/github/craft-ts/craft-ts-demo/tree/main/?file=src/app/examples/routes/slow-page/slow-page.routes.ts&initialpath=/slow-page)                                      | Non-blocking navigation: the stay → blank → loader phases, and a `craftGen` resolver recovered locally with `catchTag` |
 | [View Transitions](https://stackblitz.com/github/craft-ts/craft-ts-demo/tree/main/?file=src/app/examples/routes/view-transitions/view-transitions.routes.ts&initialpath=/view-transitions)          | Outlet-driven view transitions surviving the guard/resolve chain, with a per-route skeleton                            |
-| [Lazy Layout](https://stackblitz.com/github/craft-ts/craft-ts-demo/tree/main/?file=src/app/examples/craft/lazy-layout/lazy-layout.routes.ts&initialpath=/craft/lazy-layout/1)                       | A lazy child collection with its own DI check and a route-provided service                                             |
+| [Lazy Layout](https://stackblitz.com/github/craft-ts/craft-ts-demo/tree/main/?file=src/app/examples/craft/lazy-layout/lazy-layout.routes.ts&initialpath=/craft/lazy-layout/1)                       | A lazy child collection checked at start and a route-provided service                                                  |
 
 ## Tooling
 
@@ -46038,8 +45876,9 @@ the following before considering the migration done:
 - Migrate guards, dynamic redirects, nested route collections, inherited route
   providers, and other route diagnostics that could not be inferred safely.
 - Confirm `loadCraftComponent(...)` on Craft component routes, route provider
-  names, and file-level DI checks. Convert Angular components to Craft components
-  before migrating their routes so dependency contracts can be derived directly.
+  names, and that the app type-checks at its start call. Convert Angular
+  components to Craft components before migrating their routes so dependency
+  contracts can be derived directly.
 - Review HTTP mutations and subscriptions whose lifecycle semantics could not be
   moved automatically.
 - Add app-specific graph lookups in `architecture.spec.ts`.
@@ -46233,7 +46072,7 @@ export const { appRoutes } = craftRoutes('app', [
   `navigateByUrl('/fr/shops/12')`.
 - When the query fails, the browser keeps the outlet as it was: show the failure
   from the query. On a server, `renderCraft` rejects with its exception.
-- `CanRun` does not check the services read here: provide them in the
+- The type check does not see the services read here: provide them in the
   application config.
 - Write the `craftRoute(...)` calls inside `craftRoutes(...)`, as above: the
   dependency graph then shows them as one route, `page:<dynamic>`.
@@ -46246,6 +46085,34 @@ both declare a state called `filters`: prefix the name with its feature
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
 Since 0.21, a primitive name only has to be [unique in its
 owner](#architecture-tests-and-css-values).
+
+## Upgrading to 0.23
+
+Upgrade every `@craft-ts/*` package together.
+
+**Routes are checked when the app starts.** `bootstrapCraft`, `hydrateCraft`,
+`renderCraft` and `startCraft` now refuse a config where a route, a screen or the
+root component misses a service or an input. This can reveal real holes: the
+message says where, and how to fix it. See
+[Routing setup](/guide/routing/setup).
+
+1. Pass `routes.toRoutes()` to `provideCraftRouter(...)` directly. Remove
+   `CraftCompiledRoute[]` annotations on route lists: they are now refused.
+2. Where a provider depends on a condition, choose between two implementations
+   instead of providing nothing.
+3. Delete the route proofs (`CanRun` over `RouteCheckedDI`,
+   `ValidateCascadeRoutesFile` and the screen variants). They still compile, so
+   this can wait. Keep the `CanRun` checks of child components
+   (`ChildMountCheckedDI`).
+4. Remove `require-cascade-route-di-check`, `require-pending-component-di-check`
+   and `require-exception-component-di-check` from your Oxlint config if it names
+   them: these rules no longer exist.
+5. A test that starts an incomplete app wraps its config in
+   `uncheckedAppConfig`, from `@craft-ts/component/testing`.
+
+`assertRouteDiProofs` keeps its name and now only requires
+`assertExhaustiveRouteExceptions`. `craft-migrate-routes --parent-names` is
+accepted and ignored.
 
 ## Upgrading to 0.22
 

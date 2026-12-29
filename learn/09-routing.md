@@ -301,12 +301,8 @@ import {
   craftRoute,
   craftRoutes,
   type AssertCraftRouteRegistry,
-  type CanRun,
-  type ComponentDepsOf,
   type CraftRouteRegistry,
   type CraftRouteRegistryMismatch,
-  type RouteCheckedDI,
-  type RouteProvidedNamesOf,
 } from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
@@ -384,54 +380,6 @@ export const { appRoutes } = craftRoutes('app', [
 
 assertExhaustiveRouteExceptions(appRoutes);
 
-type _CheckHomePageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./home-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: home-page'
->;
-type _CanRunHomePage = CanRun<_CheckHomePageDI>;
-
-type _CheckAboutPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./about-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: about-page'
->;
-type _CanRunAboutPage = CanRun<_CheckAboutPageDI>;
-
-type _CheckServicesPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./services-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: services-page'
->;
-type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
-
-type TasksRoute = Extract<
-  (typeof appRoutes)['_routes'][number],
-  { path: 'tasks' }
->;
-type _CheckTasksPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./tasks/tasks'))['default']>,
-  'CraftRouter' | RouteProvidedNamesOf<TasksRoute>,
-  never,
-  'component: tasks'
->;
-type _CanRunTasksPage = CanRun<_CheckTasksPageDI>;
-
-type TaskDetailsRoute = Extract<
-  (typeof appRoutes)['_routes'][number],
-  { path: 'tasks/:taskId' }
->;
-type _CheckTaskDetailsPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./tasks/task-details'))['default']>,
-  'CraftRouter' | RouteProvidedNamesOf<TaskDetailsRoute>,
-  never,
-  'component: task-details'
->;
-type _CanRunTaskDetailsPage = CanRun<_CheckTaskDetailsPageDI>;
-
 // The path registry is written out: inferred from the routes, it would be
 // circular as soon as a page uses `CraftRouterLink`.
 type AppRoutePath = '' | 'about' | 'services' | 'tasks' | 'tasks/:taskId';
@@ -458,7 +406,8 @@ declare module '@craft-ts/core' {
 
 Three things changed:
 
-1. The `tasks/:taskId` route, its `pathParams` and its check.
+1. The `tasks/:taskId` route and its `pathParams`. You write no check: the
+   [start call](/guide/routing/setup) refuses a missing provider or input.
 2. The loading query can fail with `TASK_NOT_FOUND`, so the route must say what to
    do with it. `noop()` mounts the page, which prints the message itself. Other
    choices, such as a redirect, are on
@@ -475,7 +424,7 @@ an unknown task.
 
 ## Let the CLI write a route
 
-The CLI can write the loader, the check and the registry entry for a component
+The CLI can write the loader and the registry entry for a component
 that already exists:
 
 ```shell
@@ -489,7 +438,7 @@ do not need it for this tutorial.
 
 - `assertExhaustiveRouteExceptions(appRoutes)`, already in the file, checks that
   every reachable exception code has a handler.
-- The checks are unused type aliases: deleting one still compiles. The
+- Deleting that assert still compiles. The
   [architecture tests](/guide/testing/architecture#assertroutediproofs) fail
   instead.
 - A slow route can show a pending screen:

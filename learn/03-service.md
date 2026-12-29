@@ -113,26 +113,19 @@ export const TasksPage = craftComponent('TasksPage', () =>
             {
               class: taskList.item,
               'data-done': function* () {
-                const { done } = yield* task();
-                return `${done}`;
+                return `${yield* task.done()}`;
               },
             },
             [
               input('toggleTask', {
                 type: 'checkbox',
                 'aria-label': 'Done',
-                checked: function* () {
-                  const { done } = yield* task();
-                  return done;
-                },
+                checked: task.done,
                 *change() {
                   yield* TaskList.tasks.toggle(yield* task());
                 },
               }),
-              p(function* () {
-                const { title } = yield* task();
-                return title;
-              }),
+              p(task.title),
               button(
                 'removeTask',
                 {
@@ -158,8 +151,8 @@ export default TasksPage;
 (`.pipe(withProviders(...))`).
 
 The component is now a plain function: it binds `TaskList.tasks` and its methods
-directly. `p(TaskList.tasks.remainingLabel)` shows the text as it is. Items are
-read with `yield* task()`, then destructured.
+directly. `p(TaskList.tasks.remainingLabel)` shows the text as it is. The fields of
+an item are passed the same way: `p(task.title)`.
 
 ## Picking a scope
 

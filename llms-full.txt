@@ -119,22 +119,16 @@ import {
   li,
   ul,
 } from '@craft-ts/component';
-import { state } from '@craft-ts/core';
+import { insertDeepYieldable, state } from '@craft-ts/core';
 import { surface } from '../ui/ui.style';
 import { initialTasks } from './task';
 
 export const TasksPage = craftComponent('TasksPage', function* () {
-  const tasks = yield* state('tasks', initialTasks);
+  const tasks = yield* state('tasks', initialTasks, insertDeepYieldable());
 
   return div({ class: surface.card }, [
     heading({ 'aria-label': 'Tasks' }, 'Tasks'),
-    ul(
-      forNode(tasks, { track: (task) => task.id }, (task) =>
-        li(function* () {
-          return (yield* task()).title;
-        }),
-      ),
-    ),
+    ul(forNode(tasks, { track: (task) => task.id }, (task) => li(task.title))),
   ]);
 });
 
@@ -214,8 +208,8 @@ At the call site you pass the reader itself, as in
   `yield* tasks()` inside a generator, and pass `tasks` itself to a binding such
   as `forNode`.
 
-Each item handed to `forNode` is a reader too: `yield* task()` reads it, which is
-why the text of the `li` is a generator. `track` is the stable identity that lets
+`insertDeepYieldable()` makes each field of an item a reader of its own, so
+`li(task.title)` binds the title directly, with no generator. `track` is the stable identity that lets
 the renderer reuse and move nodes.
 
 ## Give the page a URL
@@ -709,26 +703,19 @@ export const TasksPage = craftComponent('TasksPage', () =>
             {
               class: taskList.item,
               'data-done': function* () {
-                const { done } = yield* task();
-                return `${done}`;
+                return `${yield* task.done()}`;
               },
             },
             [
               input('toggleTask', {
                 type: 'checkbox',
                 'aria-label': 'Done',
-                checked: function* () {
-                  const { done } = yield* task();
-                  return done;
-                },
+                checked: task.done,
                 *change() {
                   yield* TaskList.tasks.toggle(yield* task());
                 },
               }),
-              p(function* () {
-                const { title } = yield* task();
-                return title;
-              }),
+              p(task.title),
               button(
                 'removeTask',
                 {
@@ -754,8 +741,8 @@ export default TasksPage;
 (`.pipe(withProviders(...))`).
 
 The component is now a plain function: it binds `TaskList.tasks` and its methods
-directly. `p(TaskList.tasks.remainingLabel)` shows the text as it is. Items are
-read with `yield* task()`, then destructured.
+directly. `p(TaskList.tasks.remainingLabel)` shows the text as it is. The fields of
+an item are passed the same way: `p(task.title)`.
 
 ## Picking a scope
 
@@ -890,26 +877,19 @@ export const TasksPage = craftComponent('TasksPage', () =>
             {
               class: taskList.item,
               'data-done': function* () {
-                const { done } = yield* task();
-                return `${done}`;
+                return `${yield* task.done()}`;
               },
             },
             [
               input('toggleTask', {
                 type: 'checkbox',
                 'aria-label': 'Done',
-                checked: function* () {
-                  const { done } = yield* task();
-                  return done;
-                },
+                checked: task.done,
                 *change() {
                   yield* TaskList.tasks.toggle(yield* task());
                 },
               }),
-              p(function* () {
-                const { title } = yield* task();
-                return title;
-              }),
+              p(task.title),
               button(
                 'removeTask',
                 {
@@ -5971,8 +5951,8 @@ the before pattern is repeated in a component template.
 
 Don't store a filtered view just to get a named insertion. If an address book and a
 filter each own state, leave their rows in a `craftComputed`. Expose a read-only
-rendering view of that computed from the model with `deepYieldable(function* ()
-{ return yield* DirectoryView.rows(); })`. Pass that view to `forNode` and bind
+rendering view of that computed from the model with `deepYieldable(DirectoryView.rows)`.
+Pass that view to `forNode` and bind
 its item properties directly; avoid repeating `deepYieldable(row)` in the
 template. The selector still owns the same data and the track key stays stable.
 
@@ -12800,6 +12780,7 @@ import {
   craftComputed,
   craftMethod,
   craftService,
+  deepYieldable,
   insertPaginationPlaceholderData,
   query,
   state,
@@ -12841,10 +12822,8 @@ export const { UsersPage, provideUsersPage } = craftService(
 );
 
 export const UsersList = craftComponent('UsersList', () => [
-  forNode(UsersPage.userQuery.currentPageData, { track: (user) => user.id }, (user) =>
-    div(function* () {
-      return (yield* user()).name;
-    }),
+  forNode(deepYieldable(UsersPage.userQuery.currentPageData), { track: (user) => user.id }, (user) =>
+    div(user.name),
   ),
 
   // `pagerSheet` is the page's sheet, from users-page.style.ts.
@@ -20495,8 +20474,9 @@ for them, then mounts the root component into `<craft-root>` (or the element you
 ## Pitfalls
 
 **Reading a reader outside a binding.** `h1(tasks().length)` evaluates once at
-build time. Pass the reader (`p(tasks.remaining)`) or use a generator:
-`h1(function* () { return yield* tasks.remaining(); })`.
+build time. Pass the reader itself: `p(tasks.remaining)`. A text or a
+calculation composed from readers belongs in a `craftComputed` of the service,
+whose reader you pass the same way.
 
 **Forgetting `track` in `forNode`.** Without a stable identity the renderer cannot
 reuse, move or remove the right node.
@@ -21084,10 +21064,8 @@ ifNode(
   () => p('Your cart is empty.'),
 );
 
-forNode(items, { track: (item) => item.id }, (item) =>
-  p(function* () {
-    return (yield* item()).name;
-  }),
+forNode(deepYieldable(items), { track: (item) => item.id }, (item) =>
+  p(item.name),
 );
 ```
 
@@ -21110,14 +21088,8 @@ ifNode(
   () => p('No books found.'),
 );
 
-forNode(rows, { track: (row) => row.id }, (row) =>
-  ifNode(
-    'rowOn',
-    function* () {
-      return (yield* row()).on;
-    },
-    () => li('on'),
-  ),
+forNode(deepYieldable(rows), { track: (row) => row.id }, (row) =>
+  ifNode('rowOn', row.on, () => li('on')),
 );
 ```
 
@@ -21133,10 +21105,8 @@ guide for the complete usage and trade-offs.
 batching on the `forNode` node itself:
 
 ```ts
-forNode(items, { track: (item) => item.id }, (item) =>
-  p(function* () {
-    return (yield* item()).name;
-  }),
+forNode(deepYieldable(items), { track: (item) => item.id }, (item) =>
+  p(item.name),
 ).pipe(
   scheduleFor({
     enabled: true,
@@ -21561,9 +21531,7 @@ const Card = craftComponent(
   'Card',
   function* (_inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView();
-    return div(function* () {
-      return (yield* user()).name;
-    });
+    return div(deepYieldable(user).name);
   },
 )
   .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
@@ -21605,9 +21573,7 @@ const Card = craftComponent(
   'Card',
   function* (_inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView();
-    return div(function* () {
-      return (yield* user()).name;
-    });
+    return div(deepYieldable(user).name);
   },
 )
   .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
@@ -21639,9 +21605,7 @@ const hasPermissionInput = craftDirective('hasPermissionInput', {}, {
 const Card = craftComponent(
   'Card',
   ({ user }: { readonly user: Input<User> }) =>
-    div(function* () {
-      return (yield* user()).name;
-    }),
+    div(deepYieldable(user).name),
 ).pipe(hasPermissionInput);
 
 Card({
@@ -21714,9 +21678,7 @@ const EditableCard = craftComponent(
   'EditableCard',
   function* (_inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView();
-    return div(function* () {
-      return (yield* user()).name;
-    });
+    return div(deepYieldable(user).name);
   },
 )
   .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
@@ -23704,6 +23666,7 @@ import {
   ifNode,
   renderTemplate,
 } from '@craft-ts/component';
+import { deepYieldable } from '@craft-ts/core';
 
 const cardRow = craftTemplate((label: string) =>
   div({ 'data-slot': 'body' }, label),
@@ -23712,10 +23675,8 @@ const cardRow = craftTemplate((label: string) =>
 const body = content(() => [
   // `showIntro` and `rows` are reactive values, for example two `state`s
   ifNode(showIntro, () => div({ 'data-slot': 'body' }, 'Introduction')),
-  forNode(rows, { track: (row) => row.id }, (row) =>
-    div({ 'data-slot': 'body' }, function* () {
-      return (yield* row()).label;
-    }),
+  forNode(deepYieldable(rows), { track: (row) => row.id }, (row) =>
+    div({ 'data-slot': 'body' }, row.label),
   ),
   renderTemplate(cardRow, 'Summary'),
 ]);
@@ -29486,6 +29447,9 @@ import {
 Each also exposes a `.byRegister(...)` form, which makes the services used by
 the rendered code explicit.
 
+Component names must be unique within one render, not across renders: test files
+that share a process (`isolate: false`) may each declare their own `Host`.
+
 ## The component's service
 
 `setupCraftServiceTestingByRegister` runs the service alone and returns what it
@@ -32252,11 +32216,17 @@ catalog in the nearest Oxlint config. `--write` overwrites the scaffold.
 `--check` fails when the suite is missing or the generated tooling files
 drifted. `craft-migrate --write` runs this as its last step.
 
-Keep the rules and app-specific lookups in one `architecture.spec.ts` file when
-the graph is expensive to analyze. `loadArchitectureGraph()` caches only within
-one Vitest worker; separate spec files rebuild the TypeScript graph separately.
-The three demo apps use this single-file layout, which performs one graph
-analysis per app run.
+Analysing the graph is the expensive part of the suite, so the generated files
+pay for it as rarely as they can. The Vitest config runs every spec file in one
+process that keeps its modules (`isolate: false`, `maxWorkers: 1`), so
+`loadArchitectureGraph()` loads the graph once per run. Across runs, the graph
+is read back from `~/.cache/craft-ts` (under `XDG_CACHE_HOME` when set) as long
+as neither the TypeScript program nor the analyser changed. A CI job that starts
+from an empty home builds it once unless that directory is kept. Set
+`NX_SKIP_NX_CACHE=true` to build it again.
+
+Spec files that share a process also share module state: keep mutable state
+inside the tests.
 
 ### 1. Analysis tsconfig
 
@@ -32319,6 +32289,10 @@ export default defineConfig(() => ({
     testTimeout: 180_000,
     hookTimeout: 180_000,
     include: ['architecture/**/*.spec.ts'],
+    // Every spec file reads the same graph: one process that keeps its modules
+    // loads it once for the whole run.
+    isolate: false,
+    maxWorkers: 1,
   },
 }));
 ```
@@ -32331,11 +32305,12 @@ accordingly; `beforeAll` uses `hookTimeout`.
 ```typescript
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { env } from 'node:process';
 import {
-  analyzeDependencyGraph,
   architectureCatalogToTypeScript,
   buildArchitectureCatalog,
   createArchitectureGraph,
+  loadCachedDependencyGraph,
   mergeStyleDump,
 } from '@craft-ts/dev-tools';
 import { loadStyleDump } from '@craft-ts/style/vite';
@@ -32344,11 +32319,17 @@ import { architectureCatalog } from './catalog';
 const workspaceRoot = resolve(import.meta.dirname, '../../..');
 const catalogPath = join(import.meta.dirname, 'catalog.ts');
 
+let cached: ReturnType<typeof createArchitectureGraph> | undefined;
+
 export async function loadArchitectureGraph() {
-  const graph = analyzeDependencyGraph({
-    rootDir: workspaceRoot,
-    tsConfigFilePath: 'apps/your-app/tsconfig.graph.json',
-  });
+  if (cached) return cached;
+  const { graph } = await loadCachedDependencyGraph(
+    {
+      rootDir: workspaceRoot,
+      tsConfigFilePath: 'apps/your-app/tsconfig.graph.json',
+    },
+    { enabled: env['NX_SKIP_NX_CACHE'] !== 'true' },
+  );
   writeFileSync(
     catalogPath,
     `// Generated. Do not edit.\n${architectureCatalogToTypeScript(buildArchitectureCatalog(graph))}`,
@@ -32356,10 +32337,11 @@ export async function loadArchitectureGraph() {
   // The style half: every *.style.ts, evaluated by the same code the build
   // runs. The catalog stays built from the code graph alone.
   const styleDump = await loadStyleDump(join(workspaceRoot, 'apps/your-app/src'));
-  return createArchitectureGraph(
+  cached = createArchitectureGraph(
     mergeStyleDump(graph, styleDump),
     architectureCatalog,
   );
+  return cached;
 }
 ```
 
@@ -32943,9 +32925,7 @@ export const UserPage = craftComponent(
   'UserPage',
   function* () {
     const { userId } = yield* UserService();
-    return div(function* () {
-      return yield* userId();
-    });
+    return div(userId);
   },
 );
 ```
@@ -32993,9 +32973,7 @@ export const UserPage = craftComponent(
   'UserPage',
   function* () {
     const { userId } = yield* UserService();
-    return div(function* () {
-      return yield* userId();
-    });
+    return div(userId);
   },
 );
 ```
@@ -35964,6 +35942,11 @@ component dependencies, then passes only the capabilities this helper needs.
 Inside a service, use the yielded API directly. There is no autofix because the
 right owner and lifetime are application decisions.
 
+A boundary shortcut imported from `@craft-ts/core` and delegated with `yield*`,
+such as `yield* CraftRandomRuntime.next()`, is accepted: it is the form
+`prefer-boundary-shortcut` asks for. The same call without `yield*`, or on a
+binding imported from another module, is still reported.
+
 ## Keep state writes yieldable
 
 `craft-ts/no-state-facade` rejects a custom callable type that combines a
@@ -36592,7 +36575,7 @@ What each rule does:
 - `craft-ts/no-render-writes`: rejects detectable `set()`, `update()`, and `mutate()` calls in component templates and render bindings while allowing DOM event and `onXxx` output callbacks
 - `craft-ts/no-external-state-transition`: rejects generic `replace`, `set`, `update`, or `patch` calls on a value returned by Craft `state(...)` outside its state insertion. Put the transition behind a named state method that accepts intent and computes the next value internally.
 - `craft-ts/no-external-state-mutator`: rejects storing a `state(...)` insertion mutator (`set`, `update`, `patch`, `reload`, `cancelLoading`, or `reset`) in a variable or property declared outside that insertion. Keep the capability private and expose a named method that calls it; aliases and destructured context bindings are followed.
-- `craft-ts/no-imported-state-actions`: rejects mutable actions on imported bindings, including inside Craft callbacks. Resolve the owner through Craft DI and pass the needed capability as an explicit function input; the rule has no autofix.
+- `craft-ts/no-imported-state-actions`: rejects mutable actions on imported bindings, including inside Craft callbacks. Resolve the owner through Craft DI and pass the needed capability as an explicit function input; the rule has no autofix. The `@craft-ts/core` boundary shortcuts delegated with `yield*` are accepted.
 - `craft-ts/no-state-facade`: rejects custom callable state types that combine a synchronous mutation method with a reader. Expose state operations through a `state(...)` insertion and delegate writes with `yield*`.
 - `craft-ts/require-reactive-template-bindings`: requires signals, named Craft values, and component inputs to be read inside granular binding callbacks instead of during VNode construction; also keeps derived helper calls, data transformations, composed text and calculations out of those bindings. Static values, Craft readers, presentation conversions, message-catalog interpolation, renderer calls, and event/output callbacks remain valid.
 - `craft-ts/require-settled-template-read`: rejects raw Craft async results rendered without an explicit state read. Bind `settledValue` so TypeScript can check loading and exception boundaries.
@@ -38822,20 +38805,20 @@ A primitive, service member, component or directive takes its name as a string. 
 
 ### Craft boundaries and runtime
 
-| Rule                                              | What it asks                                                                                                                            | `recommended` |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `craft-ts/require-primitive-generator-unwrap`     | a primitive call returns a generator: consume it with `yield*` in a generator factory, or `craftUse(...)` elsewhere                     | `warn`        |
-| `craft-ts/no-craft-use-in-template`               | no `craftUse(...)` while a component template is built; pass the reactive reader                                                        | —             |
-| `craft-ts/no-template-elements-in-craft-service`  | template nodes and blocks stay in `craftComponent`, not in `craftService`                                                               | `error`       |
-| `craft-ts/no-server-function-outside-resource`    | a server-function call is returned by a `query`, `mutation` or `asyncProcess` loader                                                    | `error`       |
-| `craft-ts/no-invalid-insertion-pipe`              | an insertion pipe has two insertions or more, none empty; `query`, `mutation`, `asyncProcess` take one insertion or a pipe              | `error`       |
-| `craft-ts/no-redundant-primitive-insertion`       | an insertion does not re-declare a property the primitive already provides                                                              | `error`       |
-| `craft-ts/no-redundant-craft-await`               | a resource loader returns an HTTP request without `craftAwait`                                                                          | `error`       |
-| `craft-ts/prefer-query-method-over-state-trigger` | a `state` that only feeds the `params` of a query, mutation or async process is replaced by its `method` option                         | `error`       |
-| `craft-ts/prefer-browser-boundaries`              | no direct browser global (`window`, `document`, `localStorage`, …) where a [browser boundary](/guide/testing/browser-boundaries) exists | `warn`        |
-| `craft-ts/no-direct-temporal-globals`             | no direct timer or clock read in a Craft module; use the Craft temporal runtime                                                         | `error`       |
-| `craft-ts/no-direct-random-globals`               | no `crypto.randomUUID()`, `crypto.getRandomValues()` or other direct randomness in a Craft module; use `CraftRandomRuntime`             | `error`       |
-| `craft-ts/app-start-registry-match`               | a `craftService` using `onAppStart` is registered in `CraftAppStartRegistry`                                                            | `warn`        |
+| Rule                                              | What it asks                                                                                                                             | `recommended` |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `craft-ts/require-primitive-generator-unwrap`     | a primitive call returns a generator: consume it with `yield*` in a generator factory; `craftUse(...)` is advised and autofixed in tests | `warn`        |
+| `craft-ts/no-craft-use-in-template`               | no `craftUse(...)` while a component template is built; pass the reactive reader                                                         | —             |
+| `craft-ts/no-template-elements-in-craft-service`  | template nodes and blocks stay in `craftComponent`, not in `craftService`                                                                | `error`       |
+| `craft-ts/no-server-function-outside-resource`    | a server-function call is returned by a `query`, `mutation` or `asyncProcess` loader                                                     | `error`       |
+| `craft-ts/no-invalid-insertion-pipe`              | an insertion pipe has two insertions or more, none empty; `query`, `mutation`, `asyncProcess` take one insertion or a pipe               | `error`       |
+| `craft-ts/no-redundant-primitive-insertion`       | an insertion does not re-declare a property the primitive already provides                                                               | `error`       |
+| `craft-ts/no-redundant-craft-await`               | a resource loader returns an HTTP request without `craftAwait`                                                                           | `error`       |
+| `craft-ts/prefer-query-method-over-state-trigger` | a `state` that only feeds the `params` of a query, mutation or async process is replaced by its `method` option                          | `error`       |
+| `craft-ts/prefer-browser-boundaries`              | no direct browser global (`window`, `document`, `localStorage`, …) where a [browser boundary](/guide/testing/browser-boundaries) exists  | `warn`        |
+| `craft-ts/no-direct-temporal-globals`             | no direct timer or clock read in a Craft module; use the Craft temporal runtime                                                          | `error`       |
+| `craft-ts/no-direct-random-globals`               | no `crypto.randomUUID()`, `crypto.getRandomValues()` or other direct randomness in a Craft module; use `CraftRandomRuntime`              | `error`       |
+| `craft-ts/app-start-registry-match`               | a `craftService` using `onAppStart` is registered in `CraftAppStartRegistry`                                                             | `warn`        |
 
 ### Route DI checks
 
@@ -41850,12 +41833,16 @@ A key is its dotted path: `order.total` reaches
 - [Tokens](./tokens.md) — the shipped semantic tokens, and how to add your own.
 - [The runtime](./runtime.md) — `createI18nRuntime`, `t`, `bind`, lazy locales.
 
-Two checks belong in CI, and `craft create` wires both:
+Two checks belong in CI:
 
 ```bash
-npm run i18n:check
+npm run typecheck
 npm run i18n:test
 ```
+
+`npm run i18n:check` type-checks `tsconfig.app.json` and nothing else. It is
+there for a project whose CI does not already type-check it; a project generated
+by `craft create` does, so its workflow leaves it out.
 
 A working example lives in the demo, at `apps/demo/src/app/examples/i18n/`.
 
@@ -42142,10 +42129,14 @@ key name.
 npm run i18n:check
 ```
 
-Runs catalogue validation and locale parity as an ordinary command, so CI and a
-pre-commit hook can see what `tsc` sees. Under the hood it is
-`validateCatalog` / `assertValidCatalog` (also exported from
-`@craft-ts/i18n/testing`) and `validateLocaleParity` / `assertLocaleParity`.
+Type-checks `tsconfig.app.json` without emitting, and does nothing else: a
+missing key, a wrong parameter or a mismatched locale is a type error. If your
+`typecheck` script already compiles that same `tsconfig`, run one of the two in
+CI, not both.
+
+For what the types cannot see, such as a catalogue built from data, call
+`assertValidCatalog` and `assertLocaleParity` (also exported from
+`@craft-ts/i18n/testing`) in a test.
 
 When it fails, it names the key and the locale. Add the key; do not loosen the
 catalogue's type to make the message go away.
@@ -42679,8 +42670,8 @@ whatever your own loading code does.
 :::
 
 A lazily obtained locale is not present at construction, so it is **not**
-covered by the startup parity check. Keep it covered by `npm run i18n:check`,
-which reads the files rather than the runtime.
+covered by the startup parity check. Cover it with `assertLocaleParity` in a
+test that imports its catalogue.
 
 ## Next
 
@@ -45617,7 +45608,7 @@ parameter with a Standard Schema. The package imports core for types only.
 | `ReactiveTranslationParams`, `TranslationParamReader`                                                         | Parameters of a bound translator: each one a value or a Craft reader                 | [The runtime](/guide/i18n/runtime#a-reader-as-a-parameter)            |
 | `CRAFT_I18N_TRANSLATION`, `TranslationProofCarrier`                                                           | Type-only proof of the bound dependency, read by `no-craft-computed-side-effects`    | [The runtime](/guide/i18n/runtime#reactive-translation)               |
 | `createI18nLoader`, `I18nRuntime.loadLocale`                                                                  | Lazy locales, cached by id, evicted on failure                                       | [The runtime](/guide/i18n/runtime#loading-catalogues)                 |
-| `validateCatalog`, `assertValidCatalog`, `validateLocaleParity`, `assertLocaleParity`                         | The checks behind `npm run i18n:check` (also `@craft-ts/i18n/testing`)               | [The catalogue](/guide/i18n/catalog#checking-outside-the-typechecker) |
+| `validateCatalog`, `assertValidCatalog`, `validateLocaleParity`, `assertLocaleParity`                         | Catalogue and locale parity checks for tests (also `@craft-ts/i18n/testing`)         | [The catalogue](/guide/i18n/catalog#checking-outside-the-typechecker) |
 | `serializeCatalog`, `serializeToken`                                                                          | JSON-safe delivery shape; refuses a token that resolves a service                    | [The catalogue](/guide/i18n/catalog)                                  |
 | `I18nRuntimeError`                                                                                            | `LOCALE_NOT_LOADED`, `MISSING_PARAM`, `INVALID_PARAM`, `CRAFT_INJECTION_REQUIRED`, … | [The runtime](/guide/i18n/runtime)                                    |
 
@@ -46112,10 +46103,8 @@ ifNode(
 );
 
 ul([
-  forNode(todos, { track: (todo) => todo.id }, (todo) =>
-    li(function* () {
-      return (yield* todo()).title;
-    }),
+  forNode(deepYieldable(todos), { track: (todo) => todo.id }, (todo) =>
+    li(todo.title),
   ),
 ]);
 ```

@@ -127,10 +127,8 @@ ifNode(
   () => p('Your cart is empty.'),
 );
 
-forNode(items, { track: (item) => item.id }, (item) =>
-  p(function* () {
-    return (yield* item()).name;
-  }),
+forNode(deepYieldable(items), { track: (item) => item.id }, (item) =>
+  p(item.name),
 );
 ```
 
@@ -153,14 +151,8 @@ ifNode(
   () => p('No books found.'),
 );
 
-forNode(rows, { track: (row) => row.id }, (row) =>
-  ifNode(
-    'rowOn',
-    function* () {
-      return (yield* row()).on;
-    },
-    () => li('on'),
-  ),
+forNode(deepYieldable(rows), { track: (row) => row.id }, (row) =>
+  ifNode('rowOn', row.on, () => li('on')),
 );
 ```
 
@@ -176,10 +168,8 @@ guide for the complete usage and trade-offs.
 batching on the `forNode` node itself:
 
 ```ts
-forNode(items, { track: (item) => item.id }, (item) =>
-  p(function* () {
-    return (yield* item()).name;
-  }),
+forNode(deepYieldable(items), { track: (item) => item.id }, (item) =>
+  p(item.name),
 ).pipe(
   scheduleFor({
     enabled: true,

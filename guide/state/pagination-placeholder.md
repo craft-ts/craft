@@ -326,6 +326,7 @@ import {
   craftComputed,
   craftMethod,
   craftService,
+  deepYieldable,
   insertPaginationPlaceholderData,
   query,
   state,
@@ -367,10 +368,8 @@ export const { UsersPage, provideUsersPage } = craftService(
 );
 
 export const UsersList = craftComponent('UsersList', () => [
-  forNode(UsersPage.userQuery.currentPageData, { track: (user) => user.id }, (user) =>
-    div(function* () {
-      return (yield* user()).name;
-    }),
+  forNode(deepYieldable(UsersPage.userQuery.currentPageData), { track: (user) => user.id }, (user) =>
+    div(user.name),
   ),
 
   // `pagerSheet` is the page's sheet, from users-page.style.ts.

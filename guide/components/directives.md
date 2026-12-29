@@ -201,9 +201,7 @@ const Card = craftComponent(
   'Card',
   function* (_inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView();
-    return div(function* () {
-      return (yield* user()).name;
-    });
+    return div(deepYieldable(user).name);
   },
 )
   .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
@@ -245,9 +243,7 @@ const Card = craftComponent(
   'Card',
   function* (_inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView();
-    return div(function* () {
-      return (yield* user()).name;
-    });
+    return div(deepYieldable(user).name);
   },
 )
   .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
@@ -279,9 +275,7 @@ const hasPermissionInput = craftDirective('hasPermissionInput', {}, {
 const Card = craftComponent(
   'Card',
   ({ user }: { readonly user: Input<User> }) =>
-    div(function* () {
-      return (yield* user()).name;
-    }),
+    div(deepYieldable(user).name),
 ).pipe(hasPermissionInput);
 
 Card({
@@ -354,9 +348,7 @@ const EditableCard = craftComponent(
   'EditableCard',
   function* (_inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView();
-    return div(function* () {
-      return (yield* user()).name;
-    });
+    return div(deepYieldable(user).name);
   },
 )
   .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))

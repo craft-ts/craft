@@ -62,22 +62,16 @@ import {
   li,
   ul,
 } from '@craft-ts/component';
-import { state } from '@craft-ts/core';
+import { insertDeepYieldable, state } from '@craft-ts/core';
 import { surface } from '../ui/ui.style';
 import { initialTasks } from './task';
 
 export const TasksPage = craftComponent('TasksPage', function* () {
-  const tasks = yield* state('tasks', initialTasks);
+  const tasks = yield* state('tasks', initialTasks, insertDeepYieldable());
 
   return div({ class: surface.card }, [
     heading({ 'aria-label': 'Tasks' }, 'Tasks'),
-    ul(
-      forNode(tasks, { track: (task) => task.id }, (task) =>
-        li(function* () {
-          return (yield* task()).title;
-        }),
-      ),
-    ),
+    ul(forNode(tasks, { track: (task) => task.id }, (task) => li(task.title))),
   ]);
 });
 
@@ -157,8 +151,8 @@ At the call site you pass the reader itself, as in
   `yield* tasks()` inside a generator, and pass `tasks` itself to a binding such
   as `forNode`.
 
-Each item handed to `forNode` is a reader too: `yield* task()` reads it, which is
-why the text of the `li` is a generator. `track` is the stable identity that lets
+`insertDeepYieldable()` makes each field of an item a reader of its own, so
+`li(task.title)` binds the title directly, with no generator. `track` is the stable identity that lets
 the renderer reuse and move nodes.
 
 ## Give the page a URL

@@ -2,7 +2,7 @@
 
 > CraftTS is an open-source TypeScript frontend framework: components, state, server data, forms, routing, SSR and testing. Missing providers and unhandled failures can be checked by the compiler, route by route.
 
-- Version: 0.23.0. Pre-1.0: the API can change between minor versions.
+- Version: 0.24.0. Pre-1.0: the API can change between minor versions.
 - Source: https://github.com/craft-ts/craft-ts (npm: @craft-ts/core)
 - It is not an Angular library.
 

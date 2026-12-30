@@ -2,7 +2,7 @@
 
 > CraftTS is an open-source TypeScript frontend framework: components, state, server data, forms, routing, SSR and testing. Missing providers and unhandled failures can be checked by the compiler, route by route.
 
-- Version: 0.25.0. Pre-1.0: the API can change between minor versions.
+- Version: 0.26.0. Pre-1.0: the API can change between minor versions.
 - Source: https://github.com/craft-ts/craft-ts (npm: @craft-ts/core)
 - It is not an Angular library.
 
@@ -94,6 +94,7 @@
 - [Lazy services](https://craft-ts.github.io/craft/guide/app/lazy-services.md): craftLazy(load) code-splits a service, the way loadComponent code-splits a component — and reuses the same retry and cache-busting engine.
 - [Public and protected server functions](https://craft-ts.github.io/craft/guide/app/server-functions.md): serverFunction is a transport contract.
 - [File uploads](https://craft-ts.github.io/craft/guide/app/file-uploads.md): A server function takes files when it declares them in files, next to its input schema.
+- [Browser values, clipboard and element directives](https://craft-ts.github.io/craft/guide/app/browser.md): @craft-ts/browser: media queries, window size, clipboard and element directives as craft-ts primitives, with fakes to test them.
 - [Forms without JavaScript](https://craft-ts.github.io/craft/guide/app/forms-without-javascript.md): A form of a server-rendered page can reach its server function before the application hydrates, or with JavaScript turned off.
 - [Content Security Policy and Trusted Types](https://craft-ts.github.io/craft/guide/app/content-security-policy.md): The default Content Security Policy of the CraftTS server, its nonce, and Trusted Types.
 - [craftRegisterFor](https://craft-ts.github.io/craft/guide/app/register.md): craftRegisterFor exposes, within a Craft injection scope, the services, components and directives that are currently alive in it.

@@ -4235,6 +4235,12 @@ While a recording clip is active, the recorder keeps:
   recorded even when input values are not, except in sensitive fields.
 - **State** of Craft primitives, at the first interaction and when it changes,
   and method and query calls made during an interaction.
+- **Failures** of a `query`, a `mutation` or an `asyncProcess`: the tag and the
+  payload of a `craftException`, or the name and the message of a thrown error.
+  A replay restores them, without running the loader. It restores the error as
+  a new `Error` with that name and message: an `instanceof` on your own error
+  class is false. Resources declared with an `identifier` are not restored this
+  way.
 - **HTTP calls made through the Craft HTTP client**: method, URL, params,
   payload, and the response or error.
 - **Navigation**, route activation, and component creation and destruction.
@@ -4292,9 +4298,10 @@ In the recorded timeline, values under names that look secret are replaced by
 `[REDACTED]` or by a reference: `password`, `passwd`, `secret`, `token`,
 `authorization`, `cookie`, API keys, private keys, and names built on them such
 as `clientSecret`. JSON Web Tokens and sensitive URL parameters are masked too.
-A field is treated as sensitive from its type, its `autocomplete`, its name, or
-the `data-craft-sensitive` attribute. When a value is withheld, the console can
-show `CRAFT_RECORDING_SENSITIVE_WITHHELD`.
+In the payload of a recorded exception, texts such as `password=…` and email
+addresses are masked too. A field is treated as sensitive from its type, its
+`autocomplete`, its name, or the `data-craft-sensitive` attribute. When a value
+is withheld, the console can show `CRAFT_RECORDING_SENSITIVE_WITHHELD`.
 
 **Send** and **Copy prompt** also mask the page itself. Tags, structure, test ids,
 classes, roles and styles stay, with the texts of buttons, headings, field
@@ -6546,6 +6553,13 @@ component must handle its initialization exception with `catchTag`, make the
 handler perform a real action that updates the view model so the template can
 show the result. Use `catchNode.exhaustive` for an initialization fallback.
 
+An exception raised by an event handler (a `click`, a node directive, an
+`Output`) is caught **in that handler**, with `catchTag`. The handler runs
+outside of the rendering, so no `catchNode` receives it, and a component that
+leaves it uncaught does not compile. A handler cannot wait either: to run an
+asynchronous program, call a method that starts a `mutation` and read its
+`exceptions()`.
+
 Before — all four HTTP errors are swallowed, so the component cannot tell the
 user what happened:
 
@@ -6644,6 +6658,16 @@ collection omits it.
 
 **Throwing instead of returning.** A thrown value is an _error_: it bypasses the
 typed union and lands in the global error path. Return the `craftException`.
+
+In the loader or the stream of a `query`, a `mutation` or an `asyncProcess`, the
+thrown value goes to `CraftErrorHandler`, once, as it was thrown (`console.error`
+by default). `status()` reads `'exception'` and `exceptions()` stays empty. A
+thrown `craftException` is an error like any other thrown value. Nothing is
+reported for an attempt that was replaced, cancelled or destroyed. Code that
+reads `settledValue()` of the failed source still receives the error too.
+
+A debug session records both kinds of failure, and its replay
+[restores them](/guide/ai/recording-and-privacy#what-is-recorded).
 
 **Reusing one code for two meanings.** The code is the identity the handlers
 match on. Two different failures deserve two codes, with payloads carrying the
@@ -15329,6 +15353,428 @@ A complete example, with its browser test, is in `apps/demo-ssr` under
 ---
 
 ---
+url: https://craft-ts.github.io/craft/guide/app/browser.md
+description: "@craft-ts/browser: media queries, window size, clipboard and
+  element directives as craft-ts primitives, with fakes to test them."
+---
+# Browser values, clipboard and element directives
+
+`@craft-ts/browser` turns what only the browser knows into craft-ts primitives:
+media queries, the window size, the clipboard, and what happens to one element.
+
+## Install
+
+```bash
+npm install @craft-ts/browser
+```
+
+It needs `@craft-ts/core` of the same version. It has three entry points:
+
+| Import                      | What it holds                                                 |
+| --------------------------- | ------------------------------------------------------------- |
+| `@craft-ts/browser`         | The values, `copyText` and `provideCraftBrowser`              |
+| `@craft-ts/browser/element` | Node directives for one element                               |
+| `@craft-ts/browser/testing` | `createFakeBrowser` and `createFakeElementBrowser`, for tests |
+
+## Read a browser value
+
+A value is read-only and follows the browser:
+
+```ts
+import { mediaQuery, preferredColorScheme } from '@craft-ts/browser';
+import { craftComponent, p } from '@craft-ts/component';
+import { craftComputed, craftService, withProviders } from '@craft-ts/core';
+
+const { Screen, provideScreen } = craftService(
+  { name: 'screen', providedIn: 'toProvide' },
+  function* () {
+    // boolean and 'light' | 'dark', both read-only
+    const narrow = yield* mediaQuery('narrow', '(max-width: 40rem)', {
+      server: false,
+    });
+    const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+    yield* craftComputed('summary', function* () {
+      const width = (yield* narrow()) ? 'narrow' : 'wide';
+      return `${width}, ${yield* scheme()}`;
+    });
+  },
+);
+
+export const Layout = craftComponent('Layout', () => p(Screen.summary)).pipe(
+  withProviders(() => [provideScreen()]),
+);
+```
+
+`server` is required. It is the value on the server, and the value of the first
+pass when a server render is resumed, so that hydration matches. The browser's
+value follows right after. A client render without a server render reads the
+browser at once.
+
+Sources reading the same query share one listener, removed when the last scope
+reading it is destroyed. Without `matchMedia`, or for a query the browser cannot
+parse, the value stays `server`; an unparsable query is reported on the console
+in dev mode.
+
+`preferredReducedMotion` and `windowSize` work the same way:
+
+```ts
+import { preferredReducedMotion, windowSize } from '@craft-ts/browser';
+import { craftComponent, p } from '@craft-ts/component';
+import { craftComputed, craftService, withProviders } from '@craft-ts/core';
+
+const { Viewport, provideViewport } = craftService(
+  { name: 'viewport', providedIn: 'toProvide' },
+  function* () {
+    // boolean, never recorded
+    const still = yield* preferredReducedMotion('still', { server: false });
+    // { width: number; height: number }
+    const size = yield* windowSize('size', {
+      server: { width: 1280, height: 800 },
+    });
+    yield* craftComputed('summary', function* () {
+      const { width, height } = yield* size();
+      const motion = (yield* still()) ? 'still' : 'animated';
+      return `${width}x${height}, ${motion}`;
+    });
+  },
+);
+
+export const Stage = craftComponent('Stage', () => p(Viewport.summary)).pipe(
+  withProviders(() => [provideViewport()]),
+);
+```
+
+`windowSize` renders only when a dimension changes.
+
+## Copy a text
+
+`copyText(text)` runs in a `mutation` loader, started by a user gesture. It has
+three failures, typed in `copy.exceptions()`:
+
+| Tag                      | When                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `CLIPBOARD_UNAVAILABLE`  | No clipboard: server, insecure context, old browser                              |
+| `CLIPBOARD_DENIED`       | The browser refused the permission (`NotAllowedError`), given in `payload.cause` |
+| `CLIPBOARD_WRITE_FAILED` | The write failed for any other reason, given in `payload.cause`                  |
+
+Show each of them to the person. Here the service computes the label of the
+button, and "Copied" is derived from the mutation, with no timer to clear by
+hand:
+
+```ts
+import { copyText } from '@craft-ts/browser';
+import { button, craftComponent } from '@craft-ts/component';
+import {
+  craftComputed,
+  craftGen,
+  craftMethod,
+  craftService,
+  craftSleep,
+  mutation,
+  query,
+  state,
+  withProviders,
+} from '@craft-ts/core';
+
+const { ShareLink, provideShareLink } = craftService(
+  { name: 'shareLink', providedIn: 'toProvide' },
+  function* () {
+    const link = yield* state('link', 'https://example.com');
+    const copy = yield* mutation('copy', {
+      method: (text: string) => ({ text }),
+      loader: craftGen(function* ({ params }) {
+        return yield* copyText(params.text);
+      }),
+    });
+    // Loads for two seconds after each successful copy.
+    const confirmation = yield* query('confirmation', {
+      params: function* () {
+        return (yield* copy.status()) === 'resolved'
+          ? yield* copy.value()
+          : undefined;
+      },
+      loader: craftGen(function* () {
+        yield* craftSleep(2_000);
+        return true;
+      }),
+    });
+    yield* craftComputed('label', function* () {
+      const failure = (yield* copy.exceptions()).loader?._tag;
+      if (failure) {
+        // One message per tag: a missing one does not compile.
+        const messages: Record<typeof failure, string> = {
+          CLIPBOARD_UNAVAILABLE: 'Copy is not available here',
+          CLIPBOARD_DENIED: 'Copy refused by the browser',
+          CLIPBOARD_WRITE_FAILED: 'Copy failed',
+        };
+        return messages[failure];
+      }
+      const copied =
+        (yield* copy.status()) === 'resolved' &&
+        (yield* confirmation.status()) === 'loading';
+      return copied ? 'Copied' : 'Copy link';
+    });
+    yield* craftMethod('share', function* () {
+      yield* copy.mutate(yield* link());
+    });
+  },
+);
+
+export const CopyLink = craftComponent('CopyLink', () =>
+  button('copy', { type: 'button', click: ShareLink.share }, ShareLink.label),
+).pipe(withProviders(() => [provideShareLink()]));
+```
+
+## Element directives
+
+`@craft-ts/browser/element` holds node directives for one element. They do
+nothing on the server or during a replay session, and let go with their node.
+
+```ts
+import {
+  dismissable,
+  elementSize,
+  elementVisibility,
+  focusOnMount,
+  reachEnd,
+  type CraftElementSize,
+  type CraftElementVisibility,
+} from '@craft-ts/browser/element';
+import {
+  craftComputed,
+  craftMethod,
+  craftService,
+  state,
+  withProviders,
+} from '@craft-ts/core';
+import { button, craftComponent, div, input, p } from '@craft-ts/component';
+
+const { PanelView, providePanelView } = craftService(
+  { name: 'panelView', providedIn: 'toProvide' },
+  function* () {
+    const width = yield* state('width', 0, function* ({ set }) {
+      yield* craftMethod('measure', (size: CraftElementSize) =>
+        set(size.width),
+      );
+    });
+    const seen = yield* state('seen', false, function* ({ set }) {
+      yield* craftMethod('watch', ({ isVisible }: CraftElementVisibility) =>
+        set(isVisible),
+      );
+    });
+    yield* state('rows', 20, function* ({ state, update }) {
+      yield* craftMethod('loadMore', () => update((count) => count + 20));
+      yield* craftComputed('more', function* () {
+        return (yield* state()) < 100;
+      });
+      yield* craftComputed('label', function* () {
+        return `${yield* state()} rows`;
+      });
+    });
+    yield* state('open', true, function* ({ set }) {
+      yield* craftMethod('close', () => set(false));
+    });
+    yield* craftComputed('summary', function* () {
+      return `${yield* width()}px, ${(yield* seen()) ? 'in view' : 'hidden'}`;
+    });
+    yield* craftComputed('menuLabel', () => 'Menu');
+  },
+);
+
+export const Panel = craftComponent('Panel', () =>
+  div([
+    input('search', { type: 'search' }).pipe(focusOnMount),
+    p({ id: 'summary' }, PanelView.summary)
+      .pipe(elementSize({ onElementSize: PanelView.width.measure }))
+      .pipe(elementVisibility({ onElementVisibility: PanelView.seen.watch })),
+    p({ id: 'rows' }, PanelView.rows.label),
+    div({ id: 'end' }).pipe(
+      reachEnd({
+        reachEndEnabled: PanelView.rows.more,
+        onReachEnd: PanelView.rows.loadMore,
+      }),
+    ),
+    div([button('menu', { type: 'button' }, PanelView.menuLabel)]).pipe(
+      dismissable({
+        dismissEnabled: PanelView.open,
+        onDismiss: PanelView.open.close,
+      }),
+    ),
+  ]),
+).pipe(withProviders(() => [providePanelView()]));
+```
+
+- `focusOnMount` focuses the element once it is in the page. When a server
+  render is resumed, it leaves a focus the person already moved, and does not
+  scroll.
+- `elementSize` reports the content box, one task after the layout, so that
+  resizing from the handler does not loop.
+- `elementVisibility` takes `rootSelector` (an ancestor), `rootMargin` and
+  `threshold`. A value the browser refuses, here or in `reachEnd`, is a defect
+  of the program: an uncaught `Error` names the directive, the option and the
+  value.
+- `reachEnd` signals once each time the element comes into view. While
+  `reachEndEnabled` is false, nothing is observed; turning it true looks again.
+- `dismissable` asks for a dismissal on Escape, or on a press released outside;
+  a scroll is not one. Escape reaches the top menu only. Keep the toggle button
+  inside the element.
+
+A browser without `ResizeObserver` or `IntersectionObserver` leaves the element
+unobserved, with a warning in dev mode.
+
+### Failures in a handler
+
+Handle an exception raised in a directive handler in the handler itself. A
+`catchNode` above the element does not receive it, and the compiler refuses the
+component.
+
+```ts
+import { elementSize, type CraftElementSize } from '@craft-ts/browser/element';
+import { craftComponent, div, p } from '@craft-ts/component';
+import {
+  catchTag,
+  craftComputed,
+  craftException,
+  craftGen,
+  craftMethod,
+  craftService,
+  state,
+  withProviders,
+} from '@craft-ts/core';
+
+// A synchronous program that can fail.
+const checkWidth = craftGen(function* ({ width }: CraftElementSize) {
+  return width < 200 ? craftException({ _tag: 'TOO_NARROW' }) : width;
+});
+
+const { Chart, provideChart } = craftService(
+  { name: 'chart', providedIn: 'toProvide' },
+  function* () {
+    yield* state('narrow', false, function* ({ state, set }) {
+      yield* craftMethod('measure', (size: CraftElementSize) =>
+        // Handled here: a `catchNode` above would not receive it.
+        checkWidth(size).pipe(catchTag('TOO_NARROW', () => set(true))),
+      );
+      yield* craftComputed('message', function* () {
+        return (yield* state()) ? 'Too narrow for the chart' : 'Chart';
+      });
+    });
+  },
+);
+
+export const ChartPanel = craftComponent('ChartPanel', () =>
+  div({ id: 'chart' }, [p(Chart.narrow.message)]).pipe(
+    elementSize({ onElementSize: Chart.narrow.measure }),
+  ),
+).pipe(withProviders(() => [provideChart()]));
+```
+
+A handler runs synchronously. Do not call `copyText`, or any asynchronous
+program, from it: the compiler refuses it. Call a method that starts a
+`mutation`, as the `click` of the copy example does, and read its failures in
+`copy.exceptions()`.
+
+## Test with a fake browser
+
+`createFakeBrowser` answers media queries, window size and clipboard. Give its
+`environment` to `provideCraftBrowser`; no global is replaced. This test of the
+copy button also goes through the three failures:
+
+```ts
+import { provideCraftBrowser } from '@craft-ts/browser';
+import { createFakeBrowser } from '@craft-ts/browser/testing';
+
+function start(browser: ReturnType<typeof createFakeBrowser>) {
+  document.body.replaceChildren(document.createElement('craft-root'));
+  const app = startCraft({
+    config: {
+      providers: [
+        provideCraftRootComponent(CopyLink),
+        // No global is replaced.
+        ...provideCraftBrowser({ environment: browser.environment }),
+      ],
+    },
+  });
+  onTestFinished(() => app.destroy());
+  return document.querySelector('button')!;
+}
+
+describe('CopyLink', () => {
+  it('writes the link and says so', async () => {
+    const browser = createFakeBrowser();
+    const share = start(browser);
+
+    share.click();
+
+    await vi.waitFor(() => expect(share.textContent).toBe('Copied'));
+    expect(browser.clipboardWrites).toEqual(['https://example.com']);
+  });
+
+  it.each([
+    ['unavailable', 'Copy is not available here'],
+    ['denied', 'Copy refused by the browser'],
+    [{ rejects: new TypeError('defect') }, 'Copy failed'],
+  ] as const)('shows the failure of a %o clipboard', async (answer, label) => {
+    const share = start(createFakeBrowser({ clipboard: answer }));
+
+    share.click();
+
+    await vi.waitFor(() => expect(share.textContent).toBe(label));
+  });
+});
+```
+
+Change what it answers with `setMedia`, `rejectMedia`, `resize` and
+`setClipboard`; read `clipboardWrites`, `matchMediaCalls`, `listenerCount` and
+`windowListenerCount`. For element directives, `createFakeElementBrowser` drives
+both observers with `resize(element, size)` and
+`intersect(element, isVisible)`.
+
+## Record and replay
+
+```ts
+import { provideCraftBrowser } from '@craft-ts/browser';
+import {
+  craftComponent,
+  h1,
+  provideCraftRootComponent,
+  startCraft,
+} from '@craft-ts/component';
+
+const App = craftComponent('app', () => h1({}, 'Hello'));
+
+startCraft({
+  config: {
+    providers: [provideCraftRootComponent(App), ...provideCraftBrowser()],
+  },
+});
+```
+
+With `provideCraftBrowser()`, a debug session records each value and its
+changes, and a replay feeds them back without calling `matchMedia`. Without it
+the sources work, but are neither recorded nor replayed.
+
+What a replay does:
+
+- Accessibility preferences (`prefers-reduced-motion`, `prefers-contrast`,
+  `forced-colors`, `inverted-colors`…) can reveal a disability. They are never
+  recorded: a replay shows their `server` value.
+- While a window is dragged, the page follows every change but the session
+  keeps one window size per 80 ms, the last one included.
+- `copyText` never writes to the clipboard. A session records that the mutation
+  ran and how it ended, not its argument: a replay shows a recorded failure
+  again, with the name and message of its cause. A text you keep in a `state` is
+  recorded like any other state.
+- Element directives observe nothing while a replay is under way.
+
+## Limits
+
+- `dismissable` has never been tried on an iOS device.
+- `dismissable` does not see a press inside an iframe.
+
+---
+
+---
 url: https://craft-ts.github.io/craft/guide/app/forms-without-javascript.md
 ---
 # Forms without JavaScript
@@ -21560,6 +22006,51 @@ forNode(deepYieldable(rows), { track: (row) => row.id }, (row) =>
 Without the name, the type error reads
 `ERROR_ifNode_condition_has_no_name`.
 
+### What a block mounts must not write what the block read
+
+A block renders in one pass: it reads its condition or its values, then mounts
+its content. If that content writes, while it mounts, a state the block has
+already read, the block does not render again for that write. A branch can
+stay open although its condition became false, and a text can keep the old
+value.
+
+```ts
+const Panel = craftComponent('Panel', function* () {
+  // Runs while the ifNode below is still mounting the panel.
+  yield* craftEffect('closeIt', () => {
+    closed.set(true);
+  });
+  return p('panel');
+});
+
+ifNode(
+  'showPanel',
+  function* () {
+    return !closed();
+  },
+  () => Panel({}),
+);
+```
+
+In development, an `ifNode` or a `matchNode` that was written to in this way
+says so:
+
+```text
+[craft render] component:Page > ifNode "showPanel" had read a state that was
+written while it rendered, most often by a component it was mounting. A block
+does not render again for that write: if the write changed what it chose, the
+branch it shows is out of date.
+```
+
+It is said once for a block of the source, and never in production. The block
+only knows that it was written to, not whether its condition changed: a write
+that leaves the condition as it was is reported too. A text that is out of
+date, in a row or in a component body, is not reported.
+
+Write from an event handler, a method or a mutation, or derive the value with
+`craftComputed`: a state written after the mount is seen by the block like any
+other change.
+
 ### Progressive `forNode` rendering
 
 See the dedicated [Progressive `forNode` rendering](/guide/components/schedule-for)
@@ -22929,6 +23420,8 @@ Each message is an `ERROR_…` key on the template argument of `craftComponent`:
 | `ERROR_async_state_handled_for_a_source_not_rendered_here`       | a handler for a source the component does not render                      |
 | `ERROR_async_state_idle_handled_for_a_source_that_is_never_idle` | an `idle` handler for a source that can never be idle                     |
 | `ERROR_settled_read_exception_not_caught_by_a_catchNode`         | an exception code nobody handles                                          |
+| `ERROR_handler_exception_must_be_caught_in_the_handler`          | a handler, such as a `click`, raises an exception it does not catch       |
+| `ERROR_handler_cannot_wait`                                      | a handler returns a program that waits: start a `mutation` instead        |
 | `ERROR_async_state_handles_exceptions_not_raised_here`           | an exception handler for a code the sources never raise                   |
 | `ERROR_async_state_exception_handled_twice`                      | an exception code answered by a node **and** a `catchNode`                |
 | `ERROR_async_state_answered_inside_a_pendingNode`                | an answer placed under a boundary that hides it, e.g. `users:loading`     |
@@ -44607,7 +45100,26 @@ Type effects:
 
 - `E' = E \ code` plus whatever the handler itself may produce
 - `A' = A | handler success value`
-- the handler receives the caught exception (`_tag` + `payload`)
+- the handler receives the caught exception: `_tag` and `payload` (there is no `code`)
+
+The handler is written before the program is known, so its `payload` is typed only for the
+exceptions the core raises itself (`CRAFT_PROMISE_REJECTED`, `CRAFT_LAZY_LOAD_ERROR`,
+`CRAFT_ROUTE_LOAD_ERROR`). It is `unknown` for yours: narrow it before reading it.
+
+A tag the program cannot raise is a **compile error** at the `.pipe` site, for `catchTag` and
+for `retry({ while })`:
+
+```typescript
+// ⛔ compile error — 'NOT_FOUMD' is not a tag loadUser can raise
+loadUser(userId).pipe(catchTag('NOT_FOUMD', fallback));
+```
+
+::: warning HTTP calls
+`return yield* CraftHttpClient.get(…)` hands the request to the primitive, which raises its
+exceptions after the program has returned: no operator can see them. Wrap the call in
+`craftUntilSettled(…)` to raise them inside the program, then pipe it. A generic `HttpError`
+(network, decoding) is rethrown as an error, not as an exception.
+:::
 
 A handler can also **re-enter** the exception channel by returning a `craftException` (the new
 code is added to `E`):
@@ -44692,9 +45204,9 @@ canActivate: function* () {
 ```
 
 ```typescript
-export type CraftRetryPolicy = {
+export type CraftRetryPolicy<Tag extends string = string> = {
   times: number; // max RE-executions after the initial attempt
-  while?: string[]; // only retry these codes (all when omitted)
+  while?: Tag[]; // only retry these tags (all when omitted), checked at `.pipe`
   backoff?: 'none' | 'linear' | 'exponential';
   delayMs?: number; // 'none' → flat, 'linear' → delayMs * attempt,
   //                   'exponential' → delayMs * 2^(attempt-1)
@@ -45818,15 +46330,18 @@ Coding agents: [llms.txt](https://craft-ts.github.io/craft/llms.txt) and
 
 ## Entry points
 
-| Import                    | What it holds                                                                                                          |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `@craft-ts/core`          | The application API: primitives, services, DI, routing, forms, the client of server functions                          |
-| `@craft-ts/core/server`   | Server functions, their middlewares, layers and HTTP, Lambda and Worker adapters                                       |
-| `@craft-ts/core/testing`  | The test harness: `CraftTestBed`, the service test helpers, `mockHttpRequestForRoute`                                  |
-| `@craft-ts/core/devtools` | `provideCraftDevTools`, the MCP bridge methods, the page actor and the browser DevTools hook — development builds only |
-| `@craft-ts/core/internal` | `ɵ`-prefixed hooks the other `@craft-ts/*` packages build on — not for application code                                |
-| `@craft-ts/ai`            | The AI overlay, debug-session recording, replay and guided resume — never loaded by core                               |
-| `@craft-ts/ai/style`      | The AI launcher's style tokens, importable from a `*.style.ts`                                                         |
+| Import                      | What it holds                                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `@craft-ts/core`            | The application API: primitives, services, DI, routing, forms, the client of server functions                          |
+| `@craft-ts/core/server`     | Server functions, their middlewares, layers and HTTP, Lambda and Worker adapters                                       |
+| `@craft-ts/core/testing`    | The test harness: `CraftTestBed`, the service test helpers, `mockHttpRequestForRoute`                                  |
+| `@craft-ts/core/devtools`   | `provideCraftDevTools`, the MCP bridge methods, the page actor and the browser DevTools hook — development builds only |
+| `@craft-ts/core/internal`   | `ɵ`-prefixed hooks the other `@craft-ts/*` packages build on — not for application code                                |
+| `@craft-ts/ai`              | The AI overlay, debug-session recording, replay and guided resume — never loaded by core                               |
+| `@craft-ts/ai/style`        | The AI launcher's style tokens, importable from a `*.style.ts`                                                         |
+| `@craft-ts/browser`         | Browser values, `copyText` and `provideCraftBrowser`                                                                   |
+| `@craft-ts/browser/element` | Node directives for one element                                                                                        |
+| `@craft-ts/browser/testing` | Fake browsers for tests                                                                                                |
 
 ## Primitives
 
@@ -46132,6 +46647,18 @@ without `craftStyle` from `@craft-ts/style/vite` in the Vite config. See
 
 The same questions are MCP tools — `style_impact`, `style_matrix`,
 `style_debt` — see [the same questions from an agent](/guide/style/testing#the-same-questions-from-an-agent).
+
+## Browser
+
+| Symbol                                                                                                                                                       | What it does                                       | Page                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------- |
+| `mediaQuery`, `preferredColorScheme`, `preferredReducedMotion`, `CraftColorScheme`                                                                           | Media queries as read-only values                  | [Browser values](/guide/app/browser#read-a-browser-value)               |
+| `windowSize`, `CraftWindowSize`                                                                                                                              | The window size                                    | [Browser values](/guide/app/browser#read-a-browser-value)               |
+| `copyText`                                                                                                                                                   | Writes to the clipboard, with three typed failures | [Copy a text](/guide/app/browser#copy-a-text)                           |
+| `provideCraftBrowser`, `CraftBrowserOptions`, `CraftBrowserEnvironment`, `CraftMediaQueryList`                                                               | Recording, replay and the injected environment     | [Record and replay](/guide/app/browser#record-and-replay)               |
+| `elementSize`, `elementVisibility`, `reachEnd`, `focusOnMount`, `dismissable` (`@craft-ts/browser/element`)                                                  | Node directives for one element                    | [Element directives](/guide/app/browser#element-directives)             |
+| `CraftElementSize`, `CraftElementVisibility`, `CraftVisibilityOptions`, `CraftDismissal` (`@craft-ts/browser/element`)                                       | What the directives take and report                | [Element directives](/guide/app/browser#element-directives)             |
+| `createFakeBrowser`, `createFakeElementBrowser`, `CraftFakeBrowser`, `CraftFakeElementBrowser`, `CraftFakeIntersectionOptions` (`@craft-ts/browser/testing`) | Fake browsers for tests                            | [Test with a fake browser](/guide/app/browser#test-with-a-fake-browser) |
 
 ## Internationalisation
 

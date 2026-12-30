@@ -79,12 +79,14 @@
   <url><loc>https://craft-ts.github.io/craft/guide/reactivity/source-from-event</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/reactivity/source</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/reactivity/streams</loc></url>
+  <url><loc>https://craft-ts.github.io/craft/guide/routing/automatic-navigations</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/routing/automation</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/routing/exception-handling</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/routing/global-error-component</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/routing/guards</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/routing/hash-location</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/routing/head</loc></url>
+  <url><loc>https://craft-ts.github.io/craft/guide/routing/named-navigations</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/routing/navigation-behaviour</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/routing/oxlint-rules</loc></url>
   <url><loc>https://craft-ts.github.io/craft/guide/routing/pending-ui</loc></url>

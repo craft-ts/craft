@@ -2,7 +2,7 @@
 
 > CraftTS is an open-source TypeScript frontend framework: components, state, server data, forms, routing, SSR and testing. Missing providers and unhandled failures can be checked by the compiler, route by route.
 
-- Version: 0.24.0. Pre-1.0: the API can change between minor versions.
+- Version: 0.25.0. Pre-1.0: the API can change between minor versions.
 - Source: https://github.com/craft-ts/craft-ts (npm: @craft-ts/core)
 - It is not an Angular library.
 
@@ -103,6 +103,8 @@
 
 - [Routing setup](https://craft-ts.github.io/craft/guide/routing/setup.md): Set up routes so that a missing provider, a misspelled input or a route that points at nothing fails the type check.
 - [CLI automation](https://craft-ts.github.io/craft/guide/routing/automation.md): Writing a typed route by hand means the route, its lazy component loader and the parent mount must agree.
+- [Named navigations](https://craft-ts.github.io/craft/guide/routing/named-navigations.md): A link says what it does; the route says where that goes.
+- [Automatic navigations](https://craft-ts.github.io/craft/guide/routing/automatic-navigations.md): A payment succeeds, a draft receives its address: the application moves on, and nobody clicked.
 - [Route providers](https://craft-ts.github.io/craft/guide/routing/route-providers.md): A route can provide services built from its own URL — raw :userId path segments, its data, or the value its guard resolved — and, read straight from the definitions it lists, its decoded pathParams…
 - [Route guards](https://craft-ts.github.io/craft/guide/routing/guards.md): A guard is a bare function* on canActivate / canMatch.
 - [Route exception handling](https://craft-ts.github.io/craft/guide/routing/exception-handling.md): When a guard, a matcher or a held query (holdUntil) raises a declared exception, this page is where you say what happens next: redirect, render a dedicated component, stay put, or carry on.

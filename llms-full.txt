@@ -2297,6 +2297,9 @@ against the declared paths: a mistyped path or a missing `taskId` does not
 compile. To navigate from code, `yield* CraftRouter.navigate({ to: 'tasks' })`
 takes the same input.
 
+A page can also name its links and leave the addresses to its route:
+[Named navigations](/guide/routing/named-navigations).
+
 ## The check that pays for all of this
 
 `src/app/app.routes.ts`:
@@ -16835,6 +16838,645 @@ chunk-loading scenarios remain covered by the browser tests.
 ---
 
 ---
+url: https://craft-ts.github.io/craft/guide/routing/named-navigations.md
+---
+# Named navigations
+
+A link says **what it does**; the route says **where that goes**. A page names
+its navigations, `back` or `openProduct`, and knows no address of the
+application. Its route answers each of them, with the data of the link already
+typed.
+
+**Use it when** a page or a component should not know the paths around it: a
+product card shown on three pages, a panel reused elsewhere, a flow whose next
+step depends on the session. [`CraftRouterLink`](/guide/routing/setup) stays
+available for a link that names its address itself.
+
+## Name the link
+
+```ts
+import { a, craftComponent, forNode, main, ul, li } from '@craft-ts/component';
+import { deepYieldable } from '@craft-ts/core';
+
+export const ShopPage = craftComponent('ShopPage', () =>
+  main([
+    a('back', {}, 'Back'),
+    a('openProduct', { data: ProductView.openFeaturedData }, 'Featured'),
+    ul(
+      forNode(
+        deepYieldable(ProductView.cards),
+        { track: (card) => card.product.id },
+        (card) =>
+          li(
+            a('openProduct', { data: card.openProductData }, card.product.name),
+          ),
+      ),
+    ),
+  ]),
+);
+```
+
+There is nothing to declare, import or provide for a name. `a` reads it this way:
+
+| Written                                   | Meaning                                                |
+| ----------------------------------------- | ------------------------------------------------------ |
+| `a('back', {}, 'Back')`                   | A navigation named `back`, answered above the link     |
+| `a('help', { href: '#help' }, 'Help')`    | An ordinary link; `help` is only its name              |
+| `a({ href: 'https://…' }, 'Docs')`        | An ordinary link without a name                        |
+| `a({}, 'Tasks').pipe(CraftRouterLink(…))` | A link that gives its own address; no route answers it |
+| `a({}, 'Tasks')`                          | Refused: neither a name nor an address                 |
+
+What counts is the value of `href`. When the key is missing or its value is
+`undefined`, the link has no address: the name is a navigation, and the route
+answers it. An `href` that may be `undefined` therefore still needs an answer. An
+`href` given as a function is an address, whatever it returns.
+
+The address of a link goes in `href`, not in `attrs`, where the types would not
+see it. Move it up, and leave the other attributes where they are:
+
+```ts
+// Before
+a({ attrs: { href: '/terms', 'data-key': 'terms' } }, 'Terms');
+// After
+a({ href: '/terms', attrs: { 'data-key': 'terms' } }, 'Terms');
+```
+
+The type error of a link without an address may point at the element around it.
+The lint rule `craft-ts/anchor-has-href` points at the link and says what to
+write.
+
+## The data comes from a service
+
+`data` names the field of a service. The service computes what the route needs;
+the component only passes it on, and its exact type reaches the answer.
+
+```ts
+import { craftComputed, craftService, state } from '@craft-ts/core';
+
+export interface Product {
+  readonly id: string;
+  readonly kind: 'single' | 'bundle';
+  readonly name: string;
+}
+
+const openProductDataOf = (product: Product) => ({
+  productId: product.id,
+  kind: product.kind,
+});
+
+export const { ProductView, provideProductView } = craftService(
+  { name: 'ProductView', providedIn: 'toProvide' },
+  function* () {
+    const products = yield* state('products', [
+      { id: 'p1', kind: 'single', name: 'Coffee' },
+      { id: 'p2', kind: 'bundle', name: 'Coffee break' },
+    ] as readonly Product[]);
+    const featured = yield* state('featured', undefined as Product | undefined);
+
+    yield* craftComputed('openFeaturedData', function* () {
+      const product = yield* featured();
+      return product && openProductDataOf(product);
+    });
+    yield* craftComputed('cards', function* () {
+      return (yield* products()).map((product) => ({
+        product,
+        openProductData: openProductDataOf(product),
+      }));
+    });
+  },
+);
+```
+
+- In a list, the service prepares the data of each row, beside the item.
+- While the field is `undefined` or `null`, or still loading, the link has no
+  `href`: it leads nowhere until there is something to open.
+- A link without `data` gives `{}`.
+- `data: undefined` written as is is refused: no service would ever fill it.
+- The link calls the reader without argument. A function that requires one is
+  refused: write `data: () => read(row)`.
+
+## Answer in the route
+
+```ts
+import { loadCraftComponent } from '@craft-ts/component';
+import {
+  craftRoute,
+  craftRoutes,
+  historyBack,
+  type CraftRouteRegistry,
+} from '@craft-ts/core';
+import { provideProductView } from './product';
+
+export const { shopRoutes } = craftRoutes('shop', [
+  craftRoute('shop', {
+    ...loadCraftComponent(() => import('./product').then((m) => m.ShopPage)),
+    handleNavigations: {
+      back: () => historyBack({ fallback: { to: 'home' } }),
+      // { productId: string; kind: 'single' | 'bundle' }
+      openProduct: ({ productId, kind }) =>
+        kind === 'bundle'
+          ? { to: 'bundles/:productId', params: { productId } }
+          : { to: 'products/:productId', params: { productId } },
+    },
+  }).withProviders(() => [provideProductView()]),
+]);
+
+type ShopPath =
+  | 'home'
+  | 'shop'
+  | 'login'
+  | 'cart'
+  | 'products/:productId'
+  | 'bundles/:productId';
+
+declare module '@craft-ts/core' {
+  interface CraftRouterRoutesRegistry {
+    NamedNavigations: CraftRouteRegistry<ShopPath>;
+  }
+}
+```
+
+The names and the data are completed by the editor. A name left out, a name no
+link has, a field the link does not give, an unknown path or a missing parameter
+does not compile. The answer needs neither a type nor `as const`.
+
+Write the table with its names, and choose inside the answer. Two kinds of table
+cannot be read by the types, and are refused:
+
+| Refused                                      | Write instead                     |
+| -------------------------------------------- | --------------------------------- |
+| A dictionary: `Record<string, …>`            | The table, with each of its names |
+| One table or another: `ok ? tableA : tableB` | One table: `go: () => ok ? … : …` |
+
+The rule is the same for `handleNavigations`, on a route or in a component, and
+for `renameNavigations`. A table imported from another file, checked with
+`satisfies` or built by a generic function is accepted. A key that may be missing
+answers nothing: its answer is checked, and the navigation goes on rising. An
+empty table is refused where a link asks for an answer: remove it.
+
+`to` is checked against `CraftRouterRoutesRegistry`. Write that list out with
+[`CraftRouteRegistry`](/guide/routing/exception-handling), as for
+`CraftRouterLink`: inferred from the routes that hold the answers, it is circular
+(`TS7022`).
+
+The pending screen, the error screen and the screens given to `renderComponent`
+have links too: the table of the route answers them with those of the page.
+
+### Go back
+
+`historyBack({ fallback })` goes to the previous page of the application. The
+link carries the address of `fallback`, for a middle click or a crawler, and goes
+there when the page was opened directly.
+
+### Read a service
+
+An answer may be a generator and read any service available to its route: a
+global one, or one provided by this route or by a route above it.
+
+```ts
+import { Session } from './product';
+
+export const guardedShop = craftRoute('shop', {
+  ...loadCraftComponent(() => import('./product').then((m) => m.ShopPage)),
+  handleNavigations: {
+    back: () => historyBack({ fallback: { to: 'home' } }),
+    openProduct: function* ({ productId }) {
+      return (yield* Session.isOpen())
+        ? { to: 'products/:productId', params: { productId } }
+        : { to: 'login' };
+    },
+  },
+}).withProviders(() => [provideProductView()]);
+```
+
+The address follows the service: when the session closes, the link changes. A
+service nobody provides is refused where the application starts, with the path of
+the route.
+
+A link needs its address at once, and nobody stands behind an answer to show a
+loader or an error. The compiler reads every form the answer may return, each
+side of a condition included, and refuses what cannot answer now:
+
+| In an answer                                  | Do instead                                           |
+| --------------------------------------------- | ---------------------------------------------------- |
+| `settledValue()`, or a computed that reads it | Read `value()` and answer for `undefined`            |
+| An exception left unhandled                   | Handle it there with `catchTag`, or read `value()`   |
+| `craftAwait`, `craftSleep`                    | Load it in a query of a service, and read that query |
+
+It can only check what it sees. An answer annotated with `CraftNavigationHandler`
+hides what it reads, and is refused: remove the annotation, or write
+`satisfies CraftNavigationHandler<…>` after the function.
+
+## Navigate without a link
+
+`navigate('name', data)` asks the same table, from an event or a method of a
+service:
+
+```ts
+import { button, craftComponent } from '@craft-ts/component';
+import { craftMethod, craftService, navigate } from '@craft-ts/core';
+
+export const { Basket, provideBasket } = craftService(
+  { name: 'Basket', providedIn: 'toProvide' },
+  function* () {
+    yield* craftMethod('add', function* () {
+      // ... then
+      yield* navigate('basketFilled');
+    });
+  },
+);
+
+export const BundlePage = craftComponent('BundlePage', () =>
+  button('addBundle', { type: 'button', click: Basket.add }, 'Add the bundle'),
+);
+
+export const bundle = craftRoute('bundles/:productId', {
+  ...loadCraftComponent(async () => BundlePage),
+  handleNavigations: { basketFilled: () => ({ to: 'cart' }) },
+}).withProviders(() => [provideBasket()]);
+```
+
+A service that navigates must live where the answer can be seen: provided by the
+route, or by a component below the one that answers. In a global service, or one
+provided at the root, `navigate` is refused.
+
+To leave a page because a service has changed, with nobody asking, use
+[`navigateWhen`](/guide/routing/automatic-navigations).
+
+## Who answers
+
+The closest one above the link: a component, then the route, then the routes
+above it.
+
+A component answers with `handleNavigations`. The names it leaves out go on
+rising:
+
+```ts
+import { a, div, handleNavigations, nav } from '@craft-ts/component';
+
+export const Menu = craftComponent('Menu', () =>
+  nav({ 'aria-label': 'Shop' }, [
+    a('openCart', {}, 'Cart'),
+    a('openHelp', {}, 'Help'),
+  ]),
+);
+
+export const Layout = craftComponent('Layout', () =>
+  // `openCart` is answered here; `openHelp` goes on to the route.
+  handleNavigations(Menu(), { openCart: () => ({ to: 'cart' }) }),
+);
+```
+
+A child route leaves a name to the route above it with `parentRoute`. The parent
+then answers once for all its children:
+
+```ts
+import { parentRoute } from '@craft-ts/core';
+
+const { menuRoutes } = craftRoutes('menu', [
+  craftRoute('menu', {
+    ...loadCraftComponent(async () => Layout),
+    handleNavigations: { openHelp: parentRoute },
+  }),
+]);
+
+export const area = craftRoute('area', {
+  ...loadCraftComponent(async () => Shell),
+  loadChildren: async () => menuRoutes.toRoutes(),
+  handleNavigations: { openHelp: () => ({ to: 'home' }) },
+});
+```
+
+When no route above answers, the application does not start:
+
+```text
+Navigation "openHelp" is not answered in path: "area/menu". Fix: list "openHelp" in handleNavigations of this route, or of a route above it
+```
+
+## Several links with the same name
+
+Links may share a name, in one page or across its components. The answer runs for
+each link, with the data of that link. When their data differ, the answer receives
+one **or** the other: reading a field that only one of them has is refused.
+
+Rename them only when they must go to different places. `renameNavigations` gives
+another name to what rises from a node, with the same data:
+
+```ts
+import { renameNavigations } from '@craft-ts/component';
+
+export const Panel = craftComponent('Panel', () =>
+  div([a('back', {}, 'Close')]),
+);
+
+export const PanelPage = craftComponent('PanelPage', () =>
+  div([
+    a('back', {}, 'Back'),
+    Panel().pipe(renameNavigations({ back: 'closePanel' })),
+  ]),
+);
+
+export const panel = craftRoute('panel', {
+  ...loadCraftComponent(async () => PanelPage),
+  handleNavigations: {
+    back: () => historyBack({ fallback: { to: 'home' } }),
+    closePanel: () => ({ to: 'shop' }),
+  },
+});
+```
+
+The pipe goes on what a component returns, `Panel().pipe(...)`, on an element, a
+list or a condition. Above it, the old name no longer exists. The new name is
+written in full letters, or is a union of names, each then answered; a `string`
+is refused, since the route could not tell which name arrives.
+
+A service provided above the rename asks for the old name from up there: the
+rename does not reach it. Renaming that name is refused. Provide the service
+below the rename, or answer the name above the service.
+
+## Show that the page is on its way
+
+While a page is waited for, its links carry `data-status="pending"`:
+
+```css
+a[data-status='pending'] {
+  animation: link-pending 900ms ease-in-out 200ms infinite alternate;
+}
+
+@keyframes link-pending {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a[data-status='pending'] {
+    animation: none;
+    text-decoration-style: dotted;
+  }
+}
+```
+
+The mark follows the **address** of the link, not its name:
+
+- Two links to the same address are both marked, then both cleared, whatever
+  their names and whichever was clicked.
+- Two links of the same name with different data are two addresses: in a list,
+  only the awaited row is marked.
+- It does not depend on who navigates: a `navigate` from a service marks the
+  links to that address too. A link whose address changes during the wait gains or
+  loses the mark accordingly.
+- Clicking a `historyBack` link marks **every** history-back link on screen, in
+  the page and in its components, and the links to the page it returns to. The
+  links to its `fallback` are not marked. Without a previous page, it goes to
+  `fallback` and is marked like any other link.
+- The Back button of the browser marks only the links to the address it reaches,
+  even after a `historyBack` link whose move was refused, by
+  [a blocker](/guide/routing/navigation-behaviour) for example.
+
+The mark goes away once the page is shown, or when the navigation is cancelled,
+replaced or refused. See
+[Non-blocking navigation](/guide/routing/pending-ui#the-link-that-was-followed-data-status-pending).
+
+## Limits
+
+- **Do not annotate what a component returns** as `CraftNode` or
+  `CraftNodeChild`. The annotation hides the navigations inside, as it hides the
+  services: nothing asks for an answer, and the link fails when it is rendered.
+- The route sees the links of a page loaded with `loadCraftComponent`, and those
+  of child routes given by `children`, or by `loadChildren` returning a collection
+  or its `toRoutes()`. When a page with navigations comes from a bare
+  `loadComponent`, or children from a plain array, the application does not start:
+  the message says to use `loadCraftComponent`, or a collection, first.
+- TypeScript sometimes drops what makes a table unreadable before the check runs:
+  `{ ...dictionary, go }` keeps only `go`, and `ok ? { go } : { go, more }`, between
+  two constants with the same answer for `go`, keeps only the first table.
+- `renameNavigations` applies to a rendered node, not to the definition of a
+  component. A `matchNode` or a `headingSection` has no `.pipe`: wrap it in an
+  element.
+- The error screen of `provideRouteLoadErrorComponent` is not part of the table of
+  the route. Answer its links inside the screen, with `handleNavigations`.
+- A service provided by a route above does not see the answers of a child route.
+  When it calls `navigate` with a name that only the child answers, the types
+  accept it and the click fails with `Navigation "…" is not answered`. Answer the
+  name in the route that provides the service.
+- A mistyped name is a new navigation: the error is on the route, not on the link.
+
+## See Also
+
+- [Setup](/guide/routing/setup)
+- [Leaving a page, scroll and search params](/guide/routing/navigation-behaviour)
+- [Route providers](/guide/routing/route-providers)
+- [Composition boundaries](/guide/components/composition-boundaries)
+
+---
+
+---
+url: https://craft-ts.github.io/craft/guide/routing/automatic-navigations.md
+---
+# Automatic navigations
+
+A payment succeeds, a draft receives its address: the application moves on, and
+nobody clicked. `navigateWhen` writes these reasons in the route of the page
+they leave. Each one reads the services of the route and returns **where to go**,
+or `undefined` while there is no reason to go.
+
+**Use it when** the state of a service, once settled, makes the page over. A click
+that leads somewhere is a [named navigation](/guide/routing/named-navigations).
+An address the visitor may not see is a [guard](/guide/routing/guards).
+
+## Leave after a mutation
+
+The service pays, and says which order is paid. It knows no address, and neither
+does its page:
+
+```ts
+export const { Checkout, provideCheckout } = craftService(
+  { name: 'Checkout', providedIn: 'toProvide' },
+  function* () {
+    const pay = yield* mutation('pay', {
+      method: (amount: number) => amount,
+      loader: async ({ params: amount }) => ({ orderId: `order-${amount}` }),
+    });
+    yield* craftComputed('paidOrderId', function* () {
+      return (yield* pay.value())?.orderId;
+    });
+  },
+);
+
+export const PaymentPage = craftComponent('PaymentPage', () =>
+  main([
+    button(
+      'pay',
+      { type: 'button', click: () => Checkout.pay.mutate(42) },
+      'Pay',
+    ),
+  ]),
+);
+```
+
+The route decides what follows:
+
+```ts
+import { loadCraftComponent } from '@craft-ts/component';
+import {
+  craftRoute,
+  craftRoutes,
+  type CraftRouteRegistry,
+} from '@craft-ts/core';
+import { Checkout, provideCheckout } from './checkout';
+
+export const payment = craftRoute('payment', {
+  ...loadCraftComponent(() => import('./checkout').then((m) => m.PaymentPage)),
+  navigateWhen: {
+    orderPaid: function* () {
+      const orderId = yield* Checkout.paidOrderId();
+      return orderId
+        ? { to: 'thanks/:orderId', params: { orderId } }
+        : undefined;
+    },
+  },
+}).withProviders(() => [provideCheckout()]);
+
+declare module '@craft-ts/core' {
+  interface CraftRouterRoutesRegistry {
+    AutomaticNavigations: CraftRouteRegistry<
+      'payment' | 'thanks/:orderId' | 'notes/new' | 'notes/:noteId'
+    >;
+  }
+}
+```
+
+`orderPaid` is a name you choose. It says why the page is left, in the router
+trace and in the architecture graph. The path and its parameters are checked
+against `CraftRouterRoutesRegistry`, like those of a link.
+
+The page is on screen before its reactions run, so provide the service they read
+in the route, not in the component. A service nobody provides is refused where
+the application starts, with the path of the route.
+
+## Follow an autosave
+
+A new draft gets its identifier from the first save. The page then moves to the
+address of the note:
+
+```ts
+export const { Draft, provideDraft } = craftService(
+  { name: 'Draft', providedIn: 'toProvide' },
+  function* () {
+    const text = yield* state('text', '', function* ({ set }) {
+      yield* craftMethod('write', (next: string) => set(next));
+    });
+    const save = yield* query('save', {
+      // Nothing to save, no request.
+      params: function* () {
+        return (yield* text()) || undefined;
+      },
+      loader: async ({ params }) => ({ noteId: `note-${params.length}` }),
+    });
+    yield* craftComputed('savedId', function* () {
+      return (yield* save.value())?.noteId;
+    });
+  },
+);
+```
+
+```ts
+import { Draft, provideDraft } from './checkout';
+
+export const newNote = craftRoute('notes/new', {
+  ...loadCraftComponent(() => import('./checkout').then((m) => m.NewNotePage)),
+  navigateWhen: {
+    draftSaved: function* () {
+      const noteId = yield* Draft.savedId();
+      return noteId ? { to: 'notes/:noteId', params: { noteId } } : undefined;
+    },
+  },
+}).withProviders(() => [provideDraft()]);
+```
+
+## When it fires
+
+A reaction fires when it goes **from nothing to a destination while its page is on
+screen**, once. It fires again only after it has returned to nothing.
+
+| Situation                                                 | What happens                                                      |
+| --------------------------------------------------------- | ----------------------------------------------------------------- |
+| The reason is already there on arrival, or on Back        | Nothing: the visitor asked for this page                          |
+| The same page shows other route parameters                | A new arrival: what is already true does not count                |
+| `settledValue()` of a source still loading                | Neither a reason to go nor a reason to stay: the reaction waits   |
+| `settledValue()` of a mutation nobody called              | Nothing yet                                                       |
+| The page is left                                          | Its reactions stop                                                |
+| The page is a parent of the one shown                     | Its reactions run whichever child is shown                        |
+| One change makes several reactions ready                  | One departure: the first wins, the others are dropped             |
+| A live guard refuses the page in the same change          | The guard decides                                                 |
+| A [blocker](/guide/routing/navigation-behaviour) holds it | The visitor decides; if they stay, it is not tried again          |
+| The address is already the current one                    | No navigation                                                     |
+| Pages send to each other without end                      | Stopped after 20 in a row, with an error that names the reactions |
+| Server rendering                                          | Not run. The browser follows them once it has taken over the page |
+
+The first reaction is the one of the outermost route, then the first one written
+in the table. The others do not wait for their turn, even when the page around
+them stays on screen: each fires again once it has returned to nothing. When a
+reason matters more than another, write it first.
+
+::: warning A query that loads on arrival
+`value()` is `undefined` while a query loads, which reads as "nothing". When the
+answer arrives, the reaction fires, even if it was true all along. Read
+`settledValue()` when the page loads that query itself.
+:::
+
+To turn a visitor away from an address they should not see, such as the payment
+of an order already paid, use `canActivate` or `redirectTo`. Those two run before
+the page; `navigateWhen` runs after.
+
+## Back
+
+The page left is **replaced** in the history: nobody asked to leave it, and a Back
+to a payment already made would be a dead end. Add `replaceUrl: false` to the
+destination to keep it. Back then shows the page again, and it stays.
+
+## What a reaction may do
+
+It reads, and returns. It runs again each time something it reads changes, so the
+compiler reads every form it may return, each side of a condition included, and
+refuses:
+
+| In a reaction               | Do instead                                           |
+| --------------------------- | ---------------------------------------------------- |
+| `navigate('name')`          | Return the destination                               |
+| `craftAwait`, `craftSleep`  | Load it in a query of a service, and read that query |
+| An exception left unhandled | Read `value()`, or handle it with `catchTag`         |
+
+It can only check what it sees. A reaction annotated with
+`CraftNavigateWhenReaction` hides what it reads, and is refused: write it without
+the annotation, or with `satisfies CraftNavigateWhenReaction`.
+
+The table follows the
+[rule of named navigations](/guide/routing/named-navigations): each reaction is
+written with its name, in a single table. A dictionary (`Record<string, …>`), one
+table or another (`ok ? tableA : tableB`) and an empty table are refused. Choose
+inside the reaction: `leave: () => ok ? … : undefined`.
+
+Keep what a page must do before it is left, such as emptying the cart, in the
+mutation: a reaction only says where to go.
+
+::: tip Keep the path literal
+Written inside `craftRoutes([...others, craftRoute(…)])`, **after** a spread, a
+route loses the exact text of `to`, and the path is refused as a `string`. Put the
+route before the spread, or in a constant of its own.
+:::
+
+## See Also
+
+- [Named navigations](/guide/routing/named-navigations)
+- [Route guards](/guide/routing/guards)
+- [Leaving a page, scroll and search params](/guide/routing/navigation-behaviour)
+- [Mutations](/guide/state/mutations)
+
+---
+
+---
 url: https://craft-ts.github.io/craft/guide/routing/route-providers.md
 ---
 # Route providers
@@ -18568,8 +19210,9 @@ keeps its state for the duration of the window.
 ## The link that was followed: `data-status="pending"`
 
 The pending component says that a page is loading; the link says which one.
-While a page is waited for, every `CraftRouterLink` leading to its URL (same
-path, search params and `#hash`) carries `data-status="pending"`. There is
+While a page is waited for, every `CraftRouterLink` and every
+[named link](/guide/routing/named-navigations#show-that-the-page-is-on-its-way)
+leading to its URL (same path, search params and `#hash`) carries `data-status="pending"`. There is
 nothing to wire, only to style:
 
 ```css
@@ -35333,6 +35976,13 @@ a('hero-shop', {}, 'Découvrir la boutique').pipe(
 );
 ```
 
+Or name what the link does, and let its route answer with the address: see
+[Named navigations](/guide/routing/named-navigations).
+
+```ts
+a('openShop', {}, 'Découvrir la boutique');
+```
+
 External destinations remain native links:
 
 ```ts
@@ -45304,30 +45954,36 @@ already receive those methods as arguments — see
 
 ## Routing
 
-| Symbol                                                                                                                                                                                                                                                          | What it does                                                                       | Page                                                                                                                          |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `craftRoute`, `craftRoutes`                                                                                                                                                                                                                                     | Declares typed routes and collections                                              | [Setup](/guide/routing/setup)                                                                                                 |
-| `CraftRouteRegistry`, `CraftRouteRegistryMismatch`, `AssertCraftRouteRegistry`                                                                                                                                                                                  | A path registry written out, checked against the routes                            | [Learn step 9](/learn/09-routing#the-check-that-pays-for-all-of-this)                                                         |
-| `queryParams`, `QueryParamsDefinition`                                                                                                                                                                                                                          | Creates local query state or a lazy route definition read with `yield*`            | [Route parameters](/guide/routing/route-providers)                                                                            |
-| `RouteProvidedNamesOf`, `AnyQueryParamsConfig`, `QueryParamsTrackedDependencies`                                                                                                                                                                                | Types supporting route provided services and query parameter definitions           | [Route parameters](/guide/routing/route-providers)                                                                            |
-| `queryParamCodec`, `QueryParamsCodec`, `queryParamsDebounce`, `queryParamsThrottle`, `withQueryParamsDefaults`, `QueryParamsDefaults`                                                                                                                           | Built-in URL codecs, URL write rate limits and app-wide `queryParams` defaults     | [queryParams](/guide/state/url-state#built-in-codecs)                                                                         |
-| `RouteCheckedDI`, `CanRun`                                                                                                                                                                                                                                      | Compile-time DI check for a routed component                                       | [Setup](/guide/routing/setup)                                                                                                 |
-| `CheckedAppConfig`, `CraftAppMissing`                                                                                                                                                                                                                           | The check of the start call, and the messages of what a config is missing          | [Routing](/guide/routing/scaling)                                                                                             |
-| `CraftNeedsCarrier`, `CraftNeedsProvider`, `CraftNeedsLoadingFeature`, `CraftNeedsOf`, `CraftNeedsOfProviders`, `CraftRootNeed`, `CraftRouteListNeeds`, `CraftRoutesNeed`, `CraftScreenNeed`, `CraftScreenComponentOf`, `CraftRouterProviders`, `ValueProvider` | Types behind that check, named by inferred declarations                            | [Routing](/guide/routing/scaling)                                                                                             |
-| `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                                                                                                                                         | Pins a child collection to its mount                                               | [Scaling routes](/guide/routing/scaling)                                                                                      |
-| `CraftRouteLazyLoadHelpers.withRetry`                                                                                                                                                                                                                           | Retryable lazy `loadComponent` / `loadChildren`                                    | [Setup](/guide/routing/setup)                                                                                                 |
-| `provideCraftRouter`, `provideCraftLoading`                                                                                                                                                                                                                     | Router with craft loading features                                                 | [Pending UI](/guide/routing/pending-ui)                                                                                       |
-| `withHashLocation`                                                                                                                                                                                                                                              | Keep client routes after `#` for fixed-path static hosting                         | [Hash location](/guide/routing/hash-location)                                                                                 |
-| `withA11yNavigationFocus`, `CraftTitleStrategy`                                                                                                                                                                                                                 | Focus after nav; route `title` → document                                          | [Accessibility](/guide/components/accessibility)                                                                              |
-| `craftRouteHead`, `CraftRouteHead`, `CraftRouteHeadDefinition`, `CraftRouteHeadFactory`, `CraftJsonObject`, `CraftJsonValue`, `provideCraftPublicOrigin`                                                                                                        | The `head` of a route and the origin that completes its URLs                       | [Head per route](/guide/routing/head)                                                                                         |
-| `heading`, `headingSection`, `headingRoot`, `skipLink`, `liveRegion`, `fieldControl`, `disclosureControl`, `buttonControl`, `clickFocus`                                                                                                                        | Relative outline, skip link, live regions, accessible control props, focus         | [Accessibility](/guide/components/accessibility)                                                                              |
-| `withErrorComponent`, `withRouteLoadError`, `withTransitionTimings`                                                                                                                                                                                             | Router features                                                                    | [Route load errors](/guide/routing/route-load-errors)                                                                         |
-| `CraftRouterOutlet`                                                                                                                                                                                                                                             | Non-blocking outlet                                                                | [Pending UI](/guide/routing/pending-ui)                                                                                       |
-| `CraftRouterLink`                                                                                                                                                                                                                                               | Type-safe navigation target                                                        | [Setup](/guide/routing/setup)                                                                                                 |
-| `withScrollRestoration`, `CraftScrollRestorationFeature`                                                                                                                                                                                                        | Router feature: scroll back on Back/Forward                                        | [Navigation behaviour](/guide/routing/navigation-behaviour#restore-the-scroll-on-back-forward-withscrollrestoration)          |
-| `CraftNavigationBlocker`, `CraftNavigationBlockerOptions`, `CraftNavigationAttempt`                                                                                                                                                                             | Handle and options of `router.block`, which holds back a navigation                | [Navigation behaviour](/guide/routing/navigation-behaviour#block-a-navigation-router-block)                                   |
-| `CraftSearchMiddleware`, `applyCraftSearchMiddleware`                                                                                                                                                                                                           | Retain / strip rules for search params (`retainSearchParams`, `stripSearchParams`) | [Navigation behaviour](/guide/routing/navigation-behaviour#search-params-a-link-carries-retainsearchparams-stripsearchparams) |
-| `assertExhaustiveRouteExceptions`                                                                                                                                                                                                                               | Exhaustiveness proof for route exceptions                                          | [Exceptions](/guide/concepts/exceptions)                                                                                      |
+| Symbol                                                                                                                                                                                                                                                          | What it does                                                                             | Page                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `craftRoute`, `craftRoutes`                                                                                                                                                                                                                                     | Declares typed routes and collections                                                    | [Setup](/guide/routing/setup)                                                                                                 |
+| `CraftRouteRegistry`, `CraftRouteRegistryMismatch`, `AssertCraftRouteRegistry`                                                                                                                                                                                  | A path registry written out, checked against the routes                                  | [Learn step 9](/learn/09-routing#the-check-that-pays-for-all-of-this)                                                         |
+| `queryParams`, `QueryParamsDefinition`                                                                                                                                                                                                                          | Creates local query state or a lazy route definition read with `yield*`                  | [Route parameters](/guide/routing/route-providers)                                                                            |
+| `RouteProvidedNamesOf`, `AnyQueryParamsConfig`, `QueryParamsTrackedDependencies`                                                                                                                                                                                | Types supporting route provided services and query parameter definitions                 | [Route parameters](/guide/routing/route-providers)                                                                            |
+| `queryParamCodec`, `QueryParamsCodec`, `queryParamsDebounce`, `queryParamsThrottle`, `withQueryParamsDefaults`, `QueryParamsDefaults`                                                                                                                           | Built-in URL codecs, URL write rate limits and app-wide `queryParams` defaults           | [queryParams](/guide/state/url-state#built-in-codecs)                                                                         |
+| `RouteCheckedDI`, `CanRun`                                                                                                                                                                                                                                      | Compile-time DI check for a routed component                                             | [Setup](/guide/routing/setup)                                                                                                 |
+| `CheckedAppConfig`, `CraftAppMissing`                                                                                                                                                                                                                           | The check of the start call, and the messages of what a config is missing                | [Routing](/guide/routing/scaling)                                                                                             |
+| `CraftNeedsCarrier`, `CraftNeedsProvider`, `CraftNeedsLoadingFeature`, `CraftNeedsOf`, `CraftNeedsOfProviders`, `CraftRootNeed`, `CraftRouteListNeeds`, `CraftRoutesNeed`, `CraftScreenNeed`, `CraftScreenComponentOf`, `CraftRouterProviders`, `ValueProvider` | Types behind that check, named by inferred declarations                                  | [Routing](/guide/routing/scaling)                                                                                             |
+| `.withParent`, `ParentRoutes`, `assertChildRouteMounts`                                                                                                                                                                                                         | Pins a child collection to its mount                                                     | [Scaling routes](/guide/routing/scaling)                                                                                      |
+| `CraftRouteLazyLoadHelpers.withRetry`                                                                                                                                                                                                                           | Retryable lazy `loadComponent` / `loadChildren`                                          | [Setup](/guide/routing/setup)                                                                                                 |
+| `provideCraftRouter`, `provideCraftLoading`                                                                                                                                                                                                                     | Router with craft loading features                                                       | [Pending UI](/guide/routing/pending-ui)                                                                                       |
+| `withHashLocation`                                                                                                                                                                                                                                              | Keep client routes after `#` for fixed-path static hosting                               | [Hash location](/guide/routing/hash-location)                                                                                 |
+| `withA11yNavigationFocus`, `CraftTitleStrategy`                                                                                                                                                                                                                 | Focus after nav; route `title` → document                                                | [Accessibility](/guide/components/accessibility)                                                                              |
+| `craftRouteHead`, `CraftRouteHead`, `CraftRouteHeadDefinition`, `CraftRouteHeadFactory`, `CraftJsonObject`, `CraftJsonValue`, `provideCraftPublicOrigin`                                                                                                        | The `head` of a route and the origin that completes its URLs                             | [Head per route](/guide/routing/head)                                                                                         |
+| `heading`, `headingSection`, `headingRoot`, `skipLink`, `liveRegion`, `fieldControl`, `disclosureControl`, `buttonControl`, `clickFocus`                                                                                                                        | Relative outline, skip link, live regions, accessible control props, focus               | [Accessibility](/guide/components/accessibility)                                                                              |
+| `withErrorComponent`, `withRouteLoadError`, `withTransitionTimings`                                                                                                                                                                                             | Router features                                                                          | [Route load errors](/guide/routing/route-load-errors)                                                                         |
+| `CraftRouterOutlet`                                                                                                                                                                                                                                             | Non-blocking outlet                                                                      | [Pending UI](/guide/routing/pending-ui)                                                                                       |
+| `CraftRouterLink`                                                                                                                                                                                                                                               | Type-safe navigation target                                                              | [Setup](/guide/routing/setup)                                                                                                 |
+| `handleNavigations`, `parentRoute`, `historyBack`                                                                                                                                                                                                               | Answers a named navigation above the link; leaves it to the parent route; goes back      | [Named navigations](/guide/routing/named-navigations#answer-in-the-route)                                                     |
+| `navigate`                                                                                                                                                                                                                                                      | Asks for a named navigation without a link, from an event or a service                   | [Named navigations](/guide/routing/named-navigations#navigate-without-a-link)                                                 |
+| `CraftNavigateWhenTable`, `CraftNavigateWhenReaction`, `CraftNavigateWhenAnswer`                                                                                                                                                                                | What the option `navigateWhen` of a route holds: the reasons to leave its page by itself | [Automatic navigations](/guide/routing/automatic-navigations)                                                                 |
+| `renameNavigations`, `RenameNavigations`                                                                                                                                                                                                                        | Gives another name to the navigations that rise from a node                              | [Named navigations](/guide/routing/named-navigations#several-links-with-the-same-name)                                        |
+| `CraftNavigationAnswer`, `CraftHistoryBack`, `CraftParentRouteAnswer`, `CraftNavigationHandler`, `CraftNavigationTable`                                                                                                                                         | What a route, or a component, may answer                                                 | [Named navigations](/guide/routing/named-navigations#who-answers)                                                             |
+| `CraftNavigationsOf`, `CraftNavigationKey`, `CraftNavigationNeed`, `CraftNavigationNeedMap`, `CraftNavigationYieldRequest`, `CraftIncompleteLink`, `AnchorTagHelper`                                                                                            | Types behind named links, named by inferred declarations                                 | [Named navigations](/guide/routing/named-navigations)                                                                         |
+| `withScrollRestoration`, `CraftScrollRestorationFeature`                                                                                                                                                                                                        | Router feature: scroll back on Back/Forward                                              | [Navigation behaviour](/guide/routing/navigation-behaviour#restore-the-scroll-on-back-forward-withscrollrestoration)          |
+| `CraftNavigationBlocker`, `CraftNavigationBlockerOptions`, `CraftNavigationAttempt`                                                                                                                                                                             | Handle and options of `router.block`, which holds back a navigation                      | [Navigation behaviour](/guide/routing/navigation-behaviour#block-a-navigation-router-block)                                   |
+| `CraftSearchMiddleware`, `applyCraftSearchMiddleware`                                                                                                                                                                                                           | Retain / strip rules for search params (`retainSearchParams`, `stripSearchParams`)       | [Navigation behaviour](/guide/routing/navigation-behaviour#search-params-a-link-carries-retainsearchparams-stripsearchparams) |
+| `assertExhaustiveRouteExceptions`                                                                                                                                                                                                                               | Exhaustiveness proof for route exceptions                                                | [Exceptions](/guide/concepts/exceptions)                                                                                      |
 
 ## Server functions
 
